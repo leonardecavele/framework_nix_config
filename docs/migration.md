@@ -1,0 +1,100 @@
+# De la VM au Framework
+
+## Avant de toucher au SSD
+
+Sur le Framework, relever le modèle exact, l'architecture du processeur, le GPU et la version du firmware. Depuis Windows, ouvrir Informations système (`msinfo32`) pour le modèle, le mode BIOS et l'état de Secure Boot. Dans PowerShell administrateur, ces lectures donnent l'inventaire à examiner ensemble avant tout changement.
+
+```powershell
+Get-Disk
+Get-Partition
+Get-Volume
+manage-bde -status
+```
+
+Elles listent les disques physiques, la table de partitions, les volumes et l'état de BitLocker. Conserver une copie vérifiée des données de production musicale, un support de récupération Windows et, si le chiffrement est actif, la clé de récupération BitLocker accessible depuis un autre appareil. Ne jamais communiquer cette clé ou une clé privée.
+
+Depuis l'ISO NixOS démarrée en UEFI, `lsblk -o NAME,MODEL,SIZE,TYPE,FSTYPE,PARTTYPENAME,UUID,MOUNTPOINTS` affiche taille, type, UUID et montages. `lscpu` identifie le processeur. `lspci -nnk` indique les identifiants PCI et pilotes actifs (si nécessaire, `nix-shell -p pciutils` fournit l'outil). `test -d /sys/firmware/efi && echo UEFI` confirme le mode de démarrage. Comparer les relevés Windows/Linux, l'espace libre de l'ESP et les sauvegardes **avant de décider du partitionnement**. Aucun nom de périphérique n'est prédéfini dans ce guide.
+
+## Répartition à valider
+
+| Affectation | Objectif décimal | Ordre de grandeur binaire |
+|---|---:|---:|
+| SSD entier | 4 To | 3,64 Tio |
+| Windows musique | environ 3,5 To, moins la place des partitions système | environ 3,18 Tio avant ajustement |
+| Racine Linux | 400 Go | environ 373 Gio |
+| Échange NTFS | 100 Go | environ 93 Gio |
+
+EFI, MSR et récupération Windows consomment aussi de la place. Si Windows est déjà installé, examiner avec Gestion des disques la réduction possible de son volume. Si le SSD est encore vierge, installer d'abord Windows en mode UEFI, en laissant l'espace prévu pour Linux et le partage. Pour ces deux scénarios, arrêter la préparation au stade de l'inventaire jusqu'à validation du plan réel.
+
+**Chiffrement.** LUKS2 pour la racine protège les sources, clés et sessions en cas de perte du portable. Choisir la stratégie de déverrouillage et de récupération avant la création du volume, puis vérifier que GRUB peut lire les éléments nécessaires au démarrage. Un `/boot` distinct et lisible peut être approprié. Conserver les réglages `boot.initrd.luks` générés. Quand BitLocker protège Windows, prévoir sa suspension temporaire selon Microsoft avant les changements de chaîne de démarrage, puis sa reprise et un démarrage Windows de contrôle. La phase VM utilise GRUB EFI standard. Maintenir Secure Boot actif sur le Framework demande une chaîne signée et validée pour ce GRUB. Décider de cette politique avec le modèle réel et la clé de récupération disponible. [Microsoft, modifications de démarrage et BitLocker](https://learn.microsoft.com/en-us/troubleshoot/windows-client/windows-security/suspend-bitlocker-protection-non-microsoft-updates)
+
+## Transférer uniquement les bons fichiers
+
+- Transférer le dernier dépôt validé, historique compris. Un `git bundle create nixos-config.bundle main` exécuté dans le dépôt produit un fichier transportable de la branche et de ses commits. `git clone --branch main nixos-config.bundle nixos-config` en fait une copie. Les modifications non commitées et le fichier matériel ignoré doivent être traités séparément. Utiliser sudo pour la lecture du dépôt appartenant à root si Git le demande et enregistrer le bundle dans un dossier accessible.
+- Une fois le plan validé et les systèmes de fichiers cibles montés sous `/mnt`, la commande de prévisualisation `nixos-generate-config --root /mnt --show-hardware-config` montre le matériel détecté et les points de montage. `--root` désigne la future racine. Le mode d'affichage permet de relire le résultat. Si l'installation graphique a déjà eu lieu, utiliser son vrai `/etc/nixos/hardware-configuration.nix`.
+- Pour une installation depuis l'ISO, `nixos-generate-config --root /mnt` écrit la configuration de la cible après validation des montages. Préserver la configuration générée, notamment les options indispensables figurant hors du fichier matériel. Placer le dépôt sous `/mnt/etc/nixos/nixos-config`, relier son fichier matériel à celui de la cible comme dans le README et utiliser le même petit point d'entrée sous `/mnt/etc/nixos/configuration.nix`. Installer sur la cible seulement après vérification de la racine, de l'ESP et de la configuration de GRUB. Avec cette méthode manuelle, prévoir la définition interactive du mot de passe de `leona` dans le système cible (par exemple avec `nixos-enter --root /mnt -c 'passwd leona'` après installation). La procédure graphique du README crée déjà le compte et son mot de passe.
+- En installation manuelle, le canal de la session live peut différer. Ajouter à la commande d'installation le sélecteur `-I nixpkgs=URL_ARCHIVE`, où `URL_ARCHIVE` est la valeur du fichier `nixpkgs-channel` suivie de `/nixexprs.tar.zst`. Après installation, fixer aussi le canal de root dans le système installé avec les deux commandes du README.
+- Comparer le matériel généré sur le Framework avec celui de la VM. Retirer toute option d'invité VirtualBox, QEMU ou VMware ajoutée à la main. Le dépôt commun n'active aucun service d'invité. Réévaluer modules de l'initrd, microcode CPU, firmware Wi-Fi, pilote graphique et GPU hybride. Le générateur détecte les montages et une partie des pilotes, mais ne valide ni les sorties écran ni la veille. Rechercher un profil [nixos-hardware](https://github.com/NixOS/nixos-hardware) uniquement pour la référence exacte. Si un correctif est nécessaire, identifier ce qu'il change et fixer une révision du profil. Garder power-profiles-daemon comme gestionnaire unique tant qu'il convient.
+
+## GRUB, Windows et thème Minecraft
+
+Réutiliser l'ESP appropriée **sans la formater**. Aligner son point de montage avec `boot.loader.efi.efiSysMountPoint`. Une petite ESP Windows peut manquer de place si huit couples noyau/initrd sont copiés sur `/boot`. Avec une racine ext4 lisible par GRUB, étudier un montage de l'ESP sur `/boot/efi` et conserver `/boot` sur Linux. Si la racine est chiffrée, valider une autre disposition lisible avant installation.
+
+Dans Windows, désactiver Fast Startup et faire un arrêt complet avant les accès Linux aux volumes partagés. Examiner sur l'ESP le chemin réel du chargeur Microsoft et vérifier que Windows Boot Manager démarre depuis le firmware. Deux possibilités pour le menu GRUB :
+
+| Méthode | Quand l'utiliser |
+|---|---|
+| `boot.loader.grub.useOSProber = true;` | Moyen simple à essayer sur le Framework après vérification des volumes. Contrôler que le menu reconstruit mène au bon Windows. La VM garde cette détection désactivée. |
+| Entrée de chaînage explicite | Si la détection manque Windows ou varie, ajouter une entrée dans `boot.loader.grub.extraEntries` qui recherche l'ESP via `search --fs-uuid --set=root`, puis utilise `chainloader` sur le chemin Microsoft vérifié. Recopier l'UUID du système de fichiers de l'ESP et le chemin constaté. |
+
+Tester d'abord les deux systèmes avec le menu standard et au moins un retour à une ancienne génération NixOS. Ensuite seulement, versionner le dossier `assets/grub/minecraft/` contenant `theme.txt`, les images et polices GRUB PF2 aux licences connues. Dans `modules/boot.nix`, l'option `boot.loader.grub.theme = ../assets/grub/minecraft;` prend **le répertoire**. Garder `boot.loader.grub.gfxmodeEfi = "auto";` dans un premier temps. Tester la lisibilité sur l'écran interne, la navigation clavier et le sous-menu des générations avant de choisir une résolution fixe. Une police absente ou une image mal référencée doit se détecter dans la VM. Le thème et ses ressources feront l'objet d'un commit dédié en phase 2. [Module GRUB de la révision](https://github.com/NixOS/nixpkgs/blob/c8885d2a398f53541d10ffc942829889bb43c941/nixos/modules/system/boot/loader/grub/grub.nix)
+
+**Si GRUB échoue.** Pour travailler sous Windows, utiliser l'entrée Windows Boot Manager du firmware. Pour Linux, essayer d'abord la génération précédente si le menu est accessible. Si le chargeur est inaccessible, démarrer l'ISO en UEFI et refaire l'inventaire en lecture seule. Après validation et montage de la bonne racine et de la bonne ESP, entrer dans l'installation avec `nixos-enter --root /mnt`. Retirer le thème ou corriger les réglages en cause puis, dans le système cible et avec l'ESP effectivement montée, `nixos-rebuild boot --install-bootloader` réinstalle le chargeur pour le prochain démarrage. Vérifier les deux entrées du firmware. Conserver le répertoire EFI de Microsoft. [Guide du dual boot](https://wiki.nixos.org/wiki/Dual_Booting_NixOS_and_Windows)
+
+## Partage NTFS facultatif
+
+Choisir uniquement le volume d'échange et vérifier qu'il est déchiffré, propre et accessible. `id -u leona` et `id -g leona` donnent les vrais identifiants numériques. Exemple complet d'un **futur** module `modules/shared.nix` à importer après remplacement des trois marqueurs. Le pilote NTFS-3G traite notamment l'état d'hibernation. [Manuel NTFS-3G](https://manpages.debian.org/trixie/ntfs-3g/ntfs-3g.8.en.html)
+
+```nix
+{
+  boot.supportedFilesystems = [ "ntfs-3g" ];
+  fileSystems."/mnt/shared" = {
+    device = "/dev/disk/by-uuid/UUID_NTFS_VERIFIE";
+    fsType = "ntfs-3g";
+    options = [
+      "nofail"
+      "x-systemd.automount"
+      "x-systemd.device-timeout=5s"
+      "uid=UID_VERIFIE"
+      "gid=GID_VERIFIE"
+      "fmask=0177"
+      "dmask=0077"
+      "windows_names"
+      "nosuid"
+      "nodev"
+      "noexec"
+    ];
+  };
+}
+```
+
+Le premier accès déclenche le montage, un volume absent laisse le système démarrer et son accès peut échouer après le délai. Les masques donnent au compte propriétaire lecture/écriture des fichiers et traversée des dossiers. Vérifier le résultat avec `findmnt /mnt/shared` après un premier `ls /mnt/shared`. Tester un petit fichier dans les deux sens avec arrêt complet entre systèmes. Si Windows a hiberné ou si le pilote refuse l'écriture, reprendre Windows, y fermer les fichiers et faire un arrêt complet. Éviter les montages forcés. Garder projets Git, binaires Linux, venv et store sur Linux.
+
+## Recette sur le portable
+
+| Essai | Résultat à observer |
+|---|---|
+| Trois démarrages | GRUB lance NixOS et Windows. Le firmware lance aussi Windows directement. |
+| Alimentation | Charge, batterie et profils fonctionnent. Test de veille/réveil sur batterie puis sur secteur. |
+| Radio et audio | Connexion Wi-Fi, reconnexion après veille, Bluetooth, casque, haut-parleurs et micro testés. Activer Bluetooth explicitement si le matériel en a besoin. |
+| Périphériques | Webcam, touchpad, touches Fn, luminosité et écrans externes testés, y compris après reconnexion ou veille. |
+| Firmware | Vérifier le support de la référence via fwupd/LVFS et Framework avant toute mise à jour. |
+| Développement | Compiler un projet de 42, restaurer un point d'arrêt GDB, charger une venv PyCharm, lancer les tests Cargo et vérifier Compose. |
+
+## Phase 3 sur le NAS Debian
+
+Aucun service de sauvegarde ou d'hébergement n'est activé. Pour un NAS administré en SSH, **Borg** permet déduplication et archives chiffrées, avec Borg compatible aux deux extrémités. **Restic** fournit également snapshots, déduplication et chiffrement, et peut utiliser un simple compte SFTP côté NAS. Pour ton NAS privé, commencer par **Restic sur SFTP** si ce service est déjà disponible. Utiliser une identité SSH dédiée, la clé d'hôte vérifiée et un mot de passe de dépôt conservé séparément.
+
+Avant activation, convenir des dossiers, exclusions, quota, rétention, compte, chemin du dépôt, disponibilité LAN et restauration. Le module `services.restic.backups` et son timer systemd peuvent lancer un contrôle quotidien. Prévoir un marqueur local de **dernière réussite** pour déclencher une sauvegarde après environ quatorze jours et réessayer les jours suivants après une absence du NAS. Un timer bimensuel avec `Persistent=true` seul ne rattrape pas un échec réseau. Commencer sans purge, restaurer un fichier dans un dossier neuf, comparer son contenu, examiner le journal et tester l'accès à une ancienne version après suppression locale. Définir la rétention après ce premier essai. [Restic](https://restic.readthedocs.io/en/stable/) · [Borg](https://borgbackup.readthedocs.io/en/stable/)
+
+Pour les dépôts privés, un dépôt Git bare via SSH suffit aux opérations clone/push/pull. Forgejo ou Gitea deviennent intéressants si des tickets, revues ou droits d'équipe sont nécessaires. Un dépôt distant ne conserve pas les fichiers non suivis, et des réécritures peuvent s'y propager. Inclure les dépôts du NAS dans une politique de sauvegarde distincte.
