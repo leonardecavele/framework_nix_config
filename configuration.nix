@@ -5,6 +5,7 @@
     ./modules/boot.nix
     ./modules/desktop.nix
     ./modules/development.nix
+    ./modules/maintenance.nix
   ];
 
   networking.hostName = "devbook";
