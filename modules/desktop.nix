@@ -16,6 +16,7 @@
     pulse.enable = true;
   };
   security.rtkit.enable = true;
+  nixpkgs.config.allowUnfreePackages = [ "discord" "discord-unwrapped" ];
   programs.firefox.enable = true;
   environment.systemPackages = [ pkgs.discord ];
 }

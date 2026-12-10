@@ -24,7 +24,6 @@
 
   environment.systemPackages = [ pkgs.git pkgs.vim ];
   environment.variables.EDITOR = "vim";
-  nixpkgs.config.allowUnfree = true;
 
   system.stateVersion = "26.11";
 }

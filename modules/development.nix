@@ -1,8 +1,23 @@
 { lib, pkgs, ... }:
+let
+  clionPackage =
+    if (pkgs.clion.meta.knownVulnerabilities or [ ]) == [ ] then
+      pkgs.clion
+    else
+      pkgs.jetbrains-toolbox;
+in
 {
+  nixpkgs.config.allowUnfreePackages = [
+    "clion"
+    "jetbrains-toolbox"
+    "pycharm"
+    "intellij-idea"
+    "rust-rover"
+  ];
+
   environment.systemPackages = with pkgs; [
-    gcc
-    (lib.lowPrio clang)
+    (lib.hiPrio gcc)
+    clang
     gdb
     gnumake
     cmake
@@ -12,7 +27,7 @@
     pycharm
     intellij-idea
     rust-rover
-    jetbrains-toolbox
+    clionPackage
   ];
 
   virtualisation.docker = {
