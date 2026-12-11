@@ -1,108 +1,149 @@
-# nixos-config
+# Framework NixOS
 
-Poste de développement pour 42. Cette première version cible une VM NixOS 26.11 « Zokor », x86-64, démarrée en UEFI. Elle installe Plasma en anglais, Firefox, Discord, les outils de développement et GRUB. Windows, le thème Minecraft et le NAS interviennent après la validation de la VM.
+Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitty et Zellij, puis Neovim pour le C, le C++, Python et Rust. Le terminal occupe tout l'écran au démarrage. Sur le bureau initial, ouvrir Firefox partage l'écran avec le terminal. Fermer Firefox rend la place à Kitty.
 
-## Point de départ
-
-| Fichier | Rôle |
+| Pour… | Ouvrir |
 |---|---|
-| `configuration.nix` | Imports explicites, compte `leona`, réseau, langue et Vim |
-| `hardware-configuration.nix` | Fichier local fourni par l'installateur, ignoré par Git |
-| `modules/boot.nix` | GRUB UEFI et menu de huit générations au maximum |
-| `modules/desktop.nix` | Plasma 6, écran de connexion, audio, Firefox et Discord |
-| `modules/development.nix` | Compilateurs, Rustup, IDE et Docker avec Compose |
-| `modules/maintenance.nix` | Collecte hebdomadaire et déduplication du store |
-| `nixpkgs-channel` | Adresse immuable de la publication Nixpkgs testée |
-| `examples/` | Trois environnements de projet indépendants |
-| [Développement](docs/development.md) | Première compilation, versions de Rust et réglages des IDE |
-| [Migration](docs/migration.md) | Inventaire du Framework, UEFI, NTFS, récupération et NAS |
-| [Vérification](docs/verification.md) | Résultats obtenus et recette à faire dans la VM |
+| Migrer la VM Plasma existante et revenir en arrière | Les étapes ci-dessous |
+| Apprendre les touches, du bureau à l'éditeur | [Raccourcis](docs/shortcuts.md) |
+| Passer de JetBrains à Neovim, travailler et déboguer | [Développement](docs/development.md) |
+| Savoir ce qui a été testé et vérifier la VM | [Vérification et dépannage](docs/verification.md) |
+| Préparer le Framework, le dual boot et le NAS | [Migration matérielle](docs/migration.md) |
 
-Le dépôt contient une branche `main`. Les fichiers matériel, mots de passe et clés privées restent hors historique. Le point d'entrée requiert le vrai fichier matériel dès la première évaluation sur la machine.
+## Migrer la VM VirtualBox existante
 
-## Installer la VM sur Windows
+La VM de référence utilise UEFI, 4 vCPU, 16 Gio et un disque virtuel de 100 Gio. Conserver son installation, son compte `leona`, son mot de passe, son fichier matériel et ses partitions. Avant de commencer, prendre un instantané de la VM arrêtée depuis VirtualBox. Redémarrer sous Plasma.
 
-- Dans VirtualBox, créer une VM Linux 64 bits, activer EFI, désactiver Secure Boot pour cette VM et choisir le réseau NAT. Utiliser uniquement un nouveau disque virtuel dynamique. Comme point de départ pour Plasma et les IDE, prévoir 4 vCPU, 8 Gio de RAM et 100 Gio de disque virtuel. Avec 32 Gio sur l'hôte, 12 Gio pour la VM donnent plus de marge à l'indexation. La place réellement libre sur l'hôte compte aussi.
-- Monter l'ISO graphique Intel/AMD de la stable **26.11**, vérifier sa somme SHA-256 avec celle de la même publication. Dans PowerShell, `Get-FileHash -Algorithm SHA256` suivi du chemin de l'ISO calcule la somme. [Téléchargement officiel](https://nixos.org/download/)
-- Démarrer l'installateur graphique dans la VM. Choisir English, le clavier réel (le dépôt suppose un AZERTY français), Plasma, et le login **leona**. Définir un mot de passe dans l'installateur. Vérifier que la liste des disques contient uniquement le disque virtuel neuf avant d'accepter le plan de l'installateur. Laisser celui-ci produire la configuration matérielle. Démarrer ensuite depuis le disque virtuel, ISO éjectée.
-- Ouvrir Konsole. Exécuter les contrôles suivants dans la VM. La version doit commencer par 26.11, le compte doit être `leona`, le test UEFI doit afficher `UEFI`, et l'ESP doit être une partition FAT montée. Vérifier aussi que le fichier matériel existe. L'installeur conserve le mot de passe de ce compte pendant la reconstruction.
+### Récupérer le dépôt dans ton dossier personnel
+
+Depuis le clone GitHub existant, comme `leona` :
 
 ```bash
-nixos-version
-whoami
-test -d /sys/firmware/efi && echo UEFI
-lsblk -o NAME,SIZE,FSTYPE,PARTTYPENAME,MOUNTPOINTS
+cd ~/framework_nix_config
+git status --short --branch
+git remote -v
+git pull --ff-only origin main
+```
+
+`cd` sélectionne le dépôt (adapter le chemin au nom de ton dossier). `status` affiche la branche et les modifications locales. `remote -v` doit indiquer `leonardecavele/framework_nix_config`. `--ff-only` arrête la mise à jour si les historiques divergent. Si ton dossier vient de l'ancienne archive, si tu as des changements à conserver, ou si Git refuse l'avance rapide, laisse le dossier en place et utilise un clone neuf dans ton home :
+
+```bash
+git clone git@github.com:leonardecavele/framework_nix_config.git ~/framework_nix_config-sway
+cd ~/framework_nix_config-sway
+```
+
+Cette adresse utilise la clé SSH déjà autorisée sur ton compte GitHub. Avec une authentification HTTPS existante, l'adresse du dépôt est aussi utilisable en HTTPS.
+
+### Vérifier le matériel et conserver la génération KDE
+
+```bash
 ls -l /etc/nixos/hardware-configuration.nix
+if [ ! -e hardware-configuration.nix ] && [ ! -L hardware-configuration.nix ]; then
+  ln -s /etc/nixos/hardware-configuration.nix hardware-configuration.nix
+fi
+readlink -f hardware-configuration.nix
+test -r hardware-configuration.nix && echo "Fichier matériel lisible"
+findmnt /boot
+sudo nix-env --list-generations --profile /nix/var/nix/profiles/system
+readlink -f /run/current-system
 ```
 
-`lsblk -o` choisit les colonnes affichées. Si l'ESP est montée sur `/boot/efi`, ajouter `efi.efiSysMountPoint = "/boot/efi";` dans le bloc `boot.loader` du module boot avant le premier build. La valeur native par défaut est `/boot`. Si l'installateur a produit un réglage indispensable dans son `configuration.nix` (par exemple le déverrouillage d'un disque chiffré), le conserver dans la configuration locale avant toute activation. Pour ce premier essai, un disque virtuel standard non chiffré simplifie le test.
+`ln -s` relie le dépôt au fichier généré sur cette VM. Si le test n'affiche rien, résoudre le chemin du fichier matériel avant de construire. `findmnt` permet de vérifier où est montée l'ESP. Si la VM utilise `/boot/efi`, conserver la valeur existante de `boot.loader.efi.efiSysMountPoint`. Conserver aussi les éventuelles options de chiffrement, de montage ou d'invité propres à l'installation. Noter le numéro de la génération KDE et le chemin affiché par `readlink`.
 
-## Appliquer le dépôt dans la VM
-
-Mettre l'archive dans `~/Downloads/nixos-config.zip`. Les commandes ci-dessous supposent une VM fraîche et un dossier `/etc/nixos/nixos-config` encore absent. Prendre un instantané de la VM arrêtée depuis VirtualBox avant la première activation, puis la relancer. L'archive contient le dépôt Git, y compris les commits.
+Pour garder sa fermeture Nix en plus du profil système, exécuter une fois sous KDE :
 
 ```bash
-nix-shell -p git vim unzip
-sudo "$(command -v unzip)" -q "$HOME/Downloads/nixos-config.zip" -d /etc/nixos
-cd /etc/nixos/nixos-config
-sudo ln -s ../hardware-configuration.nix hardware-configuration.nix
-sudo cp -n /etc/nixos/configuration.nix /etc/nixos/configuration.installer.nix
-sudo "$(command -v vim)" /etc/nixos/configuration.nix
+sudo ln -s "$(readlink -f /run/current-system)" /nix/var/nix/gcroots/devbook-kde-before-sway
 ```
 
-`nix-shell -p` ouvre un shell temporaire avec les trois outils. `command -v` donne leurs chemins même si le PATH de sudo diffère. `unzip -q … -d` extrait dans le dossier indiqué. `ln -s` relie le dépôt au fichier matériel de cette VM. `cp -n` garde la configuration originale sans écraser une sauvegarde existante. Dans Vim, remplacer le contenu de **/etc/nixos/configuration.nix** par le fichier complet ci-dessous, enregistrer avec `:wq`. Le reste du dépôt, sous `/etc/nixos/nixos-config`, appartient à root. Ainsi les commandes habituelles de reconstruction reprennent toujours le dépôt.
+Ce lien protège l'ancien système de la collecte. S'il existe déjà, vérifier sa cible avec `readlink -f /nix/var/nix/gcroots/devbook-kde-before-sway`. L'entrée GRUB dépend aussi de la présence de la génération dans le profil système. Garder les anciennes générations pendant la migration.
 
-```nix
-{
-  imports = [ ./nixos-config/configuration.nix ];
-}
+### Fond Mars Express, facultatif
+
+Le photogramme provient de la critique de Polygon. L'original de **2360 × 1336** montre le même visage robotique scindé que le visuel 1600 × 900. Le dépôt utilise une copie locale ignorée par Git. Sans elle, Sway utilise un fond gris clair uni. [Article et crédit de l'image](https://www.polygon.com/24147524/mars-express-movie-review-sci-fi-french-animation/)
+
+Depuis la racine du dépôt, ces commandes créent le dossier, téléchargent l'original sous un nom temporaire, vérifient son empreinte et le mettent en place après vérification :
+
+```bash
+mkdir -p assets/wallpapers
+(
+  cd assets/wallpapers || exit 1
+  curl -fL 'https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg' -o mars-express.download &&
+  echo '5b666055a586663c5d3f1b5f1f09364081d0ecf855ed66ac3908357f25578694  mars-express.download' | sha256sum -c - &&
+  mv -n mars-express.download mars-express.jpg
+)
 ```
 
-Depuis `/etc/nixos/nixos-config`, fixer le canal de root à la publication testée, puis construire et essayer le système.
+`curl -fL` suit les redirections et échoue sur erreur HTTP. `mv -n` préserve une image personnelle déjà en place. Le service utilisateur `awww`, successeur de `swww`, affiche l'image par recadrage proportionnel, sans transition. Changer ce fichier puis reconstruire pour changer le fond. [Projet awww](https://codeberg.org/LGFae/awww)
+
+### Construire et programmer le prochain démarrage
 
 ```bash
 sudo nix-channel --add "$(cat nixpkgs-channel)" nixos
 sudo nix-channel --update nixos
-sudo nix-instantiate --find-file nixpkgs
+sudo nixos-rebuild build -I nixos-config="$PWD/configuration.nix"
+```
+
+Le premier appel fixe le canal de root à la publication inscrite dans le dépôt. Le deuxième récupère cette publication. `-I nixos-config=…` désigne exactement le point d'entrée de ce clone. `build` produit le système dans `./result` pendant que Plasma continue de tourner. En cas d'erreur, rester sur KDE et lire la première dérivation ou option en échec.
+
+**Après réussite du build**, enregistrer les fichiers ouverts, puis exécuter depuis le même dossier :
+
+```bash
+sudo nixos-rebuild boot -I nixos-config="$PWD/configuration.nix" &&
+sudo systemctl reboot
+```
+
+`boot` prépare la nouvelle génération pour GRUB. `&&` conditionne le redémarrage à sa réussite. Au démarrage, entrer `leona` et le mot de passe existant sur TTY1 avec le clavier **US**. Sway lance Kitty et rattache la session Zellij `dev`. `Super+b` ouvre Firefox. `Super+Shift+e`, puis `Entrée`, ramène au shell local.
+
+### Utiliser ce clone pour les futures reconstructions
+
+Les commandes explicites ci-dessus fonctionnent dès maintenant. Pour qu'un simple `sudo nixos-rebuild build` retrouve aussi le clone, lancer `realpath configuration.nix` dans le dépôt et `readlink -f /etc/nixos/configuration.nix`. S'ils désignent déjà le même fichier, la configuration par défaut est prête. Si le second est un lien vers un autre dépôt, garder le lien en place et utiliser `-I` jusqu'au choix délibéré d'un nouveau point d'entrée.
+
+Si `/etc/nixos/configuration.nix` est un fichier ordinaire, en faire une sauvegarde et l'ouvrir dans Vim :
+
+```bash
+sudo cp -n /etc/nixos/configuration.nix /etc/nixos/configuration.before-sway.nix
+sudo vim /etc/nixos/configuration.nix
+```
+
+`cp -n` préserve une sauvegarde déjà présente. Dans Vim, utiliser la valeur exacte fournie par `realpath` dans l'import suivant. Préserver les éventuels réglages matériels locaux indispensables dans ce point d'entrée. Enregistrer avec `:wq`.
+
+```nix
+{
+  imports = [ /home/leona/framework_nix_config/configuration.nix ];
+}
+```
+
+Vérifier ensuite depuis le même dossier :
+
+```bash
 sudo nixos-rebuild build
-sudo nixos-rebuild test
+readlink -f result
 ```
 
-`--add` associe l'adresse du fichier au nom `nixos`. `--update nixos` installe cette révision. `--find-file` montre les sources résolues par Nix. `build` produit le système sans l'activer. `test` l'active pour la session en cours et peut redémarrer l'interface graphique. Sauvegarder son travail avant ce test. Vérifier la connexion, la langue, Konsole, le réseau et sudo. Pour enregistrer la génération et installer GRUB sur **le disque virtuel**, après le contrôle de l'ESP ci-dessus, utiliser la commande suivante.
+Le chemin du résultat doit être identique à celui du build explicite si les imports et le canal sont identiques. Chaque reconstruction avec sudo applique du code modifiable par le propriétaire du clone. Garder celui-ci sous le compte administrateur `leona`.
 
-```bash
-sudo nixos-rebuild switch
-```
+## Si le premier démarrage échoue
 
-Redémarrer depuis le menu Plasma et vérifier que GRUB puis Plasma s'affichent. Faire ensuite les essais de [développement](docs/development.md). Si l'UEFI de la VM démarre encore l'ancien chargeur, sélectionner l'entrée NixOS/GRUB dans le menu du firmware virtuel. L'option `device = "nodev"` utilise l'installation EFI de GRUB sans écrire de MBR. L'installateur et le dépôt doivent démarrer dans le même mode UEFI.
+- **Écran noir ou application bloquée.** `Ctrl+Alt+F2` ouvre la console de secours. VirtualBox peut envoyer cette combinaison via son menu de saisie clavier. Se connecter puis consulter `journalctl -b -p warning` (avertissements du démarrage) et `journalctl --user -b` (services de la session). TTY2 se comporte comme un shell ordinaire. `Ctrl+Alt+F1` revient à TTY1.
+- **Revenir immédiatement à KDE.** Redémarrer, choisir la génération KDE relevée dans les anciennes configurations du menu GRUB. Les données du home sont partagées entre générations. Depuis ce démarrage, `sudo nixos-rebuild boot --rollback` programme la génération précédente si KDE précède directement la génération Sway dans le profil. S'il y a eu d'autres essais, utiliser le numéro vérifié avec `sudo nix-env --profile /nix/var/nix/profiles/system --switch-generation NUMERO`, puis `sudo /nix/var/nix/profiles/system/bin/switch-to-configuration boot`. Recontrôler le menu au prochain démarrage.
+- **Réessayer.** Depuis KDE ou TTY2, corriger la configuration Git puis refaire `build` et `boot`. Un retour de génération restaure les logiciels système. Le dépôt, le profil Firefox, les projets et les autres fichiers personnels gardent leurs propres versions.
 
-## Choix du bureau et du réseau
+## Organisation et entretien
 
-| Choix | Conséquence pratique |
+| Chemin | Ce qu'on y change |
 |---|---|
-| Plasma 6 et Plasma Login Manager | Bureau complet, réglages d'écrans et du portable intégrés, session Wayland. XWayland assure la compatibilité des applications X11. La configuration ne dépend pas d'une session Plasma X11. |
-| GNOME | Autre bureau Wayland complet. L'organisation de Plasma convient ici pour les fenêtres JetBrains, la barre des tâches et les réglages multi-écrans sans extensions. |
-| Xfce | Option plus légère pour une petite VM. Les écrans de densités différentes et l'intégration Wayland ont davantage de poids sur le portable final. |
-| Audio et énergie | PipeWire gère l'audio, dont les clients PulseAudio. Plasma active déjà power-profiles-daemon et fwupd sur cette révision. Aucun second gestionnaire d'énergie à régler. |
-| Applications | Console, gestionnaire de fichiers et outils de bureau usuels de KDE. Le module écarte Elisa, Kate, Discover et KRDP ainsi que la suite d'information personnelle KDE. |
+| `configuration.nix`, `modules/boot.nix` | Identité, clavier US, imports, GRUB EFI |
+| `modules/desktop.nix`, `config/sway/` | Session, écran, audio, Firefox, polkit et raccourcis du bureau |
+| `modules/terminal.nix`, `config/{kitty,zellij,bash,…}/` | Terminal, panneaux et outils en ligne de commande |
+| `modules/editor.nix`, `config/nvim/lua/devbook/` | Plugins empaquetés par Nix et comportement de l'éditeur |
+| `modules/development.nix`, `examples/`, `tests/` | Compilateurs, dépendances par projet et tests exécutables |
+| `modules/maintenance.nix`, `nixpkgs-channel` | Collecte hebdomadaire, déduplication et révision Nixpkgs |
 
-Le compte normal utilise `wheel` pour sudo et `networkmanager` pour les connexions. Pare-feu actif, aucun serveur SSH ni port entrant ajouté par le projet. Pour Git en SSH, garder la clé privée dans `~/.ssh`, avec une phrase secrète et des droits réservés au compte. Pour un conteneur de développement local, publier sur `127.0.0.1` si seul le portable doit y accéder. Docker crée ses propres règles réseau. Le groupe `docker` donne des privilèges équivalents à root, d'où l'usage de sudo. [Documentation Docker](https://docs.docker.com/engine/install/linux-postinstall/)
+Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/devbook`. Un fichier personnel ou un lien déjà présent garde la priorité. Vérifier par exemple `ls -l ~/.config/kitty/kitty.conf` avant de chercher une différence visuelle. Un ancien `~/.config/sway/config` a également priorité sur `/etc/sway/config`. Pour adopter la version du dépôt, renommer volontairement son fichier en sauvegarde et se reconnecter. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
 
-## Mettre à jour et revenir en arrière
+Modifier les sources avec Vim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La taille et l'opacité se règlent dans `config/kitty/kitty.conf`, les couleurs de Neovim dans `config/nvim/lua/devbook/init.lua`. Le blanc et le fond terminal par défaut laissent voir l'image. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
 
-Toutes les une à deux semaines et lors d'une alerte importante, vérifier la publication de la branche stable. Le canal du dépôt est figé. Un simple `--update` sur son adresse immuable récupère la même révision. Pour obtenir une nouvelle publication, depuis le dépôt dans la VM, exécuter d'abord cette lecture distante.
+La collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
 
-```bash
-curl -fsSL -o /dev/null -w '%{url_effective}\n' https://channels.nixos.org/nixos-26.11/git-revision
-```
-
-`-f` signale un échec HTTP, `-sS` garde les erreurs, `-L` suit la redirection et `-w` affiche l'adresse finale. Copier l'URL de publication jusqu'au dossier de version inclus, **sans** `/git-revision`, dans `nixpkgs-channel` avec `sudo vim nixpkgs-channel`. Vérifier le domaine `releases.nixos.org` et la branche `26.11`. Refaire `--add`, `--update`, `build`, `test` et `switch` ci-dessus, puis redémarrer. Après validation, `sudo git add nixpkgs-channel` prépare la modification et `sudo git commit -m "Update stable Nixpkgs snapshot"` l'enregistre. Au premier commit personnel, configurer le nom et le courriel Git locaux voulus avec `sudo git config user.name` et `sudo git config user.email` suivis de leurs valeurs.
-
-- **Récupération.** Après un simple `test`, redémarrer retrouve la génération de démarrage précédente. Après un `switch`, sélectionner une génération connue dans GRUB. Depuis un système fonctionnel, `sudo nixos-rebuild switch --rollback` réactive la génération précédente du profil système. Si plusieurs versions sont intervenues, vérifier laquelle avec `sudo nixos-rebuild list-generations`. Corriger ou annuler le commit fautif, remettre le canal de cette révision avec les deux commandes `nix-channel`, puis reconstruire. Un rollback système conserve les fichiers personnels, le canal et le dépôt dans leur état courant.
-- **Rythme.** La machine applique les mises à jour lors de ces reconstructions manuelles. Cela laisse tester le noyau, Plasma et les IDE ensemble. Les correctifs de sécurité dépendent donc du respect de cette cadence. Pour changer de version stable, lire les notes de migration, choisir une nouvelle publication, prendre un instantané ou une sauvegarde, puis suivre la même séquence.
-- **Compatibilité.** `system.stateVersion = "26.11"` enregistre les valeurs de compatibilité de l'installation initiale, notamment pour certains formats de données et services. Garder cette valeur aux mises à jour, sauf migration explicitement documentée. Garder la valeur d'origine si l'on adapte le dépôt à une installation préexistante plus ancienne.
-- **Espace.** `df -h / /boot` affiche l'espace restant. `sudo nixos-rebuild list-generations` liste les générations. Le menu GRUB en affiche jusqu'à huit. La collecte hebdomadaire récupère les objets sans référence et garde tous les profils encore référencés. `auto-optimise-store` mutualise les fichiers identiques. Les fichiers personnels et les volumes Docker ont un cycle de vie distinct.
-- **Rétention.** Quand l'espace se réduit, identifier d'abord une génération testée. L'option `--delete-generations +8` de `nix-env`, appliquée explicitement au profil `/nix/var/nix/profiles/system`, permet de conserver les huit générations récentes dans le cas habituel où la plus récente est active. Vérifier que la génération de secours en fait partie avant tout retrait. La collecte suivante libère les objets devenus inutilisés. Un `sudo nixos-rebuild boot` régénère le menu pour le prochain démarrage.
-- **Reproductibilité.** Une copie Git seule ne fixe pas un canal mobile. Conserver ensemble la publication immuable, le commit du dépôt et le vrai fichier matériel. Les exemples utilisent le même `<nixpkgs>` si aucun canal personnel ne le masque. Vérifier sa révision avec `cat "$(nix-instantiate --find-file nixpkgs)/.git-revision"`. Les caches des IDE, leurs extensions, les installations Rustup, les paquets pip et le contenu du NAS suivent leurs propres versions.
-
-[Manuel officiel NixOS](https://nixos.org/manual/nixos/stable/) · [Annonce de la 26.11](https://nixos.org/blog/announcements/2026/nixos-2611/) · [Sources exactes](https://github.com/NixOS/nixpkgs/tree/c8885d2a398f53541d10ffc942829889bb43c941)
+Les profils Firefox, historique Bash, sessions Zellij, undo Neovim, images locales, clés, venv, cache Rustup et données Docker vivent en dehors de Git. La version Rust des exemples est fixée, mais Rustup récupère les composants au premier usage. Les dépendances de chaque projet relèvent de ses propres fichiers de verrouillage. [Publication Nixpkgs utilisée](https://releases.nixos.org/nixos/26.11/nixos-26.11.1344.c8885d2a398f/)

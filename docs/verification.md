@@ -1,46 +1,53 @@
-# Rapport de vérification du 9 décembre 2026
+# Vérification et dépannage
 
-**Résultat.** La configuration système passe l'évaluation NixOS x86-64. Les environnements C/C++, Python et Rust ont servi à compiler ou exécuter des programmes. La réalisation du système complet, l'installation du chargeur, la connexion graphique et la reprise de veille restent à valider dans la VM ou sur le Framework.
+## Résultats obtenus avant publication
 
-## Périmètre exact
-
-| Élément | Vérification réalisée |
+| Essai exécuté | Résultat et portée |
 |---|---|
-| Version | Annonce de la stable 26.11 publiée le 3 décembre. Archive officielle `26.11.1344.c8885d2a398f`, fichier `.git-revision` vérifié, révision complète `c8885d2a398f53541d10ffc942829889bb43c941`. Ajout et téléchargement réels du canal figé avec `nix-channel`. |
-| Évaluation | Nix 2.32.4 installé dans un environnement Debian x86-64 isolé. `nix-instantiate '<nixpkgs/nixos>' -A system` produit `kjdg31g0c93xw3dlkglqqq6833ck75p2-nixos-system-devbook-26.11.1344.c8885d2a398f.drv`. Tous les imports sont chargés. Pour ce test seulement, une copie temporaire utilise une racine tmpfs sans identifiant de disque. Cette dérivation caractérise le banc de test. |
-| Construction simulée | `nix-store --realise --dry-run` sur la dérivation finale annonce 365 dérivations à construire et 1 355 chemins à récupérer, soit encore 8 644,83 Mio décompressés avant les constructions locales. Le store de test dispose de 4,9 Gio au total. Absence de périphérique KVM. Pas de réalisation ni de démarrage de l'image complète. Les volumes téléchargés chez toi dépendront du cache. |
-| Compilateurs | Shell C réellement ouvert. Compilation et exécution d'un programme C avec zlib 1.4 et d'un programme C++ avec GCC 16.2.0. Profil GCC/Clang construit séparément. `cc` y sélectionne GCC et `clang++` 21.1.8 compile et exécute le même programme C++. |
-| Python | Shell Python réellement ouvert. Création d'une venv avec Python 3.14.10, lancement de pip 26.2.2, import de `sqlite3`. La version de SQLite donnée par Python et par pkg-config est 3.54.1. |
-| Rust | Rustup 1.29.3 téléchargé par Nix. Compilateur, Cargo et composants installés. Exécutable Rust compilé et lancé. Le fichier du projet sélectionne 1.100.1. `cargo fmt --check`, `cargo clippy -- -D warnings` et `cargo test --offline` réussissent sur le projet minimal. Celui-ci n'a aucun test métier. Version de rust-analyzer vérifiée et sources standard présentes. pkg-config trouve OpenSSL 3.5.9. |
-| IDE et applications | Évaluation des dérivations PyCharm 2026.3.0.2, IntelliJ IDEA 2026.3.0.1, RustRover 2026.3.1.1, Toolbox 3.9.1.89198, Firefox 161.0.1 et Discord 1.0.168. Versions issues des métadonnées Nixpkgs. Aucun lancement graphique, téléchargement de CLion par Toolbox, essai de licence ou test d'IdeaVim effectué ici. |
-| Docker | Le graphe réel des dépendances de Docker 29.9.3 inclut Compose 5.7.1. Les options évaluées donnent un socket Unix `/run/docker.sock`. Le démon et les conteneurs devront être lancés dans la VM. |
-| Bureau et sécurité | Session par défaut évaluée à `plasma`. Power Profiles Daemon actif, TLP et serveur PulseAudio désactivés dans les options, PipeWire configuré. Listes de ports et plages TCP/UDP autorisés vides, SSH serveur désactivé. Groupes supplémentaires de `leona` limités à `wheel` et `networkmanager`. |
+| Évaluation NixOS 26.11, révision `c8885d2a398f53541d10ffc942829889bb43c941` | Le système s'évalue avec et sans l'image locale, sur matériel de test x86-64 à racine tmpfs. Avec image, le service de fond d'écran est généré. Sans image, Sway conserve la couleur de secours. |
+| Construction système | Le noyau, l'initrd, le profil logiciel complet, les configurations et les unités systemd ont été réalisés ensemble. Pour ce build de test, seul le manuel NixOS généré a été désactivé : son générateur Python tente de créer un socket Unix que le banc refuse. Le dépôt garde le manuel activé. Le `build` de la VM vérifiera cette dernière étape sur son matériel réel. |
+| Options système | Sway actif, Plasma et SDDM désactivés, TTY en US, huit générations GRUB, groupes supplémentaires de `leona` limités à `wheel` et `networkmanager`. Backend de portail GTK par défaut et wlr pour la capture. |
+| Terminal | Zellij 0.46.0 reconnaît le fichier KDL du dépôt avec `setup --check`. Le profil Nix fournit Kitty, Firefox, l'extension Vimium signée, jq, les utilitaires Wayland et les outils de développement. |
+| C et C++ | Deux exécutables CMake Debug construits et exécutés, résultat `42`. Neovim a obtenu de clangd une définition, un renommage dans trois fichiers par langage, des suggestions de complétion, des diagnostics après insertion d'une faute et des éditions de formatage. |
+| Rust | `cargo run` affiche `42`, rustfmt et Clippy passent. Dans Neovim, rust-analyzer répond à la définition, au renommage dans deux fichiers, à la complétion et au formatage. Une faute déclenche un diagnostic. |
+| Python | Le programme exécuté dans sa venv affiche `42`. BasedPyright signale zéro erreur depuis la racine du projet. Ruff valide lint et format. Dans Neovim : définition, renommage dans deux fichiers, complétion, diagnostics, formatage et proposition d'une correction pour import inutilisé. |
+| Débogage réel | Dans Neovim sans interface graphique, debugpy s'est arrêté sur `value == 42` à la ligne attendue, les panneaux se sont ouverts, l'évaluation de `value` a renvoyé `42`, la session a repris et s'est terminée. GDB a accepté l'initialisation DAP et localisé un point d'arrêt C. Le banc interdit `ptrace`, donc l'arrêt en exécution et l'inspection C/C++/Rust restent à vérifier dans la VM. |
+| Session graphique | Le banc ne permet pas à wlroots d'ouvrir son socket Wayland. Aucune connexion TTY, session Sway ou fenêtre Kitty/Firefox n'a été validée visuellement ici. L'installation VirtualBox et ses générations sont restées sur ta machine. |
 
-La construction des outils testés a utilisé le cache binaire officiel et des constructions locales. Le test ne mesure ni autonomie, ni consommation mémoire de Plasma ou des IDE. Les sources des paquets et leur métadonnée de maintenance ont été consultées. Une liste vide de vulnérabilités déclarées exprime l'état de cette révision, sans garantie d'audit individuel des logiciels.
+## Rejouer les tests de l'éditeur
 
-## Problèmes détectés et corrections livrées
+Dans chaque dossier d'exemple, commencer par le `nix-shell` et la préparation du [guide de développement](development.md) : construction CMake, toolchain Rust installée, venv Python créée. Les tests utilisent les mêmes modules Lua et serveurs que l'éditeur interactif. Les modifications de texte du test LSP restent dans le buffer et sont abandonnées à la sortie.
 
-- Les anciens attributs JetBrains rencontrés dans beaucoup d'exemples ont changé en 26.11. Le module utilise les attributs de premier niveau de la branche stable.
-- La révision marque CLion 2026.2.4.1 avec deux vulnérabilités. Le sélecteur conserve les contrôles de Nixpkgs et installe Toolbox sur cette révision. CLion corrigé s'installe ensuite par utilisateur. Les autres IDE restent déclaratifs.
-- Discord utilise un second paquet propriétaire `discord-unwrapped`. L'essai avec la seule autorisation `discord` échouait. L'autorisation limitée aux noms nécessaires passe maintenant l'évaluation du système, sans autorisation générale des paquets non libres.
-- GCC et Clang ont tous deux la priorité 10. Un premier essai avec `lowPrio clang` donnait encore une collision sur `ld.gold`. La version livrée privilégie explicitement GCC. La construction du profil et les deux compilateurs ont été vérifiés après correction.
+| Répertoire courant | Commande |
+|---|---|
+| `examples/c` | `nvim --headless main.c '+luafile ../../tests/lsp.lua'` |
+| `examples/c` | `nvim --headless main.cpp '+luafile ../../tests/lsp.lua'` |
+| `examples/rust` | `nvim --headless src/main.rs '+luafile ../../tests/lsp.lua'` |
+| `examples/python` | `nvim --headless main.py '+luafile ../../tests/lsp.lua'` |
+| `examples/python` | `nvim --headless main.py '+luafile ../../tests/python-debug.lua'` |
 
-## Recette sur ta VM
+`--headless` exécute le vrai Neovim sans terminal interactif. `+luafile` lance les contrôles. Un succès affiche le nom du serveur et les résultats. En cas d'échec, la commande sort avec le code 1. Pour vérifier visuellement la liste des références et le sélecteur fzf-lua, suivre le premier exercice du guide puis chercher `doubled` avec `Espace fg`. Pour GDB, reprendre le tableau du guide dans chaque langage et contrôler `Scopes`, `Watches` et la ligne courante.
 
-| Quand | Action | Critère de réussite |
-|---|---|---|
-| Avant activation | Dans le dépôt avec le vrai fichier matériel, appliquer le canal puis lancer `sudo nixos-rebuild build`. | La construction sort avec le code 0. Le système en cours reste utilisable. |
-| Première activation | Suivre `test`, `switch` puis le redémarrage du README. | GRUB visible, connexion `leona`, interface anglaise, disposition clavier correcte, réseau et audio disponibles. |
-| Bureau | Ouvrir Firefox et Discord depuis le menu. Vérifier micro/casque selon les périphériques transmis à la VM. | Les fenêtres s'ouvrent et la sélection audio fonctionne. |
-| IDE | Refaire les essais du guide de développement avec un petit projet par IDE. Tester une complétion, un point d'arrêt C et Rust, un venv PyCharm et le mode normal d'IdeaVim. | Le binaire se lance depuis l'IDE, le débogueur s'arrête sur la ligne attendue, les chemins correspondent au projet. |
-| Docker | Exécuter les trois commandes sudo Docker du guide. | Le client joint le démon, Compose affiche sa version et le conteneur de démonstration termine avec succès. |
-| Maintenance | `systemctl list-timers nix-gc.timer` affiche les échéances. `journalctl -u nix-gc.service` montre les exécutions déjà passées. | Timer planifié. Le premier lancement peut être ultérieur à l'installation. |
-| Retour arrière | Dans la VM, créer un deuxième changement bénin et identifiable, par exemple ajouter une variable sous `environment.variables`, puis refaire `switch`. Démarrer l'ancienne génération depuis GRUB et ouvrir un nouveau terminal. | L'ancien comportement revient. Vérifier qu'un fichier créé dans le home a été conservé. |
+## Première session dans VirtualBox
 
-**Hypothèses et décisions.** Nouvelle VM x86-64 en UEFI, compte `leona`, clavier français, interfaces anglaises, fuseau Europe/Paris, Plasma Wayland, huit entrées de générations, mises à jour manuelles et Rustup. Le modèle Framework, le disque, les UUID, le chiffrement et les identifiants NAS restent à relever. La veille, le firmware, le dual boot, NTFS, le thème et la restauration NAS relèvent des phases suivantes.
+| Essai | Manipulation et critère |
+|---|---|
+| Avant de redémarrer | Depuis le clone dans le home, exécuter `sudo nixos-rebuild build -I nixos-config="$PWD/configuration.nix"`. Attendre le succès, puis utiliser `boot` et redémarrer selon le README. Garder la génération KDE. |
+| Connexion et secours | TTY1 demande le mot de passe de `leona`. Après connexion, Kitty + Zellij prennent le bureau. Vérifier `Super+Shift+e` puis `Entrée` : retour à TTY1. Taper `sway` pour repartir. TTY2, un shell ouvert dans Kitty et une session SSH éventuelle ne doivent pas lancer Sway. |
+| Tiling et apparence | `Super+b` ouvre Firefox à gauche du terminal initial. Fermer Firefox avec `Super+Shift+q` : Kitty reprend toute la surface. Ouvrir Wofi, Mako et une deuxième fenêtre. Vérifier la lisibilité du focus, des menus et du texte sur l'image dans Kitty, Zellij et Neovim. |
+| Clipboard et captures | `printf 'devbook' \| wl-copy` puis `wl-paste` doit rendre `devbook`. Dans Neovim, copier une ligne avec `yy` et la coller dans Firefox. Vérifier aussi le sens inverse. `Shift+Impr. écran` puis `wl-paste --list-types` doit proposer `image/png`. `Super+Impr. écran` doit créer un PNG dans `~/Pictures/Screenshots`. |
+| Notifications et polkit | `nix-shell -p libnotify --run 'notify-send Devbook Test'` envoie une notification temporaire à Mako. Depuis un terminal de la session, `pkexec id` doit ouvrir la demande d'authentification puis afficher l'identité root après validation. |
+| Firefox | Dans `about:support`, vérifier « Window Protocol » Wayland, puis `about:policies` et `about:addons` pour Vimium. Essayer un téléchargement, l'ouverture d'un PDF et le sélecteur de fichiers. Tester la lecture Navidrome, le micro et le partage d'un écran sur Discord Web en autorisant uniquement les périphériques voulus. |
+| Audio et énergie | `wpctl status` liste sorties et entrées. Essayer volume, silence et casque. `Super+Échap` doit verrouiller. Après sauvegarde du travail, essayer `systemctl suspend` : le réveil doit demander le mot de passe. Le verrouillage automatique est prévu après dix minutes d'inactivité. |
+| Docker et récupération | Tester `sudo docker version`, `sudo docker compose version` et `sudo lazydocker`. Vérifier ensuite une fois l'accès à la génération KDE dans GRUB avant de valider la migration. |
 
-## Sources de référence
+## Si une étape coince
 
-- [Annonce officielle](https://nixos.org/blog/announcements/2026/nixos-2611/) et [publication Nixpkgs utilisée](https://releases.nixos.org/nixos/26.11/nixos-26.11.1344.c8885d2a398f/).
-- [Module Plasma et applications par défaut](https://github.com/NixOS/nixpkgs/blob/c8885d2a398f53541d10ffc942829889bb43c941/nixos/modules/services/desktop-managers/plasma6.nix), [gestionnaire de connexion](https://github.com/NixOS/nixpkgs/blob/c8885d2a398f53541d10ffc942829889bb43c941/nixos/modules/services/display-managers/plasma-login-manager.nix) et [module GC](https://github.com/NixOS/nixpkgs/blob/c8885d2a398f53541d10ffc942829889bb43c941/nixos/modules/services/misc/nix-gc.nix).
-- [CLion et vulnérabilités déclarées](https://github.com/NixOS/nixpkgs/blob/c8885d2a398f53541d10ffc942829889bb43c941/pkgs/by-name/cl/clion/package.nix), [recette Rustup avec adaptation des binaires](https://github.com/NixOS/nixpkgs/blob/c8885d2a398f53541d10ffc942829889bb43c941/pkgs/development/tools/rust/rustup/default.nix) et [plugin Compose dans Docker](https://github.com/NixOS/nixpkgs/blob/c8885d2a398f53541d10ffc942829889bb43c941/pkgs/applications/virtualization/docker/default.nix).
+- **Écran noir après le mot de passe.** Aller sur TTY2 et lire `journalctl -b -p warning`. Si Sway a quitté, essayer depuis TTY1 `sway -d > ~/sway.log 2>&1`, qui conserve ses diagnostics. Après sa sortie, lire `vim ~/sway.log`. Vérifier le contrôleur VirtualBox VMSVGA et l'accélération 3D VM arrêtée. À titre d'essai ponctuel sur la VM, `WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 sway` teste le rendu logiciel. Si Kitty seule échoue, essayer dans un shell de la session Wayland `LIBGL_ALWAYS_SOFTWARE=1 kitty`. Ne conserver les réglages d'invité que sur la VM.
+- **Résolution ou presse-papiers hôte/invité.** `swaymsg -t get_outputs` liste sorties et modes réels. Tester le redimensionnement de la fenêtre VirtualBox et le réglage de presse-papiers bidirectionnel. Comparer au test intra-invité `wl-copy` / `wl-paste`. Le partage VirtualBox dépend de sa version, de la session et des Guest Additions. Conserver la configuration d'invité déjà validée dans la VM. Si elle en a besoin, évaluer localement `virtualisation.virtualbox.guest.enable = true;`. Tester le changement dans une nouvelle génération.
+- **Fond uni alors que l'image est présente.** Vérifier sa somme et son emplacement au moment du build, puis `systemctl --user status wallpaper.service`. `journalctl --user -b -u wallpaper.service` isole son journal. Sans image au build, l'absence de cette unité est normale.
+- **Partage d'écran ou sélecteur absent.** `echo "$XDG_CURRENT_DESKTOP"` doit inclure `sway`. Dans la session, `systemctl --user status pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk` contrôle les services après une demande de partage ou de fichier. Vérifier qu'une configuration personnelle Sway inclut `/etc/sway/config.d/nixos.conf`.
+- **Configuration différente du dépôt.** `ls -l ~/.config/kitty/kitty.conf` distingue le fichier personnel du lien déclaratif. `fc-match "Cascadia Mono"` identifie la police choisie. Pour les sites qui imposent leur propre apparence, vérifier aussi leur réglage de thème.
+- **Sur le Framework.** Tester capot, seconde sortie vidéo et touches Fn sur le matériel. `brightnessctl -l` liste les contrôleurs exposés, `powerprofilesctl list` les profils disponibles, `nmcli device wifi list` les réseaux visibles. Dans une VM en NAT, l'invité voit en général un adaptateur Ethernet virtuel. Pour du matériel Bluetooth présent, ajouter localement `hardware.bluetooth.enable = true;`, reconstruire et utiliser `bluetoothctl` pour l'appairage. Tester le casque dans `wpctl status`. Les données de batterie et la luminosité dépendent également du matériel présenté.
+
+Le retour depuis GRUB et la restauration du profil de démarrage sont détaillés dans le [README](../README.md). Les essais de disque partagé, de dual boot et de sauvegarde sont réservés au [guide du Framework](migration.md).
