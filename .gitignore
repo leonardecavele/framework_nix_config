@@ -1,3 +1,8 @@
 /hardware-configuration.nix
 /result
 /result-*
+/assets/wallpapers/mars-express.jpg
+/examples/c/build/
+/examples/rust/target/
+/examples/python/.venv/
+__pycache__/

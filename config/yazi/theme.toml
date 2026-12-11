@@ -1,0 +1,4 @@
+[mgr]
+cwd = { fg = "#315d80" }
+border_style = { fg = "#889299" }
+find_keyword = { fg = "#703c12", bold = true }

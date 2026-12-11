@@ -1,0 +1,7 @@
+font=Cascadia Mono 10
+background-color=#f8f9fa
+text-color=#27292c
+border-color=#86939b
+border-size=1
+default-timeout=5000
+max-visible=3

@@ -4,6 +4,7 @@
     ./hardware-configuration.nix
     ./modules/boot.nix
     ./modules/desktop.nix
+    ./modules/terminal.nix
     ./modules/development.nix
     ./modules/maintenance.nix
   ];
@@ -14,16 +15,15 @@
 
   time.timeZone = "Europe/Paris";
   i18n.defaultLocale = "en_US.UTF-8";
-  services.xserver.xkb.layout = "fr";
-  console.useXkbConfig = true;
+  services.xserver.xkb.layout = "us";
+  console.keyMap = "us";
 
   users.users.leona = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" ];
   };
 
-  environment.systemPackages = [ pkgs.git pkgs.vim ];
-  environment.variables.EDITOR = "vim";
+  environment.systemPackages = [ pkgs.git ];
 
   system.stateVersion = "26.11";
 }

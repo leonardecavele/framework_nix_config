@@ -1,0 +1,28 @@
+theme "default-light"
+default_layout "compact"
+default_mode "locked"
+pane_frames false
+simplified_ui true
+session_serialization true
+copy_command "wl-copy"
+keybinds clear-defaults=true {
+    locked {
+        bind "Ctrl Space" { SwitchToMode "Normal"; }
+    }
+    normal {
+        bind "Esc" "Ctrl Space" { SwitchToMode "Locked"; }
+        bind "h" { MoveFocus "Left"; SwitchToMode "Locked"; }
+        bind "j" { MoveFocus "Down"; SwitchToMode "Locked"; }
+        bind "k" { MoveFocus "Up"; SwitchToMode "Locked"; }
+        bind "l" { MoveFocus "Right"; SwitchToMode "Locked"; }
+        bind "v" { NewPane "Right"; SwitchToMode "Locked"; }
+        bind "s" { NewPane "Down"; SwitchToMode "Locked"; }
+        bind "+" { Resize "Increase"; }
+        bind "-" { Resize "Decrease"; }
+        bind "t" { NewTab; SwitchToMode "Locked"; }
+        bind "n" { GoToNextTab; SwitchToMode "Locked"; }
+        bind "p" { GoToPreviousTab; SwitchToMode "Locked"; }
+        bind "x" { CloseFocus; SwitchToMode "Locked"; }
+        bind "d" { SwitchToMode "Locked"; Detach; }
+    }
+}

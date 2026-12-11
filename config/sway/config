@@ -1,0 +1,84 @@
+set $mod Mod4
+font pango:Cascadia Mono 10
+include /etc/sway/config.d/nixos.conf
+input type:keyboard {
+    xkb_layout us
+    xkb_options compose:ralt
+}
+default_border pixel 1
+default_floating_border pixel 1
+gaps inner 0
+gaps outer 0
+default_orientation horizontal
+client.focused #526778 #526778 #ffffff #526778 #526778
+client.unfocused #d8dadd #d8dadd #25282a #d8dadd #d8dadd
+output * bg #edf0f2 solid_color
+
+exec kitty --class devbook-main zellij attach --create dev
+for_window [app_id="^firefox$" tiling] exec sh /etc/devbook/sway/place-browser.sh
+exec mako
+exec swayidle -w timeout 600 'swaylock -f -c f1f2f3' before-sleep 'swaylock -f -c f1f2f3'
+bindsym $mod+Return exec kitty
+bindsym $mod+b exec firefox
+bindsym $mod+d exec wofi --show drun
+bindsym $mod+Shift+q kill
+bindsym $mod+Escape exec swaylock -f -c f1f2f3
+bindsym $mod+Shift+c reload
+mode "logout" {
+    bindsym Return exit
+    bindsym Escape mode "default"
+}
+bindsym $mod+Shift+e mode "logout"
+
+bindsym $mod+h focus left
+bindsym $mod+j focus down
+bindsym $mod+k focus up
+bindsym $mod+l focus right
+bindsym $mod+Shift+h move left
+bindsym $mod+Shift+j move down
+bindsym $mod+Shift+k move up
+bindsym $mod+Shift+l move right
+bindsym $mod+v splitv
+bindsym $mod+g splith
+bindsym $mod+f fullscreen toggle
+bindsym $mod+Tab workspace back_and_forth
+bindsym $mod+bracketleft focus output left
+bindsym $mod+bracketright focus output right
+bindsym $mod+Shift+bracketleft move workspace to output left
+bindsym $mod+Shift+bracketright move workspace to output right
+mode "resize" {
+    bindsym h resize shrink width 5 ppt
+    bindsym l resize grow width 5 ppt
+    bindsym j resize grow height 5 ppt
+    bindsym k resize shrink height 5 ppt
+    bindsym Escape mode "default"
+    bindsym Return mode "default"
+}
+bindsym $mod+r mode "resize"
+bindsym $mod+1 workspace number 1
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+9 workspace number 9
+bindsym $mod+Shift+9 move container to workspace number 9
+bindsym XF86AudioRaiseVolume exec wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+
+bindsym XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+bindsym XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindsym XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+bindsym XF86MonBrightnessUp exec brightnessctl set +5%
+bindsym XF86MonBrightnessDown exec brightnessctl -n 1 set 5%-
+bindsym Print exec grim - | wl-copy --type image/png
+bindsym Shift+Print exec sh -c 'area=$(slurp) && grim -g "$area" - | wl-copy --type image/png'
+bindsym $mod+Print exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && grim "$HOME/Pictures/Screenshots/$(date +%F-%H%M%S).png"'

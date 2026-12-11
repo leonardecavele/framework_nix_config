@@ -1,0 +1,9 @@
+layout {
+    pane split_direction="vertical" {
+        pane size="68%" focus=true
+        pane
+    }
+    pane size=1 borderless=true {
+        plugin location="compact-bar"
+    }
+}

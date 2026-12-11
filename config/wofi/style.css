@@ -1,0 +1,5 @@
+window { background-color: #fafafa; color: #24292c; border: 1px solid #87939b; font-family: "Cascadia Mono", monospace; }
+#input, #entry { padding: 5px 9px; }
+#input { background: white; color: #24292c; }
+#entry:selected { background-color: #d7e3ed; }
+#text { color: #24292c; }
