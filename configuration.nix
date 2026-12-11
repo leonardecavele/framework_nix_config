@@ -5,6 +5,7 @@
     ./modules/boot.nix
     ./modules/desktop.nix
     ./modules/terminal.nix
+    ./modules/editor.nix
     ./modules/development.nix
     ./modules/maintenance.nix
   ];
