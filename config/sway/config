@@ -1,6 +1,9 @@
 set $mod Mod4
+set $lock swaylock --daemonize --config /etc/devbook/swaylock/config
 font pango:Cascadia Mono 10
 include /etc/sway/config.d/nixos.conf
+# wallpaper.service owns the background layer.
+swaybg_command -
 input type:keyboard {
     xkb_layout us
     xkb_options compose:ralt
@@ -12,17 +15,16 @@ gaps outer 0
 default_orientation horizontal
 client.focused #526778 #526778 #ffffff #526778 #526778
 client.unfocused #d8dadd #d8dadd #25282a #d8dadd #d8dadd
-output * bg #edf0f2 solid_color
 
 exec kitty --class devbook-main zellij attach --create dev
 for_window [app_id="^firefox$" tiling] exec sh /etc/devbook/sway/place-browser.sh
 exec mako
-exec swayidle -w timeout 600 'swaylock -f -c f1f2f3' before-sleep 'swaylock -f -c f1f2f3'
+exec swayidle -w timeout 600 '$lock' before-sleep '$lock'
 bindsym $mod+Return exec kitty
 bindsym $mod+b exec firefox
 bindsym $mod+d exec wofi --show drun
 bindsym $mod+Shift+q kill
-bindsym $mod+Escape exec swaylock -f -c f1f2f3
+bindsym $mod+Escape exec $lock
 bindsym $mod+Shift+c reload
 mode "logout" {
     bindsym Return exit

@@ -25,8 +25,8 @@ nvim src/main.rs
 
 | Moment | Ce qui reste à faire |
 |---|---|
-| Installation | Vérifier le matériel et les montages, sélectionner la publication Nixpkgs et définir le mot de passe de `leona` sur une machine neuve. La construction récupère les paquets et le fichier signé de Vimium. |
-| Première session | Se connecter sur TTY1. Les réglages du terminal se mettent en place automatiquement. Renseigner ses accès Wi-Fi, son identité Git et ses clés uniquement selon les besoins. Le fond d’écran est facultatif. |
+| Installation | Vérifier le matériel et les montages, sélectionner la publication Nixpkgs et définir le mot de passe de `leona` sur une machine neuve. La construction récupère les paquets, le fichier signé de Vimium et le fond Mars Express. |
+| Première session | Se connecter sur TTY1. Les réglages du terminal se mettent en place automatiquement. Renseigner ses accès Wi-Fi, son identité Git et ses clés uniquement selon les besoins. |
 | Par projet | Ouvrir le `nix-shell` pour les bibliothèques natives spécifiques, préparer les dépendances éventuelles, compiler les cibles natives avant débogage. Les exemples fonctionnent aussi directement dans le shell système. |
 
 Pour vérifier l’ensemble sans utiliser les caches du compte, lancer `bash tests/fresh-install.sh` depuis la racine du dépôt. [Détail des contrôles](docs/verification.md)
@@ -79,23 +79,13 @@ sudo ln -s "$(readlink -f /run/current-system)" /nix/var/nix/gcroots/devbook-kde
 
 Ce lien protège l'ancien système de la collecte. S'il existe déjà, vérifier sa cible avec `readlink -f /nix/var/nix/gcroots/devbook-kde-before-sway`. L'entrée GRUB dépend aussi de la présence de la génération dans le profil système. Garder les anciennes générations pendant la migration.
 
-### Fond Mars Express, facultatif
+### Fond Mars Express et écran de verrouillage
 
-Le photogramme provient de la critique de Polygon. L'original de **2360 × 1336** montre le même visage robotique scindé que le visuel 1600 × 900. Le dépôt utilise une copie locale ignorée par Git. Sans elle, Sway utilise un fond gris clair uni. [Article et crédit de l'image](https://www.polygon.com/24147524/mars-express-movie-review-sci-fi-french-animation/)
+Nix récupère le [photogramme de Mars Express publié par Polygon](https://www.polygon.com/24147524/mars-express-movie-review-sci-fi-french-animation/) (2360 × 1336) pendant la construction et vérifie son SHA-256 dans `modules/desktop.nix`. Le bureau et le verrouillage utilisent la même image du store, accessible via `/etc/wallpapers/mars-express.jpg`. La session fonctionne hors ligne. Une ancienne copie dans `assets/wallpapers` est ignorée.
 
-Depuis la racine du dépôt, ces commandes créent le dossier, téléchargent l'original sous un nom temporaire, vérifient son empreinte et le mettent en place après vérification :
+À l'ouverture de Sway, `wallpaper.service` attend que le démon [awww](https://codeberg.org/LGFae/awww) soit prêt puis applique le fond sans transition. Après une mise à jour par `nixos-rebuild switch`, fermer et rouvrir la session pour relancer aussi `swayidle` avec les nouvelles commandes.
 
-```bash
-mkdir -p assets/wallpapers
-(
-  cd assets/wallpapers || exit 1
-  curl -fL 'https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg' -o mars-express.download &&
-  echo '5b666055a586663c5d3f1b5f1f09364081d0ecf855ed66ac3908357f25578694  mars-express.download' | sha256sum -c - &&
-  mv -n mars-express.download mars-express.jpg
-)
-```
-
-`curl -fL` suit les redirections et échoue sur erreur HTTP. `mv -n` préserve une image personnelle déjà en place. Le service utilisateur `awww`, successeur de `swww`, affiche l'image par recadrage proportionnel, sans transition. Changer ce fichier puis reconstruire pour changer le fond. [Projet awww](https://codeberg.org/LGFae/awww)
+`Super+Échap`, dix minutes d'inactivité ou la mise en veille déclenchent le même verrouillage. Seule l'image reste visible, même pendant la saisie ou après une erreur. **Taper le mot de passe puis appuyer sur Entrée** pour déverrouiller. [Vérifier le fond et le verrouillage](docs/verification.md#fond-et-verrouillage)
 
 ### Construire et programmer le prochain démarrage
 
@@ -155,13 +145,13 @@ Le chemin du résultat doit être identique à celui du build explicite si les i
 | Chemin | Ce qu'on y change |
 |---|---|
 | `configuration.nix`, `modules/boot.nix` | Identité, clavier US, imports, GRUB EFI |
-| `modules/desktop.nix`, `config/sway/` | Session, écran, audio, Firefox, polkit et raccourcis du bureau |
+| `modules/desktop.nix`, `config/sway/`, `config/swaylock/` | Session, fond, verrouillage, audio, Firefox, polkit et raccourcis du bureau |
 | `modules/terminal.nix`, `config/{kitty,zellij,bash,…}/` | Terminal, panneaux et outils en ligne de commande |
 | `modules/editor.nix`, `config/nvim/lua/devbook/` | Plugins empaquetés par Nix et comportement de l'éditeur |
 | `modules/development.nix`, `examples/`, `tests/` | Compilateurs, dépendances par projet et tests exécutables |
 | `modules/maintenance.nix`, `nixpkgs-channel` | Collecte hebdomadaire, déduplication et révision Nixpkgs |
 
-Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/devbook`. Un fichier personnel ou un lien déjà présent garde la priorité. Vérifier par exemple `ls -l ~/.config/kitty/kitty.conf` avant de chercher une différence visuelle. Un ancien `~/.config/sway/config` a également priorité sur `/etc/sway/config`. Pour adopter la version du dépôt, renommer volontairement son fichier en sauvegarde et se reconnecter. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
+Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, swaylock, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/devbook`. Un fichier personnel ou un lien déjà présent garde la priorité. Les commandes de verrouillage du dépôt désignent explicitement `/etc/devbook/swaylock/config`. Vérifier par exemple `ls -l ~/.config/kitty/kitty.conf` avant de chercher une différence visuelle. Un ancien `~/.config/sway/config` a également priorité sur `/etc/sway/config`. Pour adopter la version du dépôt, renommer volontairement son fichier en sauvegarde et se reconnecter. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
 
 Modifier les sources avec Vim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La taille et l'opacité se règlent dans `config/kitty/kitty.conf`, les couleurs de Neovim dans `config/nvim/lua/devbook/init.lua`. Le blanc et le fond terminal par défaut laissent voir l'image. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
 

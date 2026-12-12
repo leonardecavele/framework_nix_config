@@ -22,9 +22,24 @@ for tool in git nvim vim fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make c
   clangd clang-format gdb python3 basedpyright basedpyright-langserver ruff nixd nixfmt \
   lua-language-server stylua bash-language-server shellcheck shfmt rustc cargo rustfmt \
   cargo-clippy rust-analyzer rust-gdb kitty zellij yazi lazygit lazydocker btop notify-send \
-  sway swaymsg swaylock swayidle firefox wofi mako jq grim slurp wpctl brightnessctl; do
+  sway swaymsg swaylock swayidle awww awww-daemon firefox wofi mako jq grim slurp wpctl brightnessctl; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
+
+# Check the built generation, even when it hasn't been activated yet.
+image=/etc/wallpapers/mars-express.jpg
+sway="$system/etc/sway/config"
+lock=/etc/devbook/swaylock/config
+unit="$system/etc/systemd/user/sway-session.target.wants/wallpaper.service"
+test -s "$system$image"
+grep -F 'ExecStartPost=' "$unit" | grep -Fq " $(realpath "$system$image")"
+grep -Fxq "image=$image" "$system$lock"
+grep -Fxq 'no-unlock-indicator' "$system$lock"
+grep -Fxq "set \$lock swaylock --daemonize --config $lock" "$sway"
+grep -Fxq 'bindsym $mod+Escape exec $lock' "$sway"
+grep -Fq "swayidle -w timeout 600 '\$lock' before-sleep '\$lock'" "$sway"
+echo "Wallpaper and lock configuration OK"
+
 test -r "$RUST_SRC_PATH/std/src/lib.rs"
 docker compose version
 check_neovim() {

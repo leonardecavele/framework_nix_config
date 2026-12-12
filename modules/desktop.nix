@@ -1,6 +1,10 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 let
-  wallpaper = ../assets/wallpapers/mars-express.jpg;
+  wallpaper = pkgs.fetchurl {
+    name = "mars-express.jpg";
+    url = "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg";
+    sha256 = "5b666055a586663c5d3f1b5f1f09364081d0ecf855ed66ac3908357f25578694";
+  };
   vimium = pkgs.fetchurl {
     name = "vimium-2.4.2.xpi";
     url = "https://addons.mozilla.org/firefox/downloads/file/4717567/vimium_ff-2.4.2.xpi";
@@ -12,11 +16,12 @@ in
     enable = true;
     wrapperFeatures.gtk = true;
     extraPackages = with pkgs; [
-      jq brightnessctl grim slurp swayidle swaylock swaybg wl-clipboard wofi mako
+      jq brightnessctl grim slurp swayidle swaylock awww wl-clipboard wofi mako
       wireplumber libnotify
     ];
   };
   environment.etc."sway/config".source = ../config/sway/config;
+  environment.etc."wallpapers/mars-express.jpg".source = wallpaper;
   programs.bash.loginShellInit = ''
     case $- in
       *i*)
@@ -78,20 +83,21 @@ in
     };
   };
 
-  systemd.user.services.wallpaper = pkgs.lib.mkIf (builtins.pathExists wallpaper) {
+  systemd.user.services.wallpaper = {
     description = "Mars Express wallpaper";
     wantedBy = [ "sway-session.target" ];
     partOf = [ "sway-session.target" ];
-    path = [ pkgs.awww pkgs.coreutils ];
-    serviceConfig.ExecStart = "${pkgs.awww}/bin/awww-daemon --layer bottom";
-    postStart = ''
-      for attempt in $(seq 1 50); do
-        if awww query >/dev/null 2>&1; then
-          exec awww img --resize crop --transition-type none ${wallpaper}
-        fi
-        sleep 0.1
-      done
-      exit 1
-    '';
+    path = [ pkgs.awww ];
+    serviceConfig = {
+      # A crashed compositor can leave sway-session.target active.
+      ExecCondition = "${config.programs.sway.package}/bin/swaymsg -q -t get_version";
+      # awww-daemon signals READY=1 once its Wayland connection and socket exist.
+      Type = "notify";
+      ExecStart = "${pkgs.awww}/bin/awww-daemon --layer background --no-cache";
+      ExecStartPost = "${pkgs.awww}/bin/awww img --resize crop --transition-type none ${wallpaper}";
+      TimeoutStartSec = 30;
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
   };
 }

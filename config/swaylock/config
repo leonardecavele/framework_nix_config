@@ -1,0 +1,5 @@
+image=/etc/wallpapers/mars-express.jpg
+scaling=fill
+no-unlock-indicator
+disable-caps-lock-text
+hide-keyboard-layout

@@ -18,7 +18,7 @@
   programs.bash.loginShellInit = lib.mkBefore ''
     if [ "$USER" = leona ]; then
       for item in kitty/kitty.conf zellij/config.kdl zellij/layouts/dev.kdl \
-        wofi/style.css mako/config btop/btop.conf lazygit/config.yml yazi/theme.toml; do
+        swaylock/config wofi/style.css mako/config btop/btop.conf lazygit/config.yml yazi/theme.toml; do
         dest="''${XDG_CONFIG_HOME:-$HOME/.config}/$item"
         if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
           mkdir -p "$(dirname "$dest")" && ln -sT "/etc/devbook/$item" "$dest"

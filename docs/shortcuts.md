@@ -15,7 +15,8 @@
 | Écran de gauche/droite / y envoyer le bureau entier | `Super+[` ou `Super+]` / ajouter `Shift` |
 | Plein écran temporaire / en sortir | `Super+f` |
 | Fermer la fenêtre / recharger Sway | `Super+Shift+q` / `Super+Shift+c` |
-| Verrouiller / quitter vers TTY1 | `Super+Échap` / `Super+Shift+e`, puis `Entrée` pour confirmer ou `Échap` pour annuler |
+| Verrouiller | `Super+Échap`. Seul le fond Mars Express reste visible. Saisir le mot de passe puis valider avec `Entrée`, sans retour visuel. `Échap` efface la saisie |
+| Quitter vers TTY1 | `Super+Shift+e`, puis `Entrée` pour confirmer ou `Échap` pour annuler |
 | Console de secours / retour à TTY1 | `Ctrl+Alt+F2` / `Ctrl+Alt+F1` |
 | Capture de tous les écrans / sélection dans le presse-papiers | `Impr. écran` / `Shift+Impr. écran` |
 | Enregistrer tous les écrans en PNG dans `~/Pictures/Screenshots` | `Super+Impr. écran` |
