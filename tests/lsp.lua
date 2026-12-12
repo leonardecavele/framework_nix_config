@@ -44,7 +44,10 @@ local function check()
   local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
   await("Definition missing", function()
     local result = request(client, "textDocument/definition", params)
-    return type(result) == "table" and next(result) ~= nil
+    for _, location in ipairs(type(result) == "table" and result or {}) do
+      local path = vim.uri_to_fname(location.targetUri or location.uri)
+      if vim.fs.basename(path):match("^answer%.") then return true end
+    end
   end)
   local rename = vim.deepcopy(params)
   rename.newName = "renamed_demo"
@@ -53,11 +56,18 @@ local function check()
     local edit = request(client, "textDocument/rename", rename)
     if type(edit) ~= "table" then return false end
     touched = {}
-    for uri in pairs(edit.changes or {}) do touched[uri] = true end
-    for _, change in ipairs(edit.documentChanges or {}) do
-      if change.textDocument then touched[change.textDocument.uri] = true end
+    local function record(uri, edits)
+      for _, change in ipairs(edits) do
+        if change.newText == rename.newName then touched[vim.fs.basename(vim.uri_to_fname(uri))] = true end
+      end
     end
-    return vim.tbl_count(touched) >= (server == "clangd" and 3 or 2)
+    for uri, edits in pairs(edit.changes or {}) do record(uri, edits) end
+    for _, change in ipairs(edit.documentChanges or {}) do
+      if change.textDocument then record(change.textDocument.uri, change.edits) end
+    end
+    local ext = vim.fn.expand("%:e")
+    local header = ({ c = "answer.h", cpp = "answer.hpp" })[ext]
+    return touched["main." .. ext] and touched["answer." .. ext] and (not header or touched[header])
   end)
   local formatter = vim.bo.filetype == "python" and "ruff" or server
   await("Formatter missing", function() return client_for(formatter) and client_for(formatter).initialized end)

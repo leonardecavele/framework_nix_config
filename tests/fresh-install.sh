@@ -37,7 +37,7 @@ test -s "$system$image"
 grep -F 'ExecStartPost=' "$unit" | grep -Fq " $(realpath "$system$image")"
 grep -Fxq "image=$image" "$system$lock"
 grep -Fxq 'no-unlock-indicator' "$system$lock"
-grep -Fxq 'bindsym $mod+Escape exec systemctl --user start swaylock.service' "$sway"
+grep -Fxq "bindsym \$mod+Escape exec systemctl --user start swaylock.service" "$sway"
 grep -Fxq 'Type=forking' "$units/swaylock.service"
 grep -Fq "/bin/swaylock --daemonize --config $lock" "$units/swaylock.service"
 grep -Fxq 'Restart=always' "$wanted/swayidle.service"
@@ -48,8 +48,13 @@ echo "Wallpaper and lock configuration OK"
 test -r "$RUST_SRC_PATH/std/src/lib.rs"
 docker compose version
 check_neovim() {
-  nvim --headless "$@"
+  timeout 240 nvim --headless "$@" +cquit
   printf '\n'
+}
+# GDB exits successfully even if "break" could not resolve the source file.
+check_breakpoint() {
+  "$1" -nx -q -batch -ex "break $2" \
+    -ex 'python assert gdb.breakpoints() and gdb.breakpoints()[0].locations' "$3"
 }
 check_neovim '+luafile editor.lua'
 (
@@ -58,7 +63,7 @@ check_neovim '+luafile editor.lua'
   cargo fmt --check
   cargo clippy --frozen -- -D warnings
   cargo test --frozen
-  rust-gdb -nx -q -batch -ex 'break src/main.rs:5' target/debug/debug-demo
+  check_breakpoint rust-gdb src/main.rs:5 target/debug/debug-demo
   check_neovim src/main.rs '+luafile ../lsp.lua'
 )
 (
@@ -67,8 +72,8 @@ check_neovim '+luafile editor.lua'
   cmake --build build
   ./build/c-demo
   ./build/cpp-demo
-  gdb -nx -q -batch -ex 'break main.c:7' build/c-demo
-  gdb -nx -q -batch -ex 'break main.cpp:7' build/cpp-demo
+  check_breakpoint gdb main.c:7 build/c-demo
+  check_breakpoint gdb main.cpp:7 build/cpp-demo
   check_neovim main.c '+luafile ../lsp.lua'
   check_neovim main.cpp '+luafile ../lsp.lua'
 )
@@ -79,12 +84,12 @@ check_neovim '+luafile editor.lua'
   ruff check .
   ruff format --check .
   check_neovim main.py '+luafile ../lsp.lua'
-  check_neovim main.py '+luafile ../python-debug.lua'
+  check_neovim main.py '+luafile ../debug.lua'
   python3 -m venv --without-pip .venv
 )
 # Opening a nested project from its parent must still pick up the local venv.
 check_neovim python/main.py '+luafile lsp.lua'
-check_neovim python/main.py '+luafile python-debug.lua'
+check_neovim python/main.py '+luafile debug.lua'
 test ! -e "$HOME/.rustup"
 echo "Fresh profile checks passed"
 CHECKS

@@ -50,7 +50,14 @@ local function check()
     assert(vim.bo.modified, "No formatting edits from " .. name)
     vim.cmd("bwipeout!")
   end
-  print("Plugins, parsers, adapters and Bash/Lua/Nix formatting OK")
+  -- Blink installs buffer-local mappings on the first insert.
+  vim.api.nvim_exec_autocmds("InsertEnter", { buffer = 0 })
+  for _, key in ipairs({ "<M-/>", "<C-y>", "<C-n>", "<C-p>" }) do
+    local mapping = vim.fn.maparg(key, "i", false, true)
+    assert(mapping.buffer == 1 and mapping.callback, "Completion mapping missing: " .. key)
+  end
+  assert(vim.fn.maparg("<C-Space>", "i", false, true).lhs == nil, "Ctrl+Space belongs to Zellij")
+  print("Plugins, completion mappings, parsers, adapters and Bash/Lua/Nix formatting OK")
 end
 local ok, failure = pcall(check)
 if not ok then print(failure); vim.cmd("cquit 1") else vim.cmd("qa!") end
