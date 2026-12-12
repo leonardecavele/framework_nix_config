@@ -9,6 +9,7 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 | Apprendre les touches, du bureau à l'éditeur | [Raccourcis](docs/shortcuts.md) |
 | Passer de JetBrains à Neovim, travailler et déboguer | [Développement](docs/development.md) |
 | Savoir ce qui a été testé et vérifier la VM | [Vérification et dépannage](docs/verification.md) |
+| Consulter les mesures, corrections et limites du banc | [Audit technique](docs/audit.md) |
 | Préparer le Framework, le dual boot et le NAS | [Migration matérielle](docs/migration.md) |
 
 ## Dès la première connexion
@@ -83,7 +84,7 @@ Ce lien protège l'ancien système de la collecte. S'il existe déjà, vérifier
 
 Nix récupère le [photogramme de Mars Express publié par Polygon](https://www.polygon.com/24147524/mars-express-movie-review-sci-fi-french-animation/) (2360 × 1336) pendant la construction et vérifie son SHA-256 dans `modules/desktop.nix`. Le bureau et le verrouillage utilisent la même image du store, accessible via `/etc/wallpapers/mars-express.jpg`. La session fonctionne hors ligne. Une ancienne copie dans `assets/wallpapers` est ignorée.
 
-À l'ouverture de Sway, `wallpaper.service` attend que le démon [awww](https://codeberg.org/LGFae/awww) soit prêt puis applique le fond sans transition. Après une mise à jour par `nixos-rebuild switch`, fermer et rouvrir la session pour relancer aussi `swayidle` avec les nouvelles commandes.
+À l'ouverture de Sway, `wallpaper.service` attend que le démon [awww](https://codeberg.org/LGFae/awww) soit prêt puis applique le fond sans transition. La cible Sway lance aussi `swayidle.service`. Le verrou actif a sa propre unité `swaylock.service`, ce qui lui permet de rester en place si le processus de surveillance redémarre. Sway lance Soteria dans la session de connexion pour les demandes Polkit. Après une mise à jour à chaud, enregistrer son travail et fermer puis rouvrir la session pour remplacer les anciens processus.
 
 `Super+Échap`, dix minutes d'inactivité ou la mise en veille déclenchent le même verrouillage. Seule l'image reste visible, même pendant la saisie ou après une erreur. **Taper le mot de passe puis appuyer sur Entrée** pour déverrouiller. [Vérifier le fond et le verrouillage](docs/verification.md#fond-et-verrouillage)
 
@@ -96,6 +97,8 @@ sudo nixos-rebuild build -I nixos-config="$PWD/configuration.nix"
 ```
 
 Le premier appel fixe le canal de root à la publication inscrite dans le dépôt. Le deuxième récupère cette publication. `-I nixos-config=…` désigne exactement le point d'entrée de ce clone. `build` produit le système dans `./result` pendant que Plasma continue de tourner. En cas d'erreur, rester sur KDE et lire la première dérivation ou option en échec.
+
+Comparer `cat result/nixos-version` au suffixe de l’URL dans `nixpkgs-channel`. Le module de maintenance signale une publication différente pendant l’évaluation. Vérifier également `nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'` sans sudo dans le terminal qui lance les shells de projet. Un canal personnel ou `NIX_PATH` peut les orienter vers une autre version. L’avertissement ne modifie aucun canal.
 
 Après un build réussi, `bash tests/fresh-install.sh ./result` teste le nouveau profil depuis le clone, sans activer la génération. Après avoir enregistré les fichiers ouverts, programmer le prochain démarrage depuis le même dossier.
 
@@ -155,6 +158,6 @@ Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquan
 
 Modifier les sources avec Vim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La taille et l'opacité se règlent dans `config/kitty/kitty.conf`, les couleurs de Neovim dans `config/nvim/lua/devbook/init.lua`. Le blanc et le fond terminal par défaut laissent voir l'image. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
 
-La collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
+La collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. Cette limite ne supprime aucune génération du profil. Surveiller la place avec `df -h /nix /boot` et la liste des générations avec `sudo nix-env --list-generations --profile /nix/var/nix/profiles/system`. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
 
 Les profils Firefox, l’historique Bash, les sessions Zellij, l’historique de modifications Neovim, les images locales, les clés, les venv, les caches Cargo et les données Docker restent hors de Git. La publication Nixpkgs fixe les versions des outils système, y compris Rust. Les dépendances des projets suivent leurs propres fichiers de verrouillage. [Publication Nixpkgs utilisée](https://releases.nixos.org/nixos/26.11/nixos-26.11.1344.c8885d2a398f/)

@@ -11,25 +11,29 @@ Depuis la racine du dépôt, choisir l’une de ces commandes, sans sudo.
 
 Le script lance Bash avec un environnement vide et un dossier personnel temporaire. Il charge les variables de la génération et limite le `PATH` à son profil système. Il copie les sources des exemples sans les caches, les binaires ni les venv du compte. Il utilise Cargo hors ligne, vérifie Compose sans démarrer le démon et supprime ses fichiers temporaires à la sortie. Un succès se termine par `Fresh profile checks passed`.
 
-Le test vérifie les outils installés indépendamment des shells de projet. Il contrôle aussi le lien de `wallpaper.service` dans la cible Sway, le chemin du fond dans les deux configurations et les déclencheurs du verrouillage. Il ne verrouille pas la session. Pour contrôler aussi ces derniers, lancer `nix-shell --pure --run 'pkg-config --modversion zlib'` dans `examples/c`, avec `openssl` dans `examples/rust` et `sqlite3` dans `examples/python`. Les paquets propres à ces environnements peuvent être téléchargés à la première ouverture.
+Le test vérifie les outils installés indépendamment des shells de projet. Il contrôle aussi le lien de `wallpaper.service` dans la cible Sway, le chemin du fond dans les deux configurations et les déclencheurs du verrouillage. Il ne verrouille pas la session. Chaque invocation de Neovim est limitée à 240 secondes. Le test vérifie les emplacements des points d’arrêt natifs sans exécuter ces programmes sous GDB. Les arrêts réels se testent séparément ci-dessous.
+
+Pour contrôler les bibliothèques des shells de projet, lancer `nix-shell --pure --run 'pkg-config --modversion zlib'` dans `examples/c`, avec `openssl` dans `examples/rust` et `sqlite3` dans `examples/python`. Les paquets propres à ces environnements peuvent être téléchargés à la première ouverture.
 
 ## Résultats obtenus sur la configuration du dépôt
+
+L’[audit technique](audit.md) distingue les contrôles de la révision actuelle, les mesures comparatives et les limites du banc. Les essais à deux écrans et le changement de résolution ci-dessous proviennent de la mise en place initiale du fond.
 
 | Essai exécuté | Résultat et portée |
 |---|---|
 | Évaluation NixOS 26.11, révision `c8885d2a398f53541d10ffc942829889bb43c941` | Évaluation sur matériel de test x86-64 à racine tmpfs, sans fichier image local. Nix a récupéré et vérifié le JPEG à la construction. |
 | Construction système | Le noyau, l’initrd, le profil logiciel, les unités et le manuel ont été construits. Le banc refuse les sockets Unix nécessaires au générateur parallèle du manuel. Le test a utilisé le même générateur en mode séquentiel, uniquement dans la configuration de test. La construction standard reste à valider dans la VM. |
 | Options système | Sway actif, Plasma et SDDM désactivés, TTY en US, huit générations GRUB, groupes supplémentaires de `leona` limités à `wheel` et `networkmanager`. Backend de portail GTK par défaut et wlr pour la capture. |
-| Terminal | Zellij 0.46.0 reconnaît le fichier KDL du dépôt avec `setup --check`. Le profil Nix fournit Kitty, Firefox, l'extension Vimium signée, jq, les utilitaires Wayland et les outils de développement. |
+| Terminal | Zellij 0.46.0 reconnaît le KDL de la génération avec `setup --check`. Dans une session vierge, le shell a reçu la saisie et les divisions `s` et `v` ont fonctionné avec le préfixe habituel. Le profil Nix fournit Kitty, Firefox, l'extension Vimium signée, jq, les utilitaires Wayland et les outils de développement. |
 | C et C++ | Deux exécutables CMake Debug construits et exécutés, résultat `42`. Neovim a obtenu de clangd une définition, un renommage dans trois fichiers par langage, des suggestions de complétion, des diagnostics après insertion d'une faute et des éditions de formatage. |
 | Rust | Le profil neuf fournit Rust 1.99.1 et rust-analyzer sans installation utilisateur. `cargo run --frozen` affiche `42`. Formatage, Clippy, compilation des tests, définition, renommage, complétion, diagnostic et navigation de `println!` vers les sources standard du store validés. |
 | Python | Exécution avec le Python système et dans une venv. BasedPyright et Ruff valident les exemples. Les tests couvrent définition, renommage, complétion, diagnostics, formatage et correction d’un import inutilisé. Vérification du choix de l’interpréteur système, d’une `.venv` locale et d’une venv active. |
-| Neovim | Chargement des plugins, présence de la commande `:FzfLua`, des dix parseurs et de leurs règles de coloration. Les serveurs Bash, Lua et Nix ont formaté des fichiers réels. L’interface de sélection fzf-lua nécessite un socket local et reste à tester dans la VM. |
-| Débogage | debugpy a arrêté le programme Python sur `value == 42` avec et sans venv. Inspection de `value`, ouverture et fermeture des panneaux, reprise et fin validées. GDB et rust-gdb répondent au protocole DAP et trouvent les points d’arrêt C, C++ et Rust. Le banc interdit `ptrace`, donc l’arrêt en exécution et l’inspection des programmes natifs restent à vérifier dans la VM. |
+| Neovim | Chargement des plugins, présence de la commande `:FzfLua`, des dix parseurs et de leurs règles de coloration. Les serveurs Bash, Lua et Nix ont formaté des fichiers réels. Dans la VM, fzf-lua a listé les fichiers source puis rendu la fenêtre initiale. Les raccourcis de complétion sont testés après l’événement `InsertEnter`. |
+| Débogage | debugpy a arrêté le programme Python sur `value == 42` avec et sans venv. Inspection de `value`, ouverture et fermeture des panneaux, reprise et fin validées. GDB et rust-gdb répondent au protocole DAP et trouvent les points d’arrêt C, C++ et Rust. Les trois programmes natifs ont aussi atteint leur point d’arrêt conditionnel dans la VM QEMU. La valeur, la ligne, le fichier, les panneaux et la reprise ont été contrôlés. |
 | Environnements des projets | Les trois shells purs fournissent leurs bibliothèques et permettent les compilations ou l’exécution. Les tests Neovim passent aussi dans les trois shells ordinaires. |
-| Session graphique | VM NixOS sous QEMU hors ligne, Sway en mode headless avec rendu Pixman. La connexion TTY, les applications graphiques et le matériel restent à vérifier sur la machine cible. |
+| Session graphique | VM NixOS sous QEMU hors ligne, Sway en mode headless avec rendu Pixman. Kitty, Zellij, Soteria et Firefox démarrent. Un profil Firefox vierge active Vimium 2.4.2 hors ligne. La connexion TTY réelle, les portails et les périphériques restent à vérifier sur la cible. |
 | Fond Mars Express | Démarrage automatique sur deux sorties, passage de 1280 × 720 à 1440 × 960, reprise après arrêt forcé du démon. Les captures avant et après redémarrage du service sont identiques. |
-| Verrouillage | Comparaison des captures de swaylock au repos, pendant la saisie, avec Verr. Maj. et après un mot de passe erroné. Aucun pixel modifié. Session ouverte à 590 secondes, verrouillée à 600 secondes. Après un premier refus de la saisie automatisée, la session s’est déverrouillée en effaçant la saisie avec `Échap` puis en retapant le mot de passe. Le test de veille du noyau (`pm_test=freezer`) a confirmé la présence du verrou avant la suspension et au retour. |
+| Verrouillage | Dans la VM, image immobile pendant la saisie et après un mot de passe erroné. Le redémarrage du surveillant conserve le verrou en cours. Session encore ouverte à 590 s, premier relevé verrouillé à 601 s pour le délai de 600 s. Le test du noyau (`pm_test=freezer`) a confirmé la présence du verrou avant le gel et au retour. |
 
 ## Rejouer les tests de l'éditeur
 
@@ -37,13 +41,21 @@ Pour isoler un test, ouvrir le dossier correspondant. En C et C++, générer d�
 
 | Répertoire courant | Commande |
 |---|---|
-| `examples/c` | `nvim --headless main.c '+luafile ../../tests/lsp.lua'` |
-| `examples/c` | `nvim --headless main.cpp '+luafile ../../tests/lsp.lua'` |
-| `examples/rust` | `nvim --headless src/main.rs '+luafile ../../tests/lsp.lua'` |
-| `examples/python` | `nvim --headless main.py '+luafile ../../tests/lsp.lua'` |
-| `examples/python` | `nvim --headless main.py '+luafile ../../tests/python-debug.lua'` |
+| `examples/c` | `nvim --headless main.c '+luafile ../../tests/lsp.lua' +cquit` |
+| `examples/c` | `nvim --headless main.cpp '+luafile ../../tests/lsp.lua' +cquit` |
+| `examples/rust` | `nvim --headless src/main.rs '+luafile ../../tests/lsp.lua' +cquit` |
+| `examples/python` | `nvim --headless main.py '+luafile ../../tests/lsp.lua' +cquit` |
 
-`--headless` exécute le vrai Neovim sans terminal interactif. `+luafile` lance les contrôles. Un succès affiche le nom du serveur et les résultats. En cas d'échec, la commande sort avec le code 1. Pour vérifier visuellement la liste des références et le sélecteur fzf-lua, suivre le premier exercice du guide puis chercher `doubled` avec `Espace fg`. Pour GDB, reprendre le tableau du guide dans chaque langage et contrôler `Scopes`, `Watches` et la ligne courante.
+Pour les sessions DAP natives, compiler d’abord en mode Debug selon le guide (`cargo build --frozen` en Rust). Ces essais nécessitent un environnement qui autorise le débogage de ses propres processus. Garder les restrictions de la machine si elle refuse le traçage.
+
+| Répertoire courant | Commande |
+|---|---|
+| `examples/c` | `nvim --headless main.c '+luafile ../../tests/debug.lua' +cquit` |
+| `examples/c` | `nvim --headless main.cpp '+luafile ../../tests/debug.lua' +cquit` |
+| `examples/rust` | `nvim --headless src/main.rs '+luafile ../../tests/debug.lua' +cquit` |
+| `examples/python` | `nvim --headless main.py '+luafile ../../tests/debug.lua' +cquit` |
+
+`--headless` exécute le vrai Neovim sans terminal interactif. `+luafile` lance les contrôles. Chaque script quitte Neovim après le test. Si Lua ne se charge pas, `+cquit` force une sortie en erreur. Pour vérifier visuellement la liste des références et le sélecteur fzf-lua, suivre le premier exercice du guide puis chercher `doubled` avec `Espace fg`. Pour GDB, reprendre le tableau du guide dans chaque langage et contrôler `Scopes`, `Watches` et la ligne courante.
 
 ## Fond et verrouillage
 
@@ -52,14 +64,15 @@ Dans un terminal de la session Sway, sans `sudo`, comparer le chemin renvoyé pa
 ```bash
 readlink -f /etc/wallpapers/mars-express.jpg
 sha256sum /etc/wallpapers/mars-express.jpg
-systemctl --user status sway-session.target wallpaper.service
+systemctl --user status sway-session.target wallpaper.service swayidle.service
+systemd-inhibit --list | grep swayidle
 awww query
 ```
 
-L’empreinte doit correspondre à celle de `modules/desktop.nix`. Les deux unités doivent être actives. Passer sur un bureau vide avec `Super+8` pour voir le fond sans fenêtre devant. `Super+Tab` ramène au bureau précédent.
+L’empreinte doit correspondre à celle de `modules/desktop.nix`. Les trois unités doivent être actives. Vérifier la présence de l’inhibiteur de type `delay` pour la veille. L’unité `swaylock.service` ne tourne que pendant le verrouillage. Passer sur un bureau vide avec `Super+8` pour voir le fond sans fenêtre devant. `Super+Tab` ramène au bureau précédent.
 
 - Verrouiller depuis un bureau occupé avec `Super+Échap`. L’image doit remplir l’écran et rester fixe, sans texte ni cercle pendant la saisie. Taper le mot de passe puis `Entrée` pour retrouver les fenêtres.
-- Laisser la session inactive dix minutes et vérifier le même comportement.
+- Laisser la session inactive dix minutes et vérifier le même comportement. Un média ou une application qui inhibe la veille peut fausser l’essai.
 - Après avoir sauvegardé son travail, lancer `systemctl suspend`. Au réveil, seule l’image doit être visible jusqu’au déverrouillage.
 
 ## Première session dans VirtualBox
@@ -67,7 +80,7 @@ L’empreinte doit correspondre à celle de `modules/desktop.nix`. Les deux unit
 | Essai | Manipulation et critère |
 |---|---|
 | Avant de redémarrer | Depuis le clone dans le home, exécuter `sudo nixos-rebuild build -I nixos-config="$PWD/configuration.nix"`. Attendre le succès, puis utiliser `boot` et redémarrer selon le README. Garder la génération KDE. |
-| Connexion et secours | TTY1 demande le mot de passe de `leona`. Après connexion, Kitty + Zellij prennent le bureau. Vérifier `Super+Shift+e` puis `Entrée` : retour à TTY1. Taper `sway` pour repartir. TTY2, un shell ouvert dans Kitty et une session SSH éventuelle ne doivent pas lancer Sway. |
+| Connexion et secours | TTY1 demande le mot de passe de `leona`. Après connexion, Kitty + Zellij prennent le bureau. Vérifier `Super+Shift+e` puis `Entrée`. Sway doit rendre la main au shell de TTY1. Contrôler que `systemctl --user is-active sway-session.target wallpaper.service swayidle.service` affiche trois fois `inactive`. Taper `sway` pour repartir. TTY2, un shell ouvert dans Kitty et une session SSH éventuelle ne doivent pas lancer Sway. |
 | Tiling et apparence | `Super+b` ouvre Firefox à gauche du terminal initial. Fermer Firefox avec `Super+Shift+q` : Kitty reprend toute la surface. Ouvrir Wofi, Mako et une deuxième fenêtre. Vérifier la lisibilité du focus, des menus et du texte sur l'image dans Kitty, Zellij et Neovim. |
 | Clipboard et captures | `printf 'devbook' \| wl-copy` puis `wl-paste` doit rendre `devbook`. Dans Neovim, copier une ligne avec `yy` et la coller dans Firefox. Vérifier aussi le sens inverse. `Shift+Impr. écran` puis `wl-paste --list-types` doit proposer `image/png`. `Super+Impr. écran` doit créer un PNG dans `~/Pictures/Screenshots`. |
 | Notifications et polkit | `notify-send Devbook Test` envoie une notification temporaire à Mako. Depuis un terminal de la session, `pkexec id` doit ouvrir la demande d'authentification puis afficher l'identité root après validation. |
@@ -80,6 +93,8 @@ L’empreinte doit correspondre à celle de `modules/desktop.nix`. Les deux unit
 - **Écran noir après le mot de passe.** Aller sur TTY2 et lire `journalctl -b -p warning`. Si Sway a quitté, essayer depuis TTY1 `sway -d > ~/sway.log 2>&1`, qui conserve ses diagnostics. Après sa sortie, lire `vim ~/sway.log`. Vérifier le contrôleur VirtualBox VMSVGA et l'accélération 3D VM arrêtée. À titre d'essai ponctuel sur la VM, `WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 sway` teste le rendu logiciel. Si Kitty seule échoue, essayer dans un shell de la session Wayland `LIBGL_ALWAYS_SOFTWARE=1 kitty`. Ne conserver les réglages d'invité que sur la VM.
 - **Résolution ou presse-papiers hôte/invité.** `swaymsg -t get_outputs` liste sorties et modes réels. Tester le redimensionnement de la fenêtre VirtualBox et le réglage de presse-papiers bidirectionnel. Comparer au test intra-invité `wl-copy` / `wl-paste`. Le partage VirtualBox dépend de sa version, de la session et des Guest Additions. Conserver la configuration d'invité déjà validée dans la VM. Si elle en a besoin, évaluer localement `virtualisation.virtualbox.guest.enable = true;`. Tester le changement dans une nouvelle génération.
 - **Fond absent.** Lire `journalctl --user -b -u wallpaper.service`. Le service vérifie que Sway répond avant de lancer awww. Tester `swaymsg -t get_version` puis comparer `systemctl --user show-environment | grep -E '^(SWAYSOCK|WAYLAND_DISPLAY)='` avec les variables du terminal. Si la cible est inactive, vérifier qu'un éventuel `~/.config/sway/config` inclut `/etc/sway/config.d/nixos.conf`. Après activation d'une nouvelle génération, se reconnecter. Pour réappliquer le fond à tous les écrans, lancer `systemctl --user restart wallpaper.service` puis `awww query`.
+- **Verrouillage automatique absent.** Utiliser `Super+Échap` avant de quitter l’écran. Consulter `journalctl --user -b -u swayidle.service -u swaylock.service`. Si le raccourci échoue, rester devant la machine et essayer `swaylock --config /etc/devbook/swaylock/config` directement depuis un terminal Sway. Un verrou réussi doit cacher les fenêtres et demander le mot de passe à la reprise.
+- **Dialogue Polkit absent.** Vérifier `pgrep -af '^soteria$'` et `journalctl -b -u polkit.service`. Une nouvelle connexion doit démarrer un seul agent depuis Sway. Un rechargement de la configuration ne relance pas les commandes `exec`.
 - **Partage d'écran ou sélecteur absent.** `echo "$XDG_CURRENT_DESKTOP"` doit inclure `sway`. Dans la session, `systemctl --user status pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk` contrôle les services après une demande de partage ou de fichier. Vérifier qu'une configuration personnelle Sway inclut `/etc/sway/config.d/nixos.conf`.
 - **Configuration différente du dépôt.** `ls -l ~/.config/kitty/kitty.conf` distingue le fichier personnel du lien déclaratif. `fc-match "Cascadia Mono"` identifie la police choisie. Pour les sites qui imposent leur propre apparence, vérifier aussi leur réglage de thème.
 - **Sur le Framework.** Tester capot, seconde sortie vidéo et touches Fn sur le matériel. `brightnessctl -l` liste les contrôleurs exposés, `powerprofilesctl list` les profils disponibles, `nmcli device wifi list` les réseaux visibles. Dans une VM en NAT, l'invité voit en général un adaptateur Ethernet virtuel. Pour du matériel Bluetooth présent, ajouter localement `hardware.bluetooth.enable = true;`, reconstruire et utiliser `bluetoothctl` pour l'appairage. Tester le casque dans `wpctl status`. Les données de batterie et la luminosité dépendent également du matériel présenté.
