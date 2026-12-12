@@ -1,5 +1,7 @@
 { config, pkgs, ... }:
 let
+  swayRunning = "${config.programs.sway.package}/bin/swaymsg -q -t get_version";
+  lock = "${pkgs.systemd}/bin/systemctl --user start swaylock.service";
   wallpaper = pkgs.fetchurl {
     name = "mars-express.jpg";
     url = "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg";
@@ -17,7 +19,7 @@ in
     wrapperFeatures.gtk = true;
     extraPackages = with pkgs; [
       jq brightnessctl grim slurp swayidle swaylock awww wl-clipboard wofi mako
-      wireplumber libnotify
+      wireplumber libnotify soteria
     ];
   };
   environment.etc."sway/config".source = ../config/sway/config;
@@ -46,7 +48,8 @@ in
     "x-scheme-handler/https" = "firefox.desktop";
   };
 
-  security.soteria.enable = true;
+  # Sway starts Soteria inside the logind session that requests authentication.
+  security.polkit.enable = true;
   security.rtkit.enable = true;
   services.pipewire = {
     enable = true;
@@ -83,6 +86,29 @@ in
     };
   };
 
+  # Keep the active lock alive if the idle watcher is restarted.
+  systemd.user.services.swaylock = {
+    description = "Lock the Sway session";
+    partOf = [ "sway-session.target" ];
+    serviceConfig = {
+      # --daemonize returns only once the compositor has locked the session.
+      Type = "forking";
+      ExecStart = "${pkgs.swaylock}/bin/swaylock --daemonize --config /etc/devbook/swaylock/config";
+    };
+  };
+
+  systemd.user.services.swayidle = {
+    description = "Lock Sway after ten minutes or before sleep";
+    wantedBy = [ "sway-session.target" ];
+    partOf = [ "sway-session.target" ];
+    serviceConfig = {
+      ExecCondition = swayRunning;
+      ExecStart = "${pkgs.swayidle}/bin/swayidle -w timeout 600 '${lock}' before-sleep '${lock}'";
+      Restart = "always";
+      RestartSec = 2;
+    };
+  };
+
   systemd.user.services.wallpaper = {
     description = "Mars Express wallpaper";
     wantedBy = [ "sway-session.target" ];
@@ -90,7 +116,7 @@ in
     path = [ pkgs.awww ];
     serviceConfig = {
       # A crashed compositor can leave sway-session.target active.
-      ExecCondition = "${config.programs.sway.package}/bin/swaymsg -q -t get_version";
+      ExecCondition = swayRunning;
       # awww-daemon signals READY=1 once its Wayland connection and socket exist.
       Type = "notify";
       ExecStart = "${pkgs.awww}/bin/awww-daemon --layer background --no-cache";

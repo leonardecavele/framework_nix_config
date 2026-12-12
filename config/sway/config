@@ -1,5 +1,4 @@
 set $mod Mod4
-set $lock swaylock --daemonize --config /etc/devbook/swaylock/config
 font pango:Cascadia Mono 10
 include /etc/sway/config.d/nixos.conf
 # wallpaper.service owns the background layer.
@@ -19,12 +18,12 @@ client.unfocused #d8dadd #d8dadd #25282a #d8dadd #d8dadd
 exec kitty --class devbook-main zellij attach --create dev
 for_window [app_id="^firefox$" tiling] exec sh /etc/devbook/sway/place-browser.sh
 exec mako
-exec swayidle -w timeout 600 '$lock' before-sleep '$lock'
+exec soteria
 bindsym $mod+Return exec kitty
 bindsym $mod+b exec firefox
 bindsym $mod+d exec wofi --show drun
 bindsym $mod+Shift+q kill
-bindsym $mod+Escape exec $lock
+bindsym $mod+Escape exec systemctl --user start swaylock.service
 bindsym $mod+Shift+c reload
 mode "logout" {
     bindsym Return exit

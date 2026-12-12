@@ -30,14 +30,19 @@ done
 image=/etc/wallpapers/mars-express.jpg
 sway="$system/etc/sway/config"
 lock=/etc/devbook/swaylock/config
-unit="$system/etc/systemd/user/sway-session.target.wants/wallpaper.service"
+units="$system/etc/systemd/user"
+wanted="$units/sway-session.target.wants"
+unit="$wanted/wallpaper.service"
 test -s "$system$image"
 grep -F 'ExecStartPost=' "$unit" | grep -Fq " $(realpath "$system$image")"
 grep -Fxq "image=$image" "$system$lock"
 grep -Fxq 'no-unlock-indicator' "$system$lock"
-grep -Fxq "set \$lock swaylock --daemonize --config $lock" "$sway"
-grep -Fxq 'bindsym $mod+Escape exec $lock' "$sway"
-grep -Fq "swayidle -w timeout 600 '\$lock' before-sleep '\$lock'" "$sway"
+grep -Fxq 'bindsym $mod+Escape exec systemctl --user start swaylock.service' "$sway"
+grep -Fxq 'Type=forking' "$units/swaylock.service"
+grep -Fq "/bin/swaylock --daemonize --config $lock" "$units/swaylock.service"
+grep -Fxq 'Restart=always' "$wanted/swayidle.service"
+grep -Eq "^ExecStart=.*/swayidle -w timeout 600 '(.*/systemctl --user start swaylock.service)' before-sleep '\1'$" \
+  "$wanted/swayidle.service"
 echo "Wallpaper and lock configuration OK"
 
 test -r "$RUST_SRC_PATH/std/src/lib.rs"
