@@ -4,6 +4,8 @@
     kitty zellij yazi lazygit lazydocker btop fzf fd ripgrep
   ];
   environment.sessionVariables = {
+    # Kitty is the desktop terminal. Keep Zellij from offering to replace it.
+    ZELLIJ_DESKTOP_INTEGRATION = "off";
     FZF_DEFAULT_OPTS = "--color=light";
     FZF_DEFAULT_COMMAND = "fd --type f --hidden --exclude .git";
   };

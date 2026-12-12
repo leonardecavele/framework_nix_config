@@ -44,6 +44,8 @@ grep -Fxq 'Restart=always' "$wanted/swayidle.service"
 grep -Eq "^ExecStart=.*/swayidle -w timeout 600 '(.*/systemctl --user start swaylock.service)' before-sleep '\1'$" \
   "$wanted/swayidle.service"
 echo "Wallpaper and lock configuration OK"
+test -s "$system/etc/devbook/zellij/config.kdl"
+zellij --config "$system/etc/devbook/zellij/config.kdl" setup --check >/dev/null
 
 test -r "$RUST_SRC_PATH/std/src/lib.rs"
 docker compose version

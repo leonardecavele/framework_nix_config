@@ -1,6 +1,8 @@
 theme "default-light"
 default_layout "compact"
 default_mode "locked"
+show_release_notes false
+show_startup_tips false
 pane_frames false
 simplified_ui true
 session_serialization true
