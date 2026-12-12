@@ -20,7 +20,6 @@ in
         gitsigns-nvim
         nvim-dap
         nvim-dap-ui
-        nvim-nio
         (nvim-treesitter.withPlugins (p: with p; [
           c cpp rust python bash lua nix toml json yaml
         ]))

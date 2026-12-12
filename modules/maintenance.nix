@@ -1,7 +1,13 @@
 { lib, ... }:
+let
+  channel = lib.removeSuffix "\n" (builtins.readFile ../nixpkgs-channel);
+  expected = lib.removePrefix "nixos-" (builtins.baseNameOf channel);
+in
 {
   # Initial subscription on a fresh install. Existing channels stay user-managed.
-  system.defaultChannel = lib.removeSuffix "\n" (builtins.readFile ../nixpkgs-channel);
+  system.defaultChannel = channel;
+  warnings = lib.optional (lib.version != expected)
+    "Evaluating Nixpkgs ${lib.version}, expected ${expected}. Check nixpkgs-channel and the root channel.";
 
   nix.gc = {
     automatic = true;
