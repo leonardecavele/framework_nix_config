@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Run as a normal user against the installed system or a nixos-rebuild build result.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+system=$(realpath "${1:-/run/current-system}")
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp"/{home,c,python,rust/src}
+cp examples/c/{CMakeLists.txt,*.c,*.cpp,*.h,*.hpp} "$tmp/c/"
+cp examples/python/{*.py,pyproject.toml} "$tmp/python/"
+cp examples/rust/{Cargo.toml,Cargo.lock} "$tmp/rust/"
+cp examples/rust/src/*.rs "$tmp/rust/src/"
+cp tests/*.lua "$tmp/"
+cd "$tmp"
+
+env -i HOME="$tmp/home" USER="$USER" system="$system" "$system/sw/bin/bash" -e <<'CHECKS'
+# shellcheck disable=SC1091
+source "$system/etc/set-environment"
+set -uo pipefail
+export PATH="$system/sw/bin" CARGO_NET_OFFLINE=true
+for tool in git nvim vim fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake bear pkg-config \
+  clangd clang-format gdb python3 basedpyright basedpyright-langserver ruff nixd nixfmt \
+  lua-language-server stylua bash-language-server shellcheck shfmt rustc cargo rustfmt \
+  cargo-clippy rust-analyzer rust-gdb kitty zellij yazi lazygit lazydocker btop notify-send \
+  sway swaymsg swaylock swayidle firefox wofi mako jq grim slurp wpctl brightnessctl; do
+  command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
+done
+test -r "$RUST_SRC_PATH/std/src/lib.rs"
+docker compose version
+check_neovim() {
+  nvim --headless "$@"
+  printf '\n'
+}
+check_neovim '+luafile editor.lua'
+(
+  cd rust
+  cargo run --frozen
+  cargo fmt --check
+  cargo clippy --frozen -- -D warnings
+  cargo test --frozen
+  rust-gdb -nx -q -batch -ex 'break src/main.rs:5' target/debug/debug-demo
+  check_neovim src/main.rs '+luafile ../lsp.lua'
+)
+(
+  cd c
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+  cmake --build build
+  ./build/c-demo
+  ./build/cpp-demo
+  gdb -nx -q -batch -ex 'break main.c:7' build/c-demo
+  gdb -nx -q -batch -ex 'break main.cpp:7' build/cpp-demo
+  check_neovim main.c '+luafile ../lsp.lua'
+  check_neovim main.cpp '+luafile ../lsp.lua'
+)
+(
+  cd python
+  python3 main.py
+  basedpyright
+  ruff check .
+  ruff format --check .
+  check_neovim main.py '+luafile ../lsp.lua'
+  check_neovim main.py '+luafile ../python-debug.lua'
+  python3 -m venv --without-pip .venv
+)
+# Opening a nested project from its parent must still pick up the local venv.
+check_neovim python/main.py '+luafile lsp.lua'
+check_neovim python/main.py '+luafile python-debug.lua'
+test ! -e "$HOME/.rustup"
+echo "Fresh profile checks passed"
+CHECKS

@@ -32,9 +32,46 @@ EFI, MSR et récupération Windows consomment aussi de la place. Si Windows est 
 
 - Transférer le dernier dépôt validé, historique compris. Un `git bundle create nixos-config.bundle main` exécuté dans le dépôt produit un fichier transportable de la branche et de ses commits. `git clone --branch main nixos-config.bundle nixos-config` en fait une copie. Les modifications non commitées et le fichier matériel ignoré doivent être traités séparément. Conserver le clone dans le dossier personnel de `leona` et transférer séparément le fond d'écran si souhaité.
 - Une fois le plan validé et les systèmes de fichiers cibles montés sous `/mnt`, la commande de prévisualisation `nixos-generate-config --root /mnt --show-hardware-config` montre le matériel détecté et les points de montage. `--root` désigne la future racine. Le mode d'affichage permet de relire le résultat. Si l'installation graphique a déjà eu lieu, utiliser son vrai `/etc/nixos/hardware-configuration.nix`.
-- Pour une installation depuis l'ISO, `nixos-generate-config --root /mnt` écrit la configuration de la cible après validation des montages. Préserver la configuration générée, notamment les options indispensables figurant hors du fichier matériel. Installer d'abord la configuration de base générée pour ce matériel, après vérification de la racine, de l'ESP et du chargeur. En installation manuelle, définir le mot de passe de `leona` dans le système cible une fois le compte créé. Après le premier démarrage, cloner le dépôt dans le home, y relier le fichier matériel du Framework, conserver les réglages EFI de la cible et suivre la séquence `build`, `boot`, redémarrage du README.
-- En installation manuelle, le canal de la session live peut différer. Ajouter à la commande d'installation le sélecteur `-I nixpkgs=URL_ARCHIVE`, où `URL_ARCHIVE` est la valeur du fichier `nixpkgs-channel` suivie de `/nixexprs.tar.zst`. Après installation, fixer aussi le canal de root dans le système installé avec les deux commandes du README.
 - Comparer le matériel généré sur le Framework avec celui de la VM. Retirer toute option d'invité VirtualBox, QEMU ou VMware ajoutée à la main. Le dépôt commun n'active aucun service d'invité. Réévaluer modules de l'initrd, microcode CPU, firmware Wi-Fi, pilote graphique et GPU hybride. Le générateur détecte les montages et une partie des pilotes, mais ne valide ni les sorties écran ni la veille. Rechercher un profil [nixos-hardware](https://github.com/NixOS/nixos-hardware) uniquement pour la référence exacte. Si un correctif est nécessaire, identifier ce qu'il change et fixer une révision du profil. Garder power-profiles-daemon comme gestionnaire unique tant qu'il convient.
+
+## Installation neuve
+
+Utiliser cette procédure uniquement depuis l’ISO, sur une cible neuve dont la racine et les partitions de démarrage ont déjà été vérifiées et montées sous `/mnt`. Pour une VM existante, suivre la [migration du README](../README.md#migrer-la-vm-virtualbox-existante). Le dépôt suppose un démarrage UEFI avec GRUB et une ESP montée par défaut sur `/boot`.
+
+Depuis la racine du clone validé, générer les fichiers de la machine puis extraire le commit courant dans un sous-dossier neuf de la cible. La commande `git archive` extrait uniquement les fichiers du commit, sans le dossier `.git` ni les changements locaux. Si Git manque sur l’ISO, `nix-shell -p git` le fournit pour la session d’installation.
+
+```bash
+sudo nixos-generate-config --root /mnt
+sudo mkdir /mnt/etc/nixos/devbook
+git archive HEAD | sudo tar -x -C /mnt/etc/nixos/devbook
+sudo ln -s ../hardware-configuration.nix /mnt/etc/nixos/devbook/hardware-configuration.nix
+sudo cp -n /mnt/etc/nixos/configuration.nix /mnt/etc/nixos/configuration.generated.nix
+sudo nano /mnt/etc/nixos/configuration.nix
+```
+
+Dans le fichier ouvert, garder les options matérielles nécessaires qui ne figurent pas dans `hardware-configuration.nix`. Le point d’entrée minimal ci-dessous importe déjà le matériel via le lien relatif. Vérifier la racine, les volumes chiffrés éventuels et le chargeur. Si l’ESP est montée sur `/boot/efi`, ajouter `boot.loader.efi.efiSysMountPoint = "/boot/efi";` dans le même bloc.
+
+```nix
+{
+  imports = [ ./devbook/configuration.nix ];
+}
+```
+
+Depuis le même clone, sélectionner la publication sur l’ISO **avant** l’installation. `nixos-install` copie le canal `nixos` de root dans la cible. Les shells de projet et nixd pourront donc résoudre `<nixpkgs>` dès le premier démarrage. Sur un système neuf, `modules/maintenance.nix` initialise l’abonnement de root avec cette même URL. Un abonnement existant se met à jour explicitement selon le README.
+
+```bash
+sudo nix-channel --add "$(cat /mnt/etc/nixos/devbook/nixpkgs-channel)" nixos
+sudo nix-channel --update nixos
+sudo nixos-install --root /mnt
+```
+
+Après réussite de l’installation, définir le mot de passe personnel avant de redémarrer. Le mot de passe root demandé par l’installateur est distinct de celui de `leona`.
+
+```bash
+sudo nixos-enter --root /mnt --command '/nix/var/nix/profiles/system/sw/bin/passwd leona'
+```
+
+Au premier démarrage, se connecter sur TTY1. La commande `bash /etc/nixos/devbook/tests/fresh-install.sh` permet de vérifier les outils sans modifier les exemples. Cette copie est un instantané. Pour les évolutions, utiliser le clone de travail et le lien matériel décrits dans le README.
 
 ## GRUB, Windows et thème Minecraft
 

@@ -21,6 +21,25 @@ local function check()
     local response = target:request_sync(method, params, 10000, buf)
     return response and not response.err and response.result
   end
+  if server == "rust_analyzer" then
+    assert(vim.fn.search("println!", "w") > 0)
+    local pos = vim.lsp.util.make_position_params(0, client.offset_encoding)
+    local src = assert(vim.env.RUST_SRC_PATH, "Missing RUST_SRC_PATH")
+    await("Cannot navigate to the packaged Rust standard library", function()
+      local result = request(client, "textDocument/definition", pos)
+      for _, location in ipairs(type(result) == "table" and result or {}) do
+        local uri = location.targetUri or location.uri
+        if uri and vim.startswith(vim.uri_to_fname(uri), src .. "/") then return true end
+      end
+    end)
+  elseif server == "basedpyright" then
+    local python = require("dap").configurations.python[1].pythonPath()
+    assert(client.settings.python.pythonPath == python, "BasedPyright and DAP use different interpreters")
+    local venv = vim.env.VIRTUAL_ENV or (client.root_dir .. "/.venv")
+    if vim.fn.executable(venv .. "/bin/python") == 1 then
+      assert(python == venv .. "/bin/python", "Expected project interpreter, got " .. python)
+    end
+  end
   assert(vim.fn.search(symbol .. "(", "w") > 0, "Example function call missing")
   local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
   await("Definition missing", function()

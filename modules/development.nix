@@ -6,10 +6,19 @@
     gdb
     gnumake
     cmake
+    bear
     pkg-config
     python3
-    rustup
+
+    rustc
+    cargo
+    rustfmt
+    clippy
+    rust-analyzer
   ];
+
+  # The Nixpkgs standard library sources live outside rustc's sysroot.
+  environment.sessionVariables.RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
 
   virtualisation.docker = {
     enable = true;

@@ -13,7 +13,7 @@ in
     wrapperFeatures.gtk = true;
     extraPackages = with pkgs; [
       jq brightnessctl grim slurp swayidle swaylock swaybg wl-clipboard wofi mako
-      wireplumber
+      wireplumber libnotify
     ];
   };
   environment.etc."sway/config".source = ../config/sway/config;

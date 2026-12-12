@@ -30,6 +30,6 @@ in
 
   environment.systemPackages = with pkgs; [
     clang-tools basedpyright ruff nixd nixfmt lua-language-server stylua
-    bash-language-server shfmt
+    bash-language-server shellcheck shfmt
   ];
 }

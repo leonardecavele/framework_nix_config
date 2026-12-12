@@ -1,22 +1,37 @@
 # Vérification et dépannage
 
-## Résultats obtenus avant publication
+## Vérifier une génération avec un compte vierge simulé
+
+Depuis la racine du dépôt, choisir l’une de ces commandes, sans sudo.
+
+| Génération | Commande |
+|---|---|
+| Système démarré | `bash tests/fresh-install.sh` |
+| Après `nixos-rebuild build`, avant activation | `bash tests/fresh-install.sh ./result` |
+
+Le script lance Bash avec un environnement vide et un dossier personnel temporaire. Il charge les variables de la génération et limite le `PATH` à son profil système. Il copie les sources des exemples sans les caches, les binaires ni les venv du compte. Il utilise Cargo hors ligne, vérifie Compose sans démarrer le démon et supprime ses fichiers temporaires à la sortie. Un succès se termine par `Fresh profile checks passed`.
+
+Le test vérifie les outils installés indépendamment des shells de projet. Pour contrôler aussi ces derniers, lancer `nix-shell --pure --run 'pkg-config --modversion zlib'` dans `examples/c`, avec `openssl` dans `examples/rust` et `sqlite3` dans `examples/python`. Les paquets propres à ces environnements peuvent être téléchargés à la première ouverture.
+
+## Résultats obtenus sur la configuration du dépôt
 
 | Essai exécuté | Résultat et portée |
 |---|---|
 | Évaluation NixOS 26.11, révision `c8885d2a398f53541d10ffc942829889bb43c941` | Le système s'évalue avec et sans l'image locale, sur matériel de test x86-64 à racine tmpfs. Avec image, le service de fond d'écran est généré. Sans image, Sway conserve la couleur de secours. |
-| Construction système | Le noyau, l'initrd, le profil logiciel complet, les configurations et les unités systemd ont été réalisés ensemble. Pour ce build de test, seul le manuel NixOS généré a été désactivé : son générateur Python tente de créer un socket Unix que le banc refuse. Le dépôt garde le manuel activé. Le `build` de la VM vérifiera cette dernière étape sur son matériel réel. |
+| Construction système | Le noyau, l’initrd, le profil logiciel, les unités et le manuel ont été construits. Le banc refuse les sockets Unix nécessaires au générateur parallèle du manuel. Le test a utilisé le même générateur en mode séquentiel, uniquement dans la configuration de test. La construction standard reste à valider dans la VM. |
 | Options système | Sway actif, Plasma et SDDM désactivés, TTY en US, huit générations GRUB, groupes supplémentaires de `leona` limités à `wheel` et `networkmanager`. Backend de portail GTK par défaut et wlr pour la capture. |
 | Terminal | Zellij 0.46.0 reconnaît le fichier KDL du dépôt avec `setup --check`. Le profil Nix fournit Kitty, Firefox, l'extension Vimium signée, jq, les utilitaires Wayland et les outils de développement. |
 | C et C++ | Deux exécutables CMake Debug construits et exécutés, résultat `42`. Neovim a obtenu de clangd une définition, un renommage dans trois fichiers par langage, des suggestions de complétion, des diagnostics après insertion d'une faute et des éditions de formatage. |
-| Rust | `cargo run` affiche `42`, rustfmt et Clippy passent. Dans Neovim, rust-analyzer répond à la définition, au renommage dans deux fichiers, à la complétion et au formatage. Une faute déclenche un diagnostic. |
-| Python | Le programme exécuté dans sa venv affiche `42`. BasedPyright signale zéro erreur depuis la racine du projet. Ruff valide lint et format. Dans Neovim : définition, renommage dans deux fichiers, complétion, diagnostics, formatage et proposition d'une correction pour import inutilisé. |
-| Débogage réel | Dans Neovim sans interface graphique, debugpy s'est arrêté sur `value == 42` à la ligne attendue, les panneaux se sont ouverts, l'évaluation de `value` a renvoyé `42`, la session a repris et s'est terminée. GDB a accepté l'initialisation DAP et localisé un point d'arrêt C. Le banc interdit `ptrace`, donc l'arrêt en exécution et l'inspection C/C++/Rust restent à vérifier dans la VM. |
+| Rust | Le profil neuf fournit Rust 1.99.1 et rust-analyzer sans installation utilisateur. `cargo run --frozen` affiche `42`. Formatage, Clippy, compilation des tests, définition, renommage, complétion, diagnostic et navigation de `println!` vers les sources standard du store validés. |
+| Python | Exécution avec le Python système et dans une venv. BasedPyright et Ruff valident les exemples. Les tests couvrent définition, renommage, complétion, diagnostics, formatage et correction d’un import inutilisé. Vérification du choix de l’interpréteur système, d’une `.venv` locale et d’une venv active. |
+| Neovim | Chargement des plugins, présence de la commande `:FzfLua`, des dix parseurs et de leurs règles de coloration. Les serveurs Bash, Lua et Nix ont formaté des fichiers réels. L’interface de sélection fzf-lua nécessite un socket local et reste à tester dans la VM. |
+| Débogage | debugpy a arrêté le programme Python sur `value == 42` avec et sans venv. Inspection de `value`, ouverture et fermeture des panneaux, reprise et fin validées. GDB et rust-gdb répondent au protocole DAP et trouvent les points d’arrêt C, C++ et Rust. Le banc interdit `ptrace`, donc l’arrêt en exécution et l’inspection des programmes natifs restent à vérifier dans la VM. |
+| Environnements des projets | Les trois shells purs fournissent leurs bibliothèques et permettent les compilations ou l’exécution. Les tests Neovim passent aussi dans les trois shells ordinaires. |
 | Session graphique | Le banc ne permet pas à wlroots d'ouvrir son socket Wayland. Aucune connexion TTY, session Sway ou fenêtre Kitty/Firefox n'a été validée visuellement ici. L'installation VirtualBox et ses générations sont restées sur ta machine. |
 
 ## Rejouer les tests de l'éditeur
 
-Dans chaque dossier d'exemple, commencer par le `nix-shell` et la préparation du [guide de développement](development.md) : construction CMake, toolchain Rust installée, venv Python créée. Les tests utilisent les mêmes modules Lua et serveurs que l'éditeur interactif. Les modifications de texte du test LSP restent dans le buffer et sont abandonnées à la sortie.
+Pour isoler un test, ouvrir le dossier correspondant. En C et C++, générer d’abord `build/compile_commands.json` avec les commandes CMake du [guide de développement](development.md). Rust et Python sont prêts dès la connexion. Les modifications du test LSP restent dans le buffer et sont abandonnées à la sortie.
 
 | Répertoire courant | Commande |
 |---|---|
@@ -36,7 +51,7 @@ Dans chaque dossier d'exemple, commencer par le `nix-shell` et la préparation d
 | Connexion et secours | TTY1 demande le mot de passe de `leona`. Après connexion, Kitty + Zellij prennent le bureau. Vérifier `Super+Shift+e` puis `Entrée` : retour à TTY1. Taper `sway` pour repartir. TTY2, un shell ouvert dans Kitty et une session SSH éventuelle ne doivent pas lancer Sway. |
 | Tiling et apparence | `Super+b` ouvre Firefox à gauche du terminal initial. Fermer Firefox avec `Super+Shift+q` : Kitty reprend toute la surface. Ouvrir Wofi, Mako et une deuxième fenêtre. Vérifier la lisibilité du focus, des menus et du texte sur l'image dans Kitty, Zellij et Neovim. |
 | Clipboard et captures | `printf 'devbook' \| wl-copy` puis `wl-paste` doit rendre `devbook`. Dans Neovim, copier une ligne avec `yy` et la coller dans Firefox. Vérifier aussi le sens inverse. `Shift+Impr. écran` puis `wl-paste --list-types` doit proposer `image/png`. `Super+Impr. écran` doit créer un PNG dans `~/Pictures/Screenshots`. |
-| Notifications et polkit | `nix-shell -p libnotify --run 'notify-send Devbook Test'` envoie une notification temporaire à Mako. Depuis un terminal de la session, `pkexec id` doit ouvrir la demande d'authentification puis afficher l'identité root après validation. |
+| Notifications et polkit | `notify-send Devbook Test` envoie une notification temporaire à Mako. Depuis un terminal de la session, `pkexec id` doit ouvrir la demande d'authentification puis afficher l'identité root après validation. |
 | Firefox | Dans `about:support`, vérifier « Window Protocol » Wayland, puis `about:policies` et `about:addons` pour Vimium. Essayer un téléchargement, l'ouverture d'un PDF et le sélecteur de fichiers. Tester la lecture Navidrome, le micro et le partage d'un écran sur Discord Web en autorisant uniquement les périphériques voulus. |
 | Audio et énergie | `wpctl status` liste sorties et entrées. Essayer volume, silence et casque. `Super+Échap` doit verrouiller. Après sauvegarde du travail, essayer `systemctl suspend` : le réveil doit demander le mot de passe. Le verrouillage automatique est prévu après dix minutes d'inactivité. |
 | Docker et récupération | Tester `sudo docker version`, `sudo docker compose version` et `sudo lazydocker`. Vérifier ensuite une fois l'accès à la génération KDE dans GRUB avant de valider la migration. |

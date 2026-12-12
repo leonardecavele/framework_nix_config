@@ -4,11 +4,32 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 
 | Pour… | Ouvrir |
 |---|---|
+| Installer directement depuis l’ISO sur un disque déjà préparé | [Installation neuve](docs/migration.md#installation-neuve) |
 | Migrer la VM Plasma existante et revenir en arrière | Les étapes ci-dessous |
 | Apprendre les touches, du bureau à l'éditeur | [Raccourcis](docs/shortcuts.md) |
 | Passer de JetBrains à Neovim, travailler et déboguer | [Développement](docs/development.md) |
 | Savoir ce qui a été testé et vérifier la VM | [Vérification et dépannage](docs/verification.md) |
 | Préparer le Framework, le dual boot et le NAS | [Migration matérielle](docs/migration.md) |
+
+## Dès la première connexion
+
+Le système fournit GCC, Clang, Make, CMake, Bear, pkg-config, Python et la chaîne Rust complète. Neovim charge les extensions, les parseurs, les serveurs de langage et les adaptateurs de débogage depuis le store Nix. Ouvrir un fichier avec `nvim` suffit. Aucun gestionnaire de plugins, téléchargement de compilateur ou paquet Python global à installer.
+
+Depuis la racine du dépôt, ces commandes permettent de vérifier Rust sans accès au registre Cargo. Le programme affiche `42`. Dans Neovim, placer le curseur sur `println!` puis taper `gd` pour ouvrir les sources de la bibliothèque standard.
+
+```bash
+cd examples/rust
+cargo run --frozen
+nvim src/main.rs
+```
+
+| Moment | Ce qui reste à faire |
+|---|---|
+| Installation | Vérifier le matériel et les montages, sélectionner la publication Nixpkgs et définir le mot de passe de `leona` sur une machine neuve. La construction récupère les paquets et le fichier signé de Vimium. |
+| Première session | Se connecter sur TTY1. Les réglages du terminal se mettent en place automatiquement. Renseigner ses accès Wi-Fi, son identité Git et ses clés uniquement selon les besoins. Le fond d’écran est facultatif. |
+| Par projet | Ouvrir le `nix-shell` pour les bibliothèques natives spécifiques, préparer les dépendances éventuelles, compiler les cibles natives avant débogage. Les exemples fonctionnent aussi directement dans le shell système. |
+
+Pour vérifier l’ensemble sans utiliser les caches du compte, lancer `bash tests/fresh-install.sh` depuis la racine du dépôt. [Détail des contrôles](docs/verification.md)
 
 ## Migrer la VM VirtualBox existante
 
@@ -86,7 +107,7 @@ sudo nixos-rebuild build -I nixos-config="$PWD/configuration.nix"
 
 Le premier appel fixe le canal de root à la publication inscrite dans le dépôt. Le deuxième récupère cette publication. `-I nixos-config=…` désigne exactement le point d'entrée de ce clone. `build` produit le système dans `./result` pendant que Plasma continue de tourner. En cas d'erreur, rester sur KDE et lire la première dérivation ou option en échec.
 
-**Après réussite du build**, enregistrer les fichiers ouverts, puis exécuter depuis le même dossier :
+Après un build réussi, `bash tests/fresh-install.sh ./result` teste le nouveau profil depuis le clone, sans activer la génération. Après avoir enregistré les fichiers ouverts, programmer le prochain démarrage depuis le même dossier.
 
 ```bash
 sudo nixos-rebuild boot -I nixos-config="$PWD/configuration.nix" &&
@@ -146,4 +167,4 @@ Modifier les sources avec Vim, examiner `git diff`, puis reconstruire. Le nouvea
 
 La collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
 
-Les profils Firefox, historique Bash, sessions Zellij, undo Neovim, images locales, clés, venv, cache Rustup et données Docker vivent en dehors de Git. La version Rust des exemples est fixée, mais Rustup récupère les composants au premier usage. Les dépendances de chaque projet relèvent de ses propres fichiers de verrouillage. [Publication Nixpkgs utilisée](https://releases.nixos.org/nixos/26.11/nixos-26.11.1344.c8885d2a398f/)
+Les profils Firefox, l’historique Bash, les sessions Zellij, l’historique de modifications Neovim, les images locales, les clés, les venv, les caches Cargo et les données Docker restent hors de Git. La publication Nixpkgs fixe les versions des outils système, y compris Rust. Les dépendances des projets suivent leurs propres fichiers de verrouillage. [Publication Nixpkgs utilisée](https://releases.nixos.org/nixos/26.11/nixos-26.11.1344.c8885d2a398f/)

@@ -1,8 +1,10 @@
 local dap, ui = require("dap"), require("dapui")
-dap.adapters.gdb = { type = "executable", command = "gdb", args = { "--quiet", "--interpreter=dap" } }
+for _, command in ipairs({ "gdb", "rust-gdb" }) do
+  dap.adapters[command] = { type = "executable", command = command, args = { "--quiet", "--interpreter=dap" } }
+end
 for _, lang in ipairs({ "c", "cpp", "rust" }) do
   dap.configurations[lang] = { {
-    name = "Debug executable", type = "gdb", request = "launch",
+    name = "Debug executable", type = lang == "rust" and "rust-gdb" or "gdb", request = "launch",
     cwd = "${workspaceFolder}",
     program = function()
       return vim.fn.input("Executable: ", vim.fn.getcwd() .. "/", "file")
@@ -14,10 +16,7 @@ dap.adapters.python = { type = "executable", command = vim.g.devbook_debug_pytho
 dap.configurations.python = { {
   name = "Debug current file", type = "python", request = "launch",
   program = "${file}", cwd = "${workspaceFolder}", console = "internalConsole",
-  pythonPath = function()
-    local python = (vim.env.VIRTUAL_ENV or (vim.fn.getcwd() .. "/.venv")) .. "/bin/python"
-    return vim.fn.executable(python) == 1 and python or vim.fn.exepath("python3")
-  end,
+  pythonPath = function() return require("devbook.python")() end,
 } }
 ui.setup({ icons = { expanded = "-", collapsed = "+", current_frame = ">" },
   controls = { enabled = false },
