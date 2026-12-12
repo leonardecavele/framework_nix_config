@@ -26,7 +26,7 @@ bindsym $mod+Shift+q kill
 bindsym $mod+Escape exec systemctl --user start swaylock.service
 bindsym $mod+Shift+c reload
 mode "logout" {
-    bindsym Return exit
+    bindsym Return exec systemctl --user stop sway-session.target && swaymsg -q exit
     bindsym Escape mode "default"
 }
 bindsym $mod+Shift+e mode "logout"
