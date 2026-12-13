@@ -81,3 +81,4 @@ map("n", "<leader>?", "<cmd>Shortcuts<CR>", { desc = "Search: Search shortcuts" 
 map("n", "<leader>fa", "<cmd>Actions<CR>", { desc = "Search: Find action or command" })
 require("devbook.lsp")
 require("devbook.debug")
+require("devbook.codex")
