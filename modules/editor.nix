@@ -18,6 +18,9 @@ in
         blink-cmp
         fzf-lua
         gitsigns-nvim
+        neo-tree-nvim
+        trouble-nvim
+        aerial-nvim
         nvim-dap
         nvim-dap-ui
         (nvim-treesitter.withPlugins (p: with p; [

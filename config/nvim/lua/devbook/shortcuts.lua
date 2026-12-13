@@ -18,7 +18,16 @@ local native = {
 }
 
 return function()
-  local lines = {}
+  local lines = {
+    "n  Project     Enter/l/h             Open or collapse in tree, double click to open",
+    "n  Project     a/A/r/m/c/d           Add file/directory, rename, move, copy, confirm deletion",
+    "n  Project     s/S/H/R               Vertical/horizontal split, hidden files, refresh",
+    "n  Buffers     Left/Middle click     Select file / close clean file",
+    "n  Review      Enter/q               Apply to buffers / cancel diff",
+    "nx Replace     r/R                   Review selected matches / all in quickfix",
+    "n  Structure   Enter/double click    Jump to symbol or diagnostic in tool window",
+    "t  Git         Space/Enter/c/?       Stage file / select hunk or lines / commit / Lazygit help",
+  }
   for _, mode in ipairs({ "n", "i", "x", "t", "o", "c" }) do
     local keys = {}
     local function add(lhs, group, desc)

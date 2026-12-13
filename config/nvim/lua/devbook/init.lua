@@ -23,7 +23,7 @@ vim.opt.undofile = true
 vim.opt.signcolumn = "yes"
 vim.opt.completeopt = { "menu", "menuone", "noselect" }
 vim.opt.clipboard = "unnamedplus"
-vim.opt.mouse = ""
+vim.opt.mouse = "a"
 vim.opt.tabstop = 4
 vim.opt.shiftwidth = 4
 vim.opt.expandtab = false
@@ -53,6 +53,8 @@ for _, key in ipairs({ "<Left>", "<Right>", "<Up>", "<Down>" }) do
   map({ "n", "i", "x" }, key, "<Nop>")
 end
 if vim.env.ZELLIJ then
+  -- Allow ESC-prefixed Meta sequences to cross the multiplexer under load.
+  vim.opt.ttimeoutlen = 300
   for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
     map("n", "<C-" .. key .. ">", function()
       if vim.fn.winnr(key) ~= vim.fn.winnr() then
@@ -82,3 +84,5 @@ map("n", "<leader>fa", "<cmd>Actions<CR>", { desc = "Search: Find action or comm
 require("devbook.lsp")
 require("devbook.debug")
 require("devbook.codex")
+require("devbook.workspace")
+require("devbook.buffers")

@@ -16,7 +16,24 @@ cmp.setup({
   },
   signature = { enabled = true },
 })
-vim.lsp.config("*", { capabilities = cmp.get_lsp_capabilities() })
+local capabilities = cmp.get_lsp_capabilities()
+capabilities.workspace = capabilities.workspace or {}
+capabilities.workspace.fileOperations = { willRename = true, didRename = true }
+vim.lsp.config("*", {
+  capabilities = capabilities,
+  handlers = {
+    ["textDocument/rename"] = function(err, edit, ctx)
+      if err or not edit then return vim.notify(err and err.message or "No rename edits", vim.log.levels.WARN) end
+      local client = vim.lsp.get_client_by_id(ctx.client_id)
+      if client then require("devbook.review").offer(edit, client.offset_encoding) end
+    end,
+    ["workspace/applyEdit"] = function(_, params, ctx)
+      local client = vim.lsp.get_client_by_id(ctx.client_id)
+      local ok = client and require("devbook.review").offer(params.edit, client.offset_encoding, nil, nil, true)
+      return { applied = ok or false }
+    end,
+  },
+})
 vim.lsp.config("clangd", { cmd = { "clangd", "--background-index" } })
 vim.lsp.config("rust_analyzer", { settings = { ["rust-analyzer"] = {
   cargo = { sysrootSrc = vim.env.RUST_SRC_PATH },
@@ -103,8 +120,14 @@ vim.api.nvim_create_autocmd("LspAttach", {
       bind("<F18>", vim.lsp.buf.rename, "Rename symbol (Shift+F6)")
       bind("<F55>", vim.lsp.buf.references, "Find usages (Alt+F7)")
     end
-    bind("<leader>ca", vim.lsp.buf.code_action, "Code actions")
-    bind("<M-CR>", vim.lsp.buf.code_action, "Code actions")
+    for _, key in ipairs({ "<leader>ca", "<M-CR>", "gra" }) do
+      map({ "n", "x" }, key, function() require("devbook.actions").select() end,
+        { buffer = event.buf, desc = "LSP: Code actions and quick fixes" })
+    end
+    map({ "n", "x" }, "<leader>cr", function() require("devbook.actions").select({ "refactor" }) end,
+      { buffer = event.buf, desc = "LSP: Refactor selection" })
+    bind("<leader>ci", function() require("devbook.actions").select({ "source.organizeImports", "source.fixAll" }) end,
+      "Organize imports or fix all")
     bind("<leader>fm", function()
       vim.lsp.buf.format({ timeout_ms = 5000, filter = function(client)
         return vim.bo.filetype ~= "python" or client.name == "ruff"

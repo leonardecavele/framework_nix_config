@@ -24,6 +24,7 @@ local function launch(task, args)
   end
   vim.cmd("botright vnew")
   local buf = vim.api.nvim_get_current_buf()
+  vim.b[buf].devbook_panel = "codex"
   vim.fn.jobstart(argv, {
     term = true,
     cwd = cwd,
