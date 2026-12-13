@@ -1,7 +1,7 @@
 { pkgs, lib, ... }:
 {
   environment.systemPackages = with pkgs; [
-    kitty zellij yazi lazygit lazydocker btop fzf fd ripgrep
+    kitty zellij yazi lazygit lazydocker btop fzf fd ripgrep bat macchina
   ];
   environment.sessionVariables = {
     # Kitty is the desktop terminal. Keep Zellij from offering to replace it.
@@ -20,6 +20,7 @@
   programs.bash.loginShellInit = lib.mkBefore ''
     if [ "$USER" = leona ]; then
       for item in kitty/kitty.conf zellij/config.kdl zellij/layouts/dev.kdl \
+        macchina/macchina.toml macchina/themes/Devbook.toml \
         swaylock/config wofi/style.css mako/config btop/btop.conf lazygit/config.yml yazi/theme.toml; do
         dest="''${XDG_CONFIG_HOME:-$HOME/.config}/$item"
         if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then

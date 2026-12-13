@@ -1,5 +1,14 @@
 { lib, pkgs, ... }:
 {
+  programs.git = {
+    enable = true;
+    config = {
+      init.defaultBranch = "main";
+      core.editor = "nvim";
+      merge.tool = "nvimdiff";
+    };
+  };
+
   environment.systemPackages = with pkgs; [
     (lib.hiPrio gcc)
     clang

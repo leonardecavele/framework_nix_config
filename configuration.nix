@@ -1,4 +1,3 @@
-{ pkgs, ... }:
 {
   imports = [
     ./hardware-configuration.nix
@@ -23,8 +22,6 @@
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" ];
   };
-
-  environment.systemPackages = [ pkgs.git ];
 
   system.stateVersion = "26.11";
 }
