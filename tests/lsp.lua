@@ -35,9 +35,19 @@ local function check()
   elseif server == "basedpyright" then
     local python = require("dap").configurations.python[1].pythonPath()
     assert(client.settings.python.pythonPath == python, "BasedPyright and DAP use different interpreters")
+    local function python_info()
+      return vim.api.nvim_exec2("PythonInfo", { output = true }).output
+    end
+    assert(python_info() == vim.fn.fnamemodify(python, ":~"))
     local venv = vim.env.VIRTUAL_ENV or (client.root_dir .. "/.venv")
     if vim.fn.executable(venv .. "/bin/python") == 1 then
       assert(python == venv .. "/bin/python", "Expected project interpreter, got " .. python)
+      local previous = vim.env.VIRTUAL_ENV
+      vim.env.VIRTUAL_ENV = vim.fs.dirname(vim.fs.dirname(vim.fn.exepath("python3")))
+      if vim.env.VIRTUAL_ENV ~= venv and vim.fn.executable(vim.env.VIRTUAL_ENV .. "/bin/python") == 1 then
+        assert(python_info():find("restart BasedPyright", 1, true))
+      end
+      vim.env.VIRTUAL_ENV = previous
     end
   end
   assert(vim.fn.search(symbol .. "(", "w") > 0, "Example function call missing")
@@ -49,6 +59,18 @@ local function check()
       if vim.fs.basename(path):match("^answer%.") then return true end
     end
   end)
+  local window = vim.api.nvim_get_current_win()
+  local preview = vim.fn.maparg(" pd", "n", false, true).callback
+  preview()
+  local function has_preview()
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+      if vim.api.nvim_win_get_config(win).relative ~= "" then return true end
+    end
+  end
+  await("No floating definition", has_preview)
+  assert(vim.api.nvim_get_current_win() == window and vim.api.nvim_get_current_buf() == buf)
+  preview()
+  assert(not has_preview(), "Preview stayed open")
   local rename = vim.deepcopy(params)
   rename.newName = "renamed_demo"
   local touched

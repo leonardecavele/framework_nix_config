@@ -16,8 +16,67 @@ local function check_gdb(adapter)
   assert(reply.command == "initialize" and reply.success, vim.inspect(reply))
 end
 
+local function check_interface()
+  assert(vim.g.colors_name == "catppuccin-latte" and vim.o.colorcolumn == "80")
+  assert(vim.o.mouse == "" and vim.o.undofile and vim.o.clipboard == "unnamedplus")
+  assert(not vim.bo.expandtab and vim.bo.shiftwidth == 4 and vim.bo.tabstop == 4)
+  for _, name in ipairs({ "Normal", "NormalFloat", "Pmenu", "ColorColumn" }) do
+    local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
+    assert((hl.bg == nil) == (name == "Normal"), name)
+  end
+  for _, command in ipairs({ "Shortcuts", "Actions", "PythonInfo", "Codex", "CodexFix",
+    "CodexExplain", "CodexReview", "CodexDoc" }) do
+    assert(vim.fn.exists(":" .. command) == 2, command)
+  end
+  for _, state in ipairs({ false, true }) do
+    vim.cmd.DiagnosticToggle()
+    local cfg = vim.diagnostic.config()
+    assert(cfg.virtual_text == state and cfg.signs and cfg.underline)
+    vim.cmd.CompletionToggle()
+    assert(require("blink.cmp.config").completion.menu.auto_show() == state)
+  end
+  -- Inspect the entries without launching a terminal UI or contacting Codex.
+  local fzf, rows = package.loaded["fzf-lua"]
+  package.loaded["fzf-lua"] = { fzf_exec = function(items) rows = table.concat(items, "\n") end }
+  vim.keymap.set("n", "<leader>zz", "<cmd>echo 1<CR>", { buffer = 0, desc = "Local fixture" })
+  vim.cmd.Shortcuts()
+  package.loaded["fzf-lua"] = fzf
+  assert(rows:find("Local fixture") and rows:find("Copy line") and rows:find("Toggle inline diagnostics"))
+  assert(rows:match("DAP%s+<F5>") and rows:match("Diagnostic%s+<Space>td"))
+  local jobstart, job = vim.fn.jobstart
+  vim.fn.jobstart = function(argv, opts) job = { argv, opts } end
+  local project = vim.fn.tempname()
+  vim.fn.mkdir(project .. "/.git", "p")
+  vim.fn.mkdir(project .. "/src")
+  vim.fn.writefile({ "root = true", "[*]", "indent_size = 3", "indent_style = space" }, project .. "/.editorconfig")
+  local file = project .. "/src/test context file"
+  vim.fn.writefile({ "one", "two" }, file)
+  vim.cmd.edit(file)
+  assert(vim.bo.shiftwidth == 3 and vim.bo.expandtab, "EditorConfig must override the defaults")
+  vim.api.nvim_win_set_cursor(0, { 2, 1 })
+  vim.cmd.bdelete()
+  vim.cmd.edit(file)
+  assert(vim.fn.line(".") == 2, "Cursor not restored")
+  vim.api.nvim_buf_set_lines(0, 0, 1, false, { "unsaved" })
+  vim.cmd.CodexFix()
+  assert(not job and vim.bo.modified)
+  vim.cmd("edit!")
+  vim.fn.writefile({ "external" }, file)
+  vim.cmd.CodexReview()
+  assert(not job and vim.fn.getline(1) == "one")
+  vim.fn.writefile({ "one", "two" }, file)
+  vim.cmd("2CodexExplain")
+  vim.fn.jobstart = jobstart
+  assert(job[1][1] == "codex" and vim.list_contains(job[1], "read-only"))
+  assert(job[2].term and job[2].cwd == project)
+  assert(job[1][#job[1]]:find('"src/test context file" lines 2-2', 1, true))
+  vim.cmd.stopinsert()
+  vim.cmd.close()
+end
+
 local function check()
   assert(vim.v.errmsg == "", vim.v.errmsg)
+  check_interface()
   assert(vim.fn.exists(":FzfLua") == 2, "FzfLua command missing")
   for _, name in ipairs({ "blink.cmp", "gitsigns", "dap", "dapui", "nio" }) do
     require(name)
@@ -57,6 +116,11 @@ local function check()
     assert(mapping.buffer == 1 and mapping.callback, "Completion mapping missing: " .. key)
   end
   assert(vim.fn.maparg("<C-Space>", "i", false, true).lhs == nil, "Ctrl+Space belongs to Zellij")
+  for _, mode in ipairs({ "n", "i", "x" }) do
+    for _, key in ipairs({ "<Left>", "<Right>", "<Up>", "<Down>" }) do
+      assert(vim.fn.maparg(key, mode) == "<Nop>", mode .. key)
+    end
+  end
   print("Plugins, completion mappings, parsers, adapters and Bash/Lua/Nix formatting OK")
 end
 local ok, failure = pcall(check)

@@ -18,13 +18,47 @@ env -i HOME="$tmp/home" USER="$USER" system="$system" "$system/sw/bin/bash" -e <
 source "$system/etc/set-environment"
 set -uo pipefail
 export PATH="$system/sw/bin" CARGO_NET_OFFLINE=true
-for tool in git nvim vim fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake bear pkg-config \
+export LOCALE_ARCHIVE="$system/sw/lib/locale/locale-archive"
+for tool in git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake bear pkg-config \
   clangd clang-format gdb python3 basedpyright basedpyright-langserver ruff nixd nixfmt \
   lua-language-server stylua bash-language-server shellcheck shfmt rustc cargo rustfmt \
   cargo-clippy rust-analyzer rust-gdb kitty zellij yazi lazygit lazydocker btop notify-send \
   sway swaymsg swaylock swayidle awww awww-daemon firefox wofi mako jq grim slurp wpctl brightnessctl; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
+
+export GIT_CONFIG_SYSTEM="$system/etc/gitconfig"
+test "$(git config --get core.editor)" = nvim
+test "$(git config --get merge.tool)" = nvimdiff
+test "$(git config --get init.defaultBranch)" = main
+test ! -e "$system/sw/bin/vim" || ! test "$system/sw/bin/vim" -ef "$system/sw/bin/nvim"
+export XDG_CONFIG_HOME="$system/etc/devbook"
+macchina > readouts
+grep -q Kernel readouts
+mkdir runtime
+export XDG_RUNTIME_DIR="$PWD/runtime" ZELLIJ_SESSION_NAME=dev SWAYSOCK="$PWD/runtime/test.sock"
+shell() {
+  __ETC_PROFILE_DONE=1 LC_ALL=C TERM=xterm-256color bash --noprofile --rcfile "$system/etc/bashrc" -ic "$1"
+}
+shell 'true' > first
+shell 'true' > split
+grep -q Kernel first
+test ! -s split
+unset ZELLIJ_SESSION_NAME SWAYSOCK XDG_RUNTIME_DIR XDG_CONFIG_HOME
+shell '
+  set -e
+  mkdir prompt && cd prompt
+  devbook_prompt
+  [[ ${PS1@P} == *"0 "* && ${PS1@P} == *"prompt"* && -z $devbook_git ]]
+  git init -q
+  false || devbook_prompt
+  [[ ${PS1@P} == *"1 "* && $devbook_git == " (main)" ]]
+  git -c user.name=Test -c user.email=test@example.invalid commit --allow-empty -qm fixture
+  git switch --detach -q
+  devbook_prompt
+  [[ $devbook_git == " (HEAD@$(git rev-parse --short HEAD))" ]]
+'
+echo "Bash prompt, once-per-session greeting and Git defaults OK"
 
 # Check the built generation, even when it hasn't been activated yet.
 image=/etc/wallpapers/mars-express.jpg
