@@ -1,17 +1,44 @@
 vim.g.mapleader = " "
 vim.opt.termguicolors = true
 vim.opt.background = "light"
-vim.cmd.colorscheme("default")
-vim.api.nvim_set_hl(0, "Normal", { fg = "#23272b", bg = "NONE" })
-vim.api.nvim_set_hl(0, "NormalNC", { link = "Normal" })
-vim.api.nvim_set_hl(0, "NormalFloat", { fg = "#23272b", bg = "#edf0f3" })
-vim.api.nvim_set_hl(0, "Pmenu", { link = "NormalFloat" })
-vim.api.nvim_set_hl(0, "PmenuSel", { fg = "#ffffff", bg = "#38556e" })
+require("catppuccin").setup({
+  flavour = "latte",
+  transparent_background = true,
+  kitty = false,
+  default_integrations = false,
+  integrations = { blink_cmp = { enabled = true }, gitsigns = true, treesitter = true },
+  custom_highlights = function(c)
+    return {
+      ColorColumn = { bg = "#f4c1c6" },
+      NormalFloat = { fg = c.text, bg = c.mantle },
+      Pmenu = { link = "NormalFloat" },
+      PmenuSel = { fg = c.base, bg = c.blue },
+    }
+  end,
+})
+vim.cmd.colorscheme("catppuccin")
+vim.opt.colorcolumn = "80"
 vim.opt.number = true
 vim.opt.undofile = true
 vim.opt.signcolumn = "yes"
 vim.opt.completeopt = { "menu", "menuone", "noselect" }
 vim.opt.clipboard = "unnamedplus"
+vim.opt.mouse = ""
+vim.opt.tabstop = 4
+vim.opt.shiftwidth = 4
+vim.opt.expandtab = false
+
+vim.api.nvim_create_autocmd("BufReadPost", {
+  callback = function(event)
+    if vim.bo[event.buf].buftype ~= "" or vim.wo.diff or vim.fn.line(".") ~= 1 then
+      return
+    end
+    local pos = vim.api.nvim_buf_get_mark(event.buf, '"')
+    if pos[1] > 0 and pos[1] <= vim.api.nvim_buf_line_count(event.buf) then
+      vim.api.nvim_win_set_cursor(0, pos)
+    end
+  end,
+})
 
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "c", "cpp", "rust", "python", "lua", "sh", "nix", "toml", "json", "yaml" },
@@ -22,9 +49,35 @@ vim.api.nvim_create_autocmd("FileType", {
 
 require("gitsigns").setup({ signs_staged_enable = false })
 local map = vim.keymap.set
-map("n", "<leader>ff", "<cmd>FzfLua files<CR>", { desc = "Find files" })
-map("n", "<leader>fg", "<cmd>FzfLua live_grep<CR>", { desc = "Search project text" })
-map("n", "<leader>fb", "<cmd>FzfLua buffers<CR>", { desc = "Find buffer" })
-map("n", "<leader>fs", "<cmd>FzfLua lsp_live_workspace_symbols<CR>", { desc = "Find project symbol" })
+for _, key in ipairs({ "<Left>", "<Right>", "<Up>", "<Down>" }) do
+  map({ "n", "i", "x" }, key, "<Nop>")
+end
+if vim.env.ZELLIJ then
+  for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
+    map("n", "<C-" .. key .. ">", function()
+      if vim.fn.winnr(key) ~= vim.fn.winnr() then
+        vim.cmd.wincmd(key)
+      else
+        vim.system({ "zellij", "action", "move-focus", direction }, {}, function(result)
+          if result.code ~= 0 then
+            vim.schedule(function()
+              vim.notify(result.stderr, vim.log.levels.WARN)
+            end)
+          end
+        end)
+      end
+    end, { desc = "Windows: Focus window or Zellij pane " .. direction })
+  end
+end
+map("n", "<leader>ff", "<cmd>FzfLua files<CR>", { desc = "Search: Find files" })
+map("n", "<leader>fg", "<cmd>FzfLua live_grep<CR>", { desc = "Search: Search project text" })
+map("n", "<leader>fb", "<cmd>FzfLua buffers<CR>", { desc = "Search: Find buffer" })
+map("n", "<leader>fs", "<cmd>FzfLua lsp_live_workspace_symbols<CR>", { desc = "Search: Find project symbol" })
+vim.api.nvim_create_user_command("Shortcuts", function()
+  require("devbook.shortcuts")()
+end, {})
+vim.api.nvim_create_user_command("Actions", "FzfLua commands", {})
+map("n", "<leader>?", "<cmd>Shortcuts<CR>", { desc = "Search: Search shortcuts" })
+map("n", "<leader>fa", "<cmd>Actions<CR>", { desc = "Search: Find action or command" })
 require("devbook.lsp")
 require("devbook.debug")

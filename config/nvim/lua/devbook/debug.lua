@@ -31,7 +31,7 @@ dap.listeners.before.event_exited.devbook = function() ui.close() end
 dap.listeners.before.disconnect.devbook = function() ui.close() end
 
 local function bind(key, action, desc)
-  vim.keymap.set("n", key, action, { desc = desc })
+  vim.keymap.set("n", key, action, { desc = "DAP: " .. desc })
 end
 bind("<leader>db", dap.toggle_breakpoint, "Breakpoint")
 bind("<leader>dB", function() dap.set_breakpoint(vim.fn.input("Condition: ")) end, "Conditional breakpoint")

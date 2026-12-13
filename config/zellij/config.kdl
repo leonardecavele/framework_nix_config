@@ -24,6 +24,7 @@ keybinds clear-defaults=true {
         bind "t" { NewTab; SwitchToMode "Locked"; }
         bind "n" { GoToNextTab; SwitchToMode "Locked"; }
         bind "p" { GoToPreviousTab; SwitchToMode "Locked"; }
+        bind "[" { SwitchToMode "Locked"; EditScrollback; }
         bind "x" { CloseFocus; SwitchToMode "Locked"; }
         bind "d" { SwitchToMode "Locked"; Detach; }
     }

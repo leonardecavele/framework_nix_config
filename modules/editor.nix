@@ -6,7 +6,6 @@ in
   programs.neovim = {
     enable = true;
     defaultEditor = true;
-    vimAlias = true;
     configure = {
       customLuaRC = ''
         vim.opt.runtimepath:prepend("${../config/nvim}")
@@ -14,6 +13,7 @@ in
         require("devbook")
       '';
       packages.devbook.start = with pkgs.vimPlugins; [
+        catppuccin-nvim
         nvim-lspconfig
         blink-cmp
         fzf-lua
