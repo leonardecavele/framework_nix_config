@@ -19,7 +19,7 @@ source "$system/etc/set-environment"
 set -uo pipefail
 export PATH="$system/sw/bin" CARGO_NET_OFFLINE=true
 export LOCALE_ARCHIVE="$system/sw/lib/locale/locale-archive"
-for tool in git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake bear pkg-config \
+for tool in git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake ctest bear pkg-config \
   clangd clang-format gdb python3 basedpyright basedpyright-langserver ruff nixd nixfmt \
   lua-language-server stylua bash-language-server shellcheck shfmt rustc cargo rustfmt \
   cargo-clippy rust-analyzer rust-gdb kitty zellij yazi lazygit lazydocker btop notify-send \
@@ -106,6 +106,8 @@ check_breakpoint() {
     -ex 'python assert gdb.breakpoints() and gdb.breakpoints()[0].locations' "$3"
 }
 check_neovim '+luafile editor.lua'
+check_neovim '+luafile workspace.lua'
+check_neovim '+luafile launch.lua'
 (
   cd rust
   cargo run --frozen
@@ -113,6 +115,8 @@ check_neovim '+luafile editor.lua'
   cargo clippy --frozen -- -D warnings
   cargo test --frozen
   check_breakpoint rust-gdb src/main.rs:5 target/debug/debug-demo
+  check_neovim src/main.rs '+luafile ../projects.lua'
+  printf '\nfn unrelated(doubled: i32) -> i32 { doubled }\n' >>src/main.rs
   check_neovim src/main.rs '+luafile ../lsp.lua'
 )
 (
@@ -123,6 +127,10 @@ check_neovim '+luafile editor.lua'
   ./build/cpp-demo
   check_breakpoint gdb main.c:7 build/c-demo
   check_breakpoint gdb main.cpp:7 build/cpp-demo
+  check_neovim main.c '+luafile ../projects.lua'
+  check_neovim main.cpp '+luafile ../projects.lua'
+  printf '\nint unrelated(int answer) { return answer; }\n' >>main.c
+  printf '\nint unrelated(int doubled) { return doubled; }\n' >>main.cpp
   check_neovim main.c '+luafile ../lsp.lua'
   check_neovim main.cpp '+luafile ../lsp.lua'
 )
@@ -132,6 +140,7 @@ check_neovim '+luafile editor.lua'
   basedpyright
   ruff check .
   ruff format --check .
+  printf '\n\ndef unrelated(doubled: int) -> int:\n    return doubled\n' >>main.py
   check_neovim main.py '+luafile ../lsp.lua'
   check_neovim main.py '+luafile ../debug.lua'
   python3 -m venv --without-pip .venv

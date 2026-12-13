@@ -91,6 +91,36 @@ local function check()
     local header = ({ c = "answer.h", cpp = "answer.hpp" })[ext]
     return touched["main." .. ext] and touched["answer." .. ext] and (not header or touched[header])
   end)
+  local api = vim.api
+  local source_lines = api.nvim_buf_get_lines(buf, 0, -1, false)
+  local function review()
+    vim.lsp.buf.rename(rename.newName, { name = server })
+    await("Rename did not open a diff", function() return vim.b.devbook_panel == "review" end)
+    local diff = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+    for filename in pairs(touched) do assert(diff:find(filename, 1, true), diff) end
+    assert(diff:find("+", 1, true) and diff:find(rename.newName, 1, true), diff)
+  end
+  review()
+  vim.fn.maparg("q", "n", false, true).callback()
+  assert(not vim.bo.modified and vim.deep_equal(source_lines, api.nvim_buf_get_lines(buf, 0, -1, false)))
+  review()
+  vim.fn.maparg("<CR>", "n", false, true).callback()
+  local edited = {}
+  for _, info in ipairs(vim.fn.getbufinfo({ bufmodified = 1 })) do
+    local name = vim.fs.basename(info.name)
+    assert(touched[name], name)
+    local lines = api.nvim_buf_get_lines(info.bufnr, 0, -1, false)
+    assert(table.concat(lines, "\n"):find(rename.newName, 1, true), name)
+    assert(not table.concat(vim.fn.readfile(info.name), "\n"):find(rename.newName, 1, true))
+    if info.bufnr == buf and table.concat(source_lines, "\n"):find("unrelated", 1, true) then
+      assert(lines[#lines] == source_lines[#source_lines] and lines[#lines]:find(symbol, 1, true),
+        "Shadowed name changed")
+    end
+    edited[name] = true
+    api.nvim_buf_call(info.bufnr, function() vim.cmd("edit!") end)
+  end
+  assert(vim.deep_equal(edited, touched), vim.inspect(edited))
+  api.nvim_win_set_cursor(window, { params.position.line + 1, params.position.character })
   local formatter = vim.bo.filetype == "python" and "ruff" or server
   await("Formatter missing", function() return client_for(formatter) and client_for(formatter).initialized end)
   local line = vim.api.nvim_get_current_line()
@@ -136,6 +166,45 @@ local function check()
       if diagnostic.severity == vim.diagnostic.severity.ERROR then return true end
     end
   end)
+  local function jump(panel, row)
+    api.nvim_set_current_win(panel)
+    api.nvim_win_set_cursor(panel, { row, 0 })
+    api.nvim_feedkeys(vim.keycode("<CR>"), "x", false)
+    await("Source jump failed", function() return api.nvim_get_current_buf() == buf end)
+  end
+  local panel, line_nr
+  vim.cmd.Problems()
+  await("Missing Trouble entry", function()
+    for _, win in ipairs(api.nvim_list_wins()) do
+      local b = api.nvim_win_get_buf(win)
+      if vim.bo[b].filetype == "trouble" and api.nvim_buf_line_count(b) >= 3 then
+        panel = win
+        return true
+      end
+    end
+  end)
+  jump(panel, 3)
+  assert(vim.fn.line(".") == 1, "Diagnostic jump missed syntax error")
+  vim.cmd.FocusCode()
+  assert(api.nvim_get_current_buf() == buf)
+  vim.cmd("edit!")
+  vim.cmd.Structure()
+  await("Aerial missing main", function()
+    for _, win in ipairs(api.nvim_list_wins()) do
+      local b = api.nvim_win_get_buf(win)
+      if vim.bo[b].filetype == "aerial" then
+        for i, label in ipairs(api.nvim_buf_get_lines(b, 0, -1, false)) do
+          if label:find("main") then
+            panel, line_nr = win, i
+            return true
+          end
+        end
+      end
+    end
+  end)
+  jump(panel, line_nr)
+  assert(api.nvim_get_current_line():find("main"), "Symbol jump missed main")
+  vim.cmd.FocusCode()
   print(server .. ": definition, rename (" .. vim.tbl_count(touched) .. " files), format, completion, diagnostics OK")
 end
 local ok, failure = pcall(check)

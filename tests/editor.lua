@@ -18,14 +18,15 @@ end
 
 local function check_interface()
   assert(vim.g.colors_name == "catppuccin-latte" and vim.o.colorcolumn == "80")
-  assert(vim.o.mouse == "" and vim.o.undofile and vim.o.clipboard == "unnamedplus")
+  assert(vim.o.mouse == "a" and vim.o.undofile and vim.o.clipboard == "unnamedplus")
   assert(not vim.bo.expandtab and vim.bo.shiftwidth == 4 and vim.bo.tabstop == 4)
   for _, name in ipairs({ "Normal", "NormalFloat", "Pmenu", "ColorColumn" }) do
     local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
     assert((hl.bg == nil) == (name == "Normal"), name)
   end
   for _, command in ipairs({ "Shortcuts", "Actions", "PythonInfo", "Codex", "CodexFix",
-    "CodexExplain", "CodexReview", "CodexDoc" }) do
+    "CodexExplain", "CodexReview", "CodexDoc", "Project", "GitPanel", "ProjectReplace", "Structure",
+    "Problems", "BufferProblems", "TestDebug", "TestResults", "RunProject", "DebugProject", "Terminal" }) do
     assert(vim.fn.exists(":" .. command) == 2, command)
   end
   for _, state in ipairs({ false, true }) do
@@ -43,6 +44,15 @@ local function check_interface()
   package.loaded["fzf-lua"] = fzf
   assert(rows:find("Local fixture") and rows:find("Copy line") and rows:find("Toggle inline diagnostics"))
   assert(rows:match("DAP%s+<F5>") and rows:match("Diagnostic%s+<Space>td"))
+  for _, term in ipairs({ "Toggle file tree", "Replace in project", "Select configuration", "Stage file", "Next file",
+    "Toggle structure", "Workspace problems", "Toggle results", "Toggle project shell" }) do
+    assert(rows:find(term, 1, true), term)
+  end
+  for key, command in pairs({ ["<M-1>"] = "Project", ["<M-3>"] = "FindResults", ["<M-4>"] = "RunPanel",
+    ["<M-6>"] = "Problems", ["<M-7>"] = "Structure", ["<M-9>"] = "GitPanel",
+    ["<S-F9>"] = "DebugProject", ["<S-F10>"] = "RunProject", ["<M-F12>"] = "Terminal" }) do
+    assert(vim.fn.maparg(key, "n"):find(command, 1, true), key)
+  end
   local jobstart, job = vim.fn.jobstart
   vim.fn.jobstart = function(argv, opts) job = { argv, opts } end
   local project = vim.fn.tempname()
