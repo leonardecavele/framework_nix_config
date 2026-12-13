@@ -25,6 +25,7 @@ return function()
     "n  Buffers     Left/Middle click     Select file / close clean file",
     "n  Review      Enter/q               Apply to buffers / cancel diff",
     "nx Replace     r/R                   Review selected matches / all in quickfix",
+    "n  Tests       Enter/]e/q            Source location / next / hide output",
     "n  Structure   Enter/double click    Jump to symbol or diagnostic in tool window",
     "t  Git         Space/Enter/c/?       Stage file / select hunk or lines / commit / Lazygit help",
   }

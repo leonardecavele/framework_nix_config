@@ -90,9 +90,23 @@ api.nvim_create_autocmd("FileType", { pattern = "qf", callback = function(ev)
     { buffer = ev.buf, desc = "Replace: Review all matches" })
 end })
 
+action("RunProject", { "<S-F10>", "<leader>rr" }, function() require("devbook.run").choose(false) end,
+  "Run: Select configuration")
+action("DebugProject", { "<S-F9>", "<leader>rd" }, function() require("devbook.run").choose(true) end,
+  "DAP: Select configuration")
+action("RunPanel", { "<M-4>", "<leader>ro" }, function() require("devbook.run").panel() end, "Run: Toggle output")
+action("RunStop", { "<leader>rq" }, function() require("devbook.run").stop(false) end, "Run: Stop program or build")
+action("RunRestart", { "<leader>rR" }, function() require("devbook.run").stop(true) end, "Run: Restart program")
+action("DebugRestart", { "<leader>dR" }, function() require("dap").restart() end, "DAP: Restart debug session")
 if vim.env.ZELLIJ then
-  for key, command in pairs({ ["<F60>"] = "Terminal" }) do
+  for key, command in pairs({ ["<F21>"] = "DebugProject", ["<F22>"] = "RunProject", ["<F60>"] = "Terminal" }) do
     vim.keymap.set("n", key, "<cmd>" .. command .. "<CR>", { desc = "Zellij: " .. command })
   end
   vim.keymap.set("t", "<F60>", "<C-\\><C-n><cmd>Terminal<CR>", { desc = "Zellij: Hide terminal" })
 end
+vim.keymap.set("t", "<M-4>", "<C-\\><C-n><cmd>RunPanel<CR>", { desc = "Run: Toggle output" })
+for key, scope in pairs({ n = "Nearest", f = "File", a = "Suite", D = "Debug" }) do
+  action("Test" .. scope, { "<leader>t" .. key }, function() require("devbook.tests").start(scope) end,
+    "Tests: " .. scope)
+end
+action("TestResults", { "<leader>tr" }, function() require("devbook.tests").toggle() end, "Tests: Toggle results")
