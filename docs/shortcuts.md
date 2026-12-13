@@ -7,6 +7,8 @@
 | Action | Touches |
 |---|---|
 | Ouvrir Kitty / Firefox / la recherche d'applications Wofi | `Super+Entrée` / `Super+b` / `Super+d` |
+| Ouvrir Feishin ou rejoindre sa fenêtre | `Super+m` |
+| Contrôler Feishin, même depuis un autre bureau | Touches lecture/pause, pause, piste précédente et piste suivante. Sans lecteur ouvert, ces touches ne lancent rien |
 | Changer la fenêtre active / déplacer la fenêtre | `Super+h/j/k/l` / ajouter `Shift` |
 | Orienter la prochaine séparation horizontalement / verticalement | `Super+g` / `Super+v` |
 | Redimensionner | `Super+r`, puis `h/j/k/l`. `Échap` ou `Entrée` termine |

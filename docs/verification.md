@@ -70,6 +70,19 @@ Utiliser des données de test sans secret. Conserver un shell hors Zellij avec `
 - **Propriété Wayland.** `unnamedplus` cible le presse-papiers système et laisse les registres nommés disponibles. Dans la VM, `wl-copy` a maintenu les copies de Neovim après fermeture. Une copie appartenant à Firefox a disparu en fermant le navigateur. Coller avant de fermer l’application source. Aucun historique permanent ne collecte le contenu du presse-papiers.
 - **Git et Codex.** Dans un dépôt jetable, contrôler `git config --get init.defaultBranch`, `git var GIT_EDITOR` et `git config --get merge.tool`. Vérifier l’édition de commit et la résolution d’un conflit avant de valider la fusion. Pour le test connecté de Codex, choisir un exemple public enregistré et sélectionner quelques lignes avec `V`, puis `Espace ae`. Contrôler le fichier et la plage, lire la proposition et vérifier que le fichier reste inchangé avec `git diff`.
 
+## Feishin et PipeWire
+
+Le test de profil vierge vérifie les deux exécutables, le module PAM du trousseau, les raccourcis et l’absence de lancement automatique dans Sway. En VM QEMU sans carte son, Feishin 1.17.0 a démarré avec le thème clair via `Super+m`. Depuis un autre bureau, le même raccourci a redonné le focus à la fenêtre initiale. Le profil de test `~/.config/feishin` était en mode `0700`. Sur cette première ouverture, Feishin a demandé un redémarrage de l’application pour synchroniser le style de la barre de titre (`window_window_bar_style`).
+
+Les quatre touches ont produit les commandes `playerctl` attendues dans les événements Sway. La sortie virtuelle de PipeWire 1.6.12 a restitué un FLAC local de 440 Hz, mesuré sur 144 000 échantillons à 48 kHz avec le moniteur de sortie. Ce contrôle indépendant ne valide ni une connexion au serveur personnel ni les haut-parleurs du Framework. Le trousseau de la VM a été déverrouillé avec le mot de passe du compte de test.
+
+Pour contrôler la lecture sur la machine cible, utiliser un terminal de la session Sway sans `sudo`.
+
+- Après connexion, vérifier que Feishin est fermé. Lancer `Super+m`, passer sur un autre bureau et refaire `Super+m`. La fenêtre initiale doit reprendre le focus. `swaymsg -t get_tree | jq '.. | objects | select(.app_id? == "feishin") | {app_id, shell, focused}'` doit montrer une fenêtre Wayland `xdg_shell` avec le focus.
+- Ajouter [le serveur dans Feishin](../README.md#musique-avec-feishin), lancer un album et exécuter `playerctl -l` pour identifier les lecteurs MPRIS disponibles. `playerctl --player=Feishin status` doit passer de `Playing` à `Paused` avec la touche lecture/pause. Tester les deux changements de piste, y compris depuis Firefox.
+- Pendant la lecture, `wpctl status` doit afficher un flux audio et une sortie. Comparer les haut-parleurs et le casque. Si le clavier de l’hôte intercepte une touche, essayer directement `playerctl --player=Feishin play-pause`, `previous` ou `next` pour isoler le problème.
+- Quitter complètement Feishin puis le rouvrir. Vérifier que le serveur est toujours proposé. Si le mot de passe n’est pas conservé, vérifier **Save Password**, le déverrouillage du trousseau de connexion et la présence de `org.freedesktop.secrets` dans `busctl --user list`. Ne pas publier les fichiers de profil ni les journaux contenant des informations de connexion.
+
 ## Fond et verrouillage
 
 Dans un terminal de la session Sway, sans `sudo`, comparer le chemin renvoyé par `readlink` avec celui de chaque écran dans `awww query`.

@@ -7,6 +7,7 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 | Installer directement depuis l’ISO sur un disque déjà préparé | [Installation neuve](docs/migration.md#installation-neuve) |
 | Migrer la VM Plasma existante et revenir en arrière | Les étapes ci-dessous |
 | Apprendre les touches, du bureau à l'éditeur | [Raccourcis](docs/shortcuts.md) |
+| Écouter sa bibliothèque Navidrome | [Feishin](#musique-avec-feishin) |
 | Passer de JetBrains à Neovim, travailler et déboguer | [Développement](docs/development.md) |
 | Savoir ce qui a été testé et vérifier la VM | [Vérification et dépannage](docs/verification.md) |
 | Consulter les mesures, corrections et limites du banc | [Audit technique](docs/audit.md) |
@@ -35,6 +36,14 @@ nvim src/main.rs
 | Par projet | Ouvrir le `nix-shell` pour les bibliothèques natives spécifiques, préparer les dépendances éventuelles, compiler les cibles natives avant débogage. Les exemples fonctionnent aussi directement dans le shell système. |
 
 Pour vérifier l’ensemble sans utiliser les caches du compte, lancer `bash tests/fresh-install.sh` depuis la racine du dépôt. [Détail des contrôles](docs/verification.md)
+
+## Musique avec Feishin
+
+`Super+m` ouvre Feishin ou ramène sa fenêtre au premier plan. Le lecteur ne démarre pas à la connexion. Les touches lecture/pause, précédent et suivant contrôlent uniquement Feishin, même quand Firefox est actif.
+
+Au premier lancement, fermer les notes de version et garder **Navidrome**, déjà sélectionné. Saisir le nom, l’adresse complète du serveur et les identifiants dans Feishin. Cocher **Save Password** pour permettre la reconnexion après expiration de la session. Feishin chiffre alors le mot de passe avec une clé protégée par le trousseau de connexion via libsecret. L’adresse et les jetons restent dans le profil privé `~/.config/feishin`, hors du dépôt et du store Nix. Ne pas partager ce dossier.
+
+Les nouveaux profils utilisent **Default Light**. Un profil existant conserve ses choix. Pour changer le thème, ouvrir **Settings → General → Theme**. Le paquet Nixpkgs est reconstruit avec cette valeur initiale, car `FS_GENERAL_THEME` ne s’applique qu’au client web de cette version. [Vérifier la lecture et les touches](docs/verification.md#feishin-et-pipewire)
 
 ## Migrer la VM VirtualBox existante
 
@@ -152,7 +161,7 @@ Le chemin du résultat doit être identique à celui du build explicite si les i
 | Chemin | Ce qu'on y change |
 |---|---|
 | `configuration.nix`, `modules/boot.nix` | Identité, clavier US, imports, GRUB EFI |
-| `modules/desktop.nix`, `config/sway/`, `config/swaylock/` | Session, fond, verrouillage, audio, Firefox, polkit et raccourcis du bureau |
+| `modules/desktop.nix`, `config/sway/`, `config/swaylock/` | Session, fond, verrouillage, audio, Feishin, Firefox, polkit et raccourcis du bureau |
 | `modules/terminal.nix`, `config/{kitty,zellij,bash,macchina,…}/` | Terminal, panneaux et outils en ligne de commande |
 | `modules/editor.nix`, `config/nvim/lua/devbook/` | Plugins empaquetés par Nix et comportement de l'éditeur |
 | `modules/development.nix`, `examples/`, `tests/` | Git, compilateurs, dépendances par projet et tests exécutables |
