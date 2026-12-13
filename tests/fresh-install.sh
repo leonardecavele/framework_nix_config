@@ -23,7 +23,7 @@ for tool in git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang
   clangd clang-format gdb python3 basedpyright basedpyright-langserver ruff nixd nixfmt \
   lua-language-server stylua bash-language-server shellcheck shfmt rustc cargo rustfmt \
   cargo-clippy rust-analyzer rust-gdb kitty zellij yazi lazygit lazydocker btop notify-send \
-  sway swaymsg swaylock swayidle awww awww-daemon firefox wofi mako jq grim slurp wpctl brightnessctl; do
+  sway swaymsg swaylock swayidle awww awww-daemon firefox feishin playerctl wofi mako jq grim slurp wpctl brightnessctl; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
 
@@ -78,6 +78,19 @@ grep -Fxq 'Restart=always' "$wanted/swayidle.service"
 grep -Eq "^ExecStart=.*/swayidle -w timeout 600 '(.*/systemctl --user start swaylock.service)' before-sleep '\1'$" \
   "$wanted/swayidle.service"
 echo "Wallpaper and lock configuration OK"
+
+grep -q 'pam_gnome_keyring.so' "$system/etc/pam.d/login"
+test "$(grep -Eic '^bindsym .*\$mod\+m ' "$sway")" -eq 1
+grep -Eq '^bindsym .*\$mod\+m exec .*app_id=.*feishin.* focus.*\|\| feishin --ozone-platform=wayland$' "$sway"
+if grep -Eiq '^[[:space:]]*exec(_always)? .*feishin' "$sway"; then
+  echo "Feishin must only start on request" >&2
+  exit 1
+fi
+for binding in Play:play-pause Pause:pause Prev:previous Next:next; do
+  grep -Fxq "bindsym --no-repeat XF86Audio${binding%:*} exec playerctl --player=Feishin ${binding#*:}" "$sway"
+done
+echo "Feishin media keys and login keyring configuration OK"
+
 test -s "$system/etc/devbook/zellij/config.kdl"
 zellij --config "$system/etc/devbook/zellij/config.kdl" setup --check >/dev/null
 

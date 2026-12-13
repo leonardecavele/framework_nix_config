@@ -21,6 +21,7 @@ exec mako
 exec soteria
 bindsym $mod+Return exec kitty
 bindsym $mod+b exec firefox
+bindsym --no-repeat $mod+m exec swaymsg -q '[app_id="(?i)^feishin$"] focus' || feishin --ozone-platform=wayland
 bindsym $mod+d exec wofi --show drun
 bindsym $mod+Shift+q kill
 bindsym $mod+Escape exec systemctl --user start swaylock.service
@@ -74,6 +75,10 @@ bindsym $mod+8 workspace number 8
 bindsym $mod+Shift+8 move container to workspace number 8
 bindsym $mod+9 workspace number 9
 bindsym $mod+Shift+9 move container to workspace number 9
+bindsym --no-repeat XF86AudioPlay exec playerctl --player=Feishin play-pause
+bindsym --no-repeat XF86AudioPause exec playerctl --player=Feishin pause
+bindsym --no-repeat XF86AudioPrev exec playerctl --player=Feishin previous
+bindsym --no-repeat XF86AudioNext exec playerctl --player=Feishin next
 bindsym XF86AudioRaiseVolume exec wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+
 bindsym XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
 bindsym XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle

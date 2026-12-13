@@ -2,6 +2,13 @@
 let
   swayRunning = "${config.programs.sway.package}/bin/swaymsg -q -t get_version";
   lock = "${pkgs.systemd}/bin/systemctl --user start swaylock.service";
+  # FS_GENERAL_THEME is web-only. Change the desktop default before user settings are loaded.
+  feishin = pkgs.feishin.overrideAttrs (old: {
+    postPatch = old.postPatch + ''
+      substituteInPlace src/renderer/store/settings.store.ts \
+        --replace-fail 'theme: AppTheme.DEFAULT_DARK,' 'theme: AppTheme.DEFAULT_LIGHT,'
+    '';
+  });
   wallpaper = pkgs.fetchurl {
     name = "mars-express.jpg";
     url = "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg";
@@ -19,7 +26,7 @@ in
     wrapperFeatures.gtk = true;
     extraPackages = with pkgs; [
       jq brightnessctl grim slurp swayidle swaylock awww wl-clipboard wofi mako
-      wireplumber libnotify soteria
+      wireplumber libnotify soteria feishin playerctl
     ];
   };
   environment.etc."sway/config".source = ../config/sway/config;
@@ -50,6 +57,9 @@ in
 
   # Sway starts Soteria inside the logind session that requests authentication.
   security.polkit.enable = true;
+  # Feishin uses libsecret for saved passwords. Unlock the keyring at TTY login.
+  services.gnome.gnome-keyring.enable = true;
+  services.gnome.gcr-ssh-agent.enable = false;
   security.rtkit.enable = true;
   services.pipewire = {
     enable = true;
