@@ -16,6 +16,10 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 
 Le système fournit GCC, Clang, Make, CMake, Bear, pkg-config, Python et la chaîne Rust complète. Neovim charge les extensions, les parseurs, les serveurs de langage et les adaptateurs de débogage depuis le store Nix. Ouvrir un fichier avec `nvim` suffit. Aucun gestionnaire de plugins, téléchargement de compilateur ou paquet Python global à installer.
 
+Le premier shell de la session de travail affiche un résumé Macchina. Dans un dépôt, l’invite ressemble à `0 leona@devbook project (main) $ `. Utiliser `bat fichier` pour lire du code en couleur, `cat` pour la sortie ordinaire et `nvim` pour éditer. Aucun alias `vim` n’est créé.
+
+Dans Neovim, `Espace ?` cherche un raccourci et `Espace fa` une commande. [Codex](docs/development.md#codex-dans-neovim) est installé avec le système. Seule son utilisation nécessite une authentification personnelle.
+
 Depuis la racine du dépôt, ces commandes permettent de vérifier Rust sans accès au registre Cargo. Le programme affiche `42`. Dans Neovim, placer le curseur sur `println!` puis taper `gd` pour ouvrir les sources de la bibliothèque standard.
 
 ```bash
@@ -113,11 +117,11 @@ sudo systemctl reboot
 
 Les commandes explicites ci-dessus fonctionnent dès maintenant. Pour qu'un simple `sudo nixos-rebuild build` retrouve aussi le clone, lancer `realpath configuration.nix` dans le dépôt et `readlink -f /etc/nixos/configuration.nix`. S'ils désignent déjà le même fichier, la configuration par défaut est prête. Si le second est un lien vers un autre dépôt, garder le lien en place et utiliser `-I` jusqu'au choix délibéré d'un nouveau point d'entrée.
 
-Si `/etc/nixos/configuration.nix` est un fichier ordinaire, en faire une sauvegarde et l'ouvrir dans Vim :
+Si `/etc/nixos/configuration.nix` est un fichier ordinaire, en faire une sauvegarde et l'ouvrir dans Neovim :
 
 ```bash
 sudo cp -n /etc/nixos/configuration.nix /etc/nixos/configuration.before-sway.nix
-sudo vim /etc/nixos/configuration.nix
+sudo nvim /etc/nixos/configuration.nix
 ```
 
 `cp -n` préserve une sauvegarde déjà présente. Dans Vim, utiliser la valeur exacte fournie par `realpath` dans l'import suivant. Préserver les éventuels réglages matériels locaux indispensables dans ce point d'entrée. Enregistrer avec `:wq`.
@@ -149,14 +153,14 @@ Le chemin du résultat doit être identique à celui du build explicite si les i
 |---|---|
 | `configuration.nix`, `modules/boot.nix` | Identité, clavier US, imports, GRUB EFI |
 | `modules/desktop.nix`, `config/sway/`, `config/swaylock/` | Session, fond, verrouillage, audio, Firefox, polkit et raccourcis du bureau |
-| `modules/terminal.nix`, `config/{kitty,zellij,bash,…}/` | Terminal, panneaux et outils en ligne de commande |
+| `modules/terminal.nix`, `config/{kitty,zellij,bash,macchina,…}/` | Terminal, panneaux et outils en ligne de commande |
 | `modules/editor.nix`, `config/nvim/lua/devbook/` | Plugins empaquetés par Nix et comportement de l'éditeur |
-| `modules/development.nix`, `examples/`, `tests/` | Compilateurs, dépendances par projet et tests exécutables |
+| `modules/development.nix`, `examples/`, `tests/` | Git, compilateurs, dépendances par projet et tests exécutables |
 | `modules/maintenance.nix`, `nixpkgs-channel` | Collecte hebdomadaire, déduplication et révision Nixpkgs |
 
-Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, swaylock, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/devbook`. Un fichier personnel ou un lien déjà présent garde la priorité. Les commandes de verrouillage du dépôt désignent explicitement `/etc/devbook/swaylock/config`. Vérifier par exemple `ls -l ~/.config/kitty/kitty.conf` avant de chercher une différence visuelle. Un ancien `~/.config/sway/config` a également priorité sur `/etc/sway/config`. Pour adopter la version du dépôt, renommer volontairement son fichier en sauvegarde et se reconnecter. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
+Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, Macchina, swaylock, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/devbook`. Un fichier personnel ou un lien déjà présent garde la priorité. Les commandes de verrouillage du dépôt désignent explicitement `/etc/devbook/swaylock/config`. Vérifier par exemple `ls -l ~/.config/kitty/kitty.conf` avant de chercher une différence visuelle. Un ancien `~/.config/sway/config` a également priorité sur `/etc/sway/config`. Pour adopter la version du dépôt, renommer volontairement son fichier en sauvegarde et se reconnecter. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
 
-Modifier les sources avec Vim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La taille et l'opacité se règlent dans `config/kitty/kitty.conf`, les couleurs de Neovim dans `config/nvim/lua/devbook/init.lua`. Le blanc et le fond terminal par défaut laissent voir l'image. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
+Modifier les sources avec Neovim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La taille et l'opacité se règlent dans `config/kitty/kitty.conf`, les couleurs de Neovim dans `config/nvim/lua/devbook/init.lua`. Kitty utilise Cascadia Mono et une opacité de 0,92 sur le blanc et le fond par défaut. Neovim utilise Catppuccin Latte avec un fond transparent. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
 
 La collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. Cette limite ne supprime aucune génération du profil. Surveiller la place avec `df -h /nix /boot` et la liste des générations avec `sudo nix-env --list-generations --profile /nix/var/nix/profiles/system`. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
 

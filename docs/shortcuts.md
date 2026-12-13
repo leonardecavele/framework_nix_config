@@ -34,7 +34,8 @@ Le clavier est US en console et sous Wayland. Sous Sway, la touche Alt droite se
 | Zellij | Entrer en mode commande | `Ctrl+Espace` (par défaut le clavier va à l'application) |
 | Zellij | Ouvrir un panneau à droite / dessous | Préfixe, puis `v` / `s` |
 | Zellij | Changer le panneau actif / fermer ce panneau | Préfixe, puis `h/j/k/l` / `x` |
-| Zellij | Agrandir / réduire | Préfixe, puis `+` / `-` ; répéter puis `Échap` |
+| Zellij | Lire et copier l’historique du panneau | Préfixe, puis `[`. Dans Neovim, `/` cherche, `v` ou `V` sélectionne, `y` copie et `:q` revient au panneau |
+| Zellij | Agrandir / réduire | Préfixe, puis `+` / `-`. Répéter puis `Échap` |
 | Zellij | Nouvel onglet / suivant / précédent | Préfixe, puis `t` / `n` / `p` |
 | Zellij | Détacher / reprendre depuis un shell hors Zellij | Préfixe, puis `d` / `zellij attach dev` |
 | Bash | Rechercher dans l'historique / insérer un chemin | `Ctrl+r` / `Ctrl+t` |
@@ -42,27 +43,57 @@ Le clavier est US en console et sous Wayland. Sous Sway, la touche Alt droite se
 
 La fenêtre initiale reprend la session nommée `dev`. Kitty reste le terminal de bureau. Zellij démarre directement sur le shell, sans assistant d’intégration, notes de version ni astuces au premier plan. `zellij list-sessions` affiche les sessions. Depuis un shell hors Zellij, `zellij --session projet --new-session-with-layout dev` crée une session avec le layout de développement à deux colonnes. Depuis un panneau actif, la commande `kitty zellij --session projet --new-session-with-layout dev` ouvre directement la nouvelle fenêtre. `kitty bash` ouvre un shell séparé sans multiplexeur. Après redémarrage, la sérialisation peut restaurer la disposition. Les processus interrompus par un redémarrage doivent être relancés.
 
+Pour sélectionner directement dans Kitty au-dessus de Zellij, maintenir `Shift` pendant le glisser, puis `Ctrl+Shift+c`. La copie dans l’historique fonctionne entièrement au clavier. L’éditeur y ouvre un instantané du texte affiché et de l’historique conservé. Un programme plein écran peut utiliser un écran alternatif.
+
+Dans Bash, le nombre avant le nom du compte est le code de sortie, vert pour zéro, rouge sinon. La branche disparaît hors dépôt. Une révision détachée affiche `(HEAD@hash)`. Macchina se lance au premier nouveau shell interactif de `dev` par socket Sway. Une reprise sans nouveau shell ne réimprime rien. `macchina` affiche à nouveau le résumé. La présence du GPU ou de la batterie dépend de leur détection.
+
 La barre compacte présente les onglets. Pour l'heure, utiliser `date +%R`. Pour le réseau, `nmcli device status` affiche interfaces et connexions et `nmtui` ouvre la gestion interactive. Sur le portable, `cat /sys/class/power_supply/BAT*/capacity` affiche le pourcentage de chaque batterie détectée. `btop` affiche CPU, mémoire, disques et processus.
 
 ## Neovim
 
-`Espace` est le Leader en mode normal. `Échap` quitte le mode insertion. Les fenêtres de l'éditeur conservent le préfixe Vim `Ctrl+w`.
+`Espace` est le Leader en mode normal. `Échap` quitte le mode insertion. La souris et les flèches sont désactivées en mode normal, insertion et visuel. Utiliser `h j k l` en mode normal. Les flèches des applications dans un terminal intégré restent disponibles.
+
+`Espace ?` ou `:Shortcuts` filtre les touches par mode, catégorie, touche ou description. Essayer `LSP rename` dans un fichier dont le serveur est attaché. Les modes sont normal (`n`), insertion (`i`), visuel (`x`), terminal (`t`), attente d’opérateur (`o`) et ligne de commande (`c`). Les raccourcis locaux priment sur les globaux. Les mappings de Blink apparaissent après la première insertion. Une sélection de commandes Vim natives complète les raccourcis détectés. Le sélecteur est consultatif.
+
+`Espace fa` ou `:Actions` ouvre la liste des commandes Ex de fzf-lua. Chercher par exemple `DiagnosticToggle`. `Échap` annule.
 
 | Action | Touches |
 |---|---|
-| Définition / déclaration / implémentations / références | `gd` / `gD` / `gri` / `grr` |
+| Fermer la fenêtre courante / changer de fenêtre | `Ctrl+w q` ou `:q` / `Ctrl+w h/j/k/l` |
+| Changer de fenêtre puis de panneau Zellij au bord | `Ctrl+h/j/k/l` en mode normal dans Zellij |
+| Définition / déclaration / implémentations / références | `gd` / `gD` / `gri` / `grr` ou `Alt+F7` |
+| Prévisualiser la première définition / refermer | `Alt+f` ou `Espace pd`, puis répéter |
+| Lire le diagnostic de la ligne | `Ctrl+p` en mode normal |
+| Afficher ou masquer le texte des diagnostics | `Espace td` ou `:DiagnosticToggle` |
+| Activer ou couper les suggestions automatiques | `Espace tc` ou `:CompletionToggle` |
+| Afficher le chemin de Python | `Espace pi` ou `:PythonInfo` |
 | Retour après un saut / avancer | `Ctrl+o` / `Ctrl+i` |
 | Documentation / signature en mode insertion | `K` / `Ctrl+s` |
 | Choisir une suggestion / l'accepter | En insertion, `Ctrl+n` ou `Ctrl+p`, puis `Ctrl+y` |
 | Ouvrir manuellement la complétion | En insertion, `Alt+/` |
-| Renommer un symbole / afficher les actions du serveur | `Espace rn` / `Espace ca` |
-| Formater / diagnostic suivant ou précédent | `Espace fm` / `]d` ou `[d` |
+| Renommer un symbole / afficher les actions du serveur | `Espace rn` ou `Shift+F6` / `Espace ca` ou `Alt+Entrée` |
+| Formater / diagnostic suivant ou précédent | `Espace fm` / `]d` ou `F2`, `[d` ou `Shift+F2` |
 | Rechercher un fichier / du texte / un buffer / un symbole du projet | `Espace ff` / `Espace fg` / `Espace fb` / `Espace fs` |
 | Copier une ligne / coller depuis le presse-papiers système | `yy` / `p`, registre explicite `"+` |
 | Inspecter les modifications Git proches | `:Gitsigns preview_hunk` |
 | Point d'arrêt / point d'arrêt conditionnel | `Espace db` / `Espace dB` |
 | Démarrer ou continuer / pas en avant / entrer / sortir | `F5` / `F10` / `F11` / `F12` |
 | Inspecter une expression / panneaux / pause / terminer | `Espace de` / `Espace du` / `Espace dp` / `Espace dq` |
+| Codex / expliquer / proposer une correction | `Espace ac` / `Espace ae` / `Espace af` |
+| Proposer la documentation / relire | `Espace ad` / `Espace ar` |
+| Quitter le mode terminal de Neovim sans arrêter le processus | `Ctrl+\` puis `Ctrl+n`. Revenir avec `i` |
+
+### Quelle application reçoit la touche ?
+
+| Combinaison | Comportement et raison du choix |
+|---|---|
+| `Super` et `Ctrl+Espace` | Sway prend les combinaisons configurées avec Super. Zellij verrouillé intercepte seulement son préfixe. Dans Bash sous Zellij, ce préfixe prend donc la place de la marque Readline. |
+| `Ctrl+h/j/k/l` | En mode normal sous Zellij uniquement, la navigation remplace les mouvements natifs, la saisie des digrammes et le rafraîchissement. `:redraw!` rafraîchit. Depuis Bash, fzf, le terminal Codex ou le REPL, utiliser le préfixe Zellij puis la direction. Les touches de Readline restent locales, notamment `Ctrl+k` pour couper jusqu’à la fin et `Ctrl+l` pour nettoyer l’écran. Blink prend `Ctrl+k` en insertion pour la signature. |
+| `Ctrl+p`, `Ctrl+b`, `Ctrl+f` | En mode normal, diagnostic, page précédente et page suivante. En insertion, Blink sélectionne la suggestion précédente ou fait défiler la documentation. Dans Bash, historique précédent, caractère précédent et caractère suivant. `Alt+f` reste le mot suivant dans Bash. |
+| `Ctrl+q` | Conserve le mode bloc de Vim quand la touche lui parvient. Le contrôle de flux du terminal peut aussi l’intercepter. Utiliser `K` pour la documentation et `Ctrl+w q` pour fermer. |
+| `Ctrl+Shift+n/f/a`, `Ctrl+Alt+b/l` | Les variantes avec Shift peuvent être absorbées par Kitty ou revenir comme un simple Ctrl selon le terminal. Les combinaisons Alt dépendent aussi du clavier. Garder `Espace ff/fg/fa`, `gri` et `Espace fm`. Dans Firefox, les raccourcis du navigateur restent indépendants. |
+| `Shift+F2`, `Shift+F6`, `Alt+F7` | La chaîne Kitty → Zellij 0.46 → Neovim a transmis `F14`, `F18` et `F55`. Ces trois équivalents sont reconnus sous Zellij. En cas d’interception par l’hôte, garder les commandes Vim du tableau. |
+| `F5`, `F10` à `F12` | Le débogueur les reçoit en mode normal. En mode terminal, l’application intégrée garde le clavier. Dans Firefox, Vimium ou la barre d’adresse, les touches ne traversent pas Kitty. |
 
 ## Autres applications
 

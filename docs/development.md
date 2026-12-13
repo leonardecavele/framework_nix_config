@@ -17,6 +17,38 @@ Ouvrir Neovim à la racine du projet. Les quatre exemples se lancent dès la pre
 
 **Premier exercice.** Dans l'un des exemples suivants, ouvrir le fichier principal, mettre le curseur sur l'appel à `doubled` (en C, `answer`), puis utiliser `gd`. Revenir avec `Ctrl+o`, renommer avec `Espace rn` et examiner les modifications des différents fichiers. Pour essayer sans modifier ton clone, copier le dossier d'exemple dans un répertoire de travail. [Référence des raccourcis](shortcuts.md)
 
+## Affichage et navigation
+
+Neovim garde une présentation claire avec Catppuccin Latte, le fond du terminal transparent, les menus et fenêtres flottantes opaques, une colonne rouge en position 80 et les signes Git et LSP dans la marge. Le repère ne limite pas la longueur des lignes. Le réglage de départ utilise une tabulation réelle de largeur quatre. Les règles du type de fichier et `.editorconfig` peuvent le remplacer. Vérifier avec `:verbose setlocal expandtab? shiftwidth? tabstop?`. La dernière position est restaurée à la réouverture d’un fichier ordinaire si elle reste valide. L’historique d’annulation survit à la fermeture.
+
+- `Alt+f` ou `Espace pd` ouvre la première définition en lecture seule dans une fenêtre flottante. Répéter pour fermer. Pour naviguer dans les résultats, utiliser `gd`.
+- `Espace td` affiche ou masque uniquement les messages de fin de ligne. Les signes, soulignements, sauts `[d` et `]d` et le détail avec `Ctrl+p` restent disponibles.
+- `Espace tc` suspend l’ouverture automatique du menu Blink. `Alt+/` appelle encore les suggestions en insertion. Les deux réglages sont propres au processus Neovim et repartent activés au prochain lancement.
+
+## Git
+
+Un nouveau dépôt démarre sur `main`. Git ouvre `nvim` pour `git commit`. Saisir le message puis `:wq`. En cas de conflit, `git mergetool` lance `nvimdiff`. Vérifier le résultat dans le buffer de fusion, enregistrer puis contrôler `git diff --cached` et `git status`. Les sauvegardes éventuelles restent soumises aux réglages de Git. Pour connaître l’origine d’une valeur, utiliser par exemple `git config --show-origin --get core.editor`.
+
+L’identité Git reste à définir dans sa configuration personnelle ou celle du dépôt. Les valeurs locales, les variables d’environnement et les paramètres de projet gardent leur priorité.
+
+## Codex dans Neovim
+
+`:Codex` ouvre le CLI dans une séparation verticale. À la première utilisation, suivre son authentification habituelle. Les identifiants restent gérés par le CLI. Aucune connexion au lancement de Neovim. Quitter avec `/quit` dans une session connectée. À la sortie normale, le panneau se ferme. En cas d’échec, lire le message puis fermer le terminal terminé.
+
+| Commande | Touches | Contexte |
+|---|---|---|
+| `:Codex` | `Espace ac` | Conversation dans le projet. Avec une sélection, demande sa revue |
+| `:CodexExplain` | `Espace ae` | Comprendre le code |
+| `:CodexFix` | `Espace af` | Proposer une correction |
+| `:CodexDoc` | `Espace ad` | Proposer une docstring ou un commentaire de documentation |
+| `:CodexReview` | `Espace ar` | Examiner erreurs, risques et tests manquants |
+
+Les quatre demandes ciblent le fichier enregistré. Pour cibler un passage, sélectionner avec `V` puis employer le raccourci, ou saisir par exemple `:12,24CodexExplain`. La plage couvre les lignes entières, même pour une sélection partielle. Le point de départ est la racine Git, à défaut le projet le plus proche identifié par Cargo, Python, CMake ou Make, puis le dossier du fichier ou le répertoire courant.
+
+Le lanceur transmet le chemin et la plage au CLI, qui lit les fichiers sur disque. Un buffer modifié, illisible ou différent du disque bloque la demande contextualisée. Comparer les versions avant de relancer. La vérification a lieu au lancement, sans figer les fichiers pendant la conversation. La sélection oriente le modèle et ne limite pas son accès au seul texte sélectionné. Ne transmettre que des projets dont le partage est autorisé.
+
+Le CLI démarre avec `--sandbox read-only`. Les règles d’approbation du CLI restent en vigueur. Examiner le diff proposé, reporter soi-même les changements retenus puis vérifier `git diff` et les tests. Aucune commande Lua n’applique un patch ou ne sauvegarde automatiquement le fichier.
+
 ## Compiler en C et C++ pour les projets de 42
 
 ```bash
@@ -68,6 +100,8 @@ nvim main.py
 
 L’exemple utilise uniquement la bibliothèque standard. Pour un projet avec des dépendances Python, créer une venv locale avec `python3 -m venv .venv` si nécessaire, puis l’activer avec `source .venv/bin/activate` et suivre le fichier de verrouillage du projet. Ouvrir l’éditeur dans ce terminal.
 
+Utiliser `:PythonInfo` ou `Espace pi` pour voir l’interpréteur actuel sur la ligne de commande. Le chemin est recalculé à la demande. Si le serveur utilise encore un autre interpréteur, l’indication `restart BasedPyright` apparaît. Rouvrir Neovim depuis l’environnement voulu après un changement de venv. Activer une venv dans un autre shell ne change pas l’environnement d’un éditeur déjà ouvert.
+
 BasedPyright et le débogueur choisissent dans l’ordre la venv active, `.venv/bin/python` à la racine du projet, puis le `python3` du `PATH`. Nix fournit séparément l’interpréteur de l’adaptateur debugpy. Il n’y a rien à ajouter à la venv pour déboguer.
 
 BasedPyright analyse les types, les définitions et les références. Ruff analyse le style, fournit des corrections et effectue le formatage. Les paramètres du projet vont dans `pyproject.toml`. Pour tester une correction, ajouter `import os` inutilisé, placer le curseur sur l’import puis choisir la correction proposée avec `Espace ca`.
@@ -98,7 +132,7 @@ Nix installe les plugins et leurs dépendances. blink.cmp utilise son moteur Lua
 | Lua | lua-language-server, StyLua en ligne de commande | `.luarc.json` éventuel ; l'environnement fournit les API Neovim |
 | Bash | bash-language-server, ShellCheck, shfmt | Script identifié comme shell, Bash sur le PATH |
 
-Pour identifier un problème, ouvrir le fichier puis lancer `:checkhealth vim.lsp`, `:set filetype?` et `:messages`. Pour voir les fichiers parcourus par la recherche, exécuter `fd --type f` à la racine. `rg -n doubled .` affiche les occurrences textuelles avec leurs lignes. Dans Vim, `Espace fg` lance cette recherche interactive. Les actions de refactoring accessibles varient selon le serveur et l'endroit du code.
+Pour identifier un problème, ouvrir le fichier puis lancer `:checkhealth vim.lsp`, `:set filetype?` et `:messages`. Pour voir les fichiers parcourus par la recherche, exécuter `fd --type f` à la racine. `rg -n doubled .` affiche les occurrences textuelles avec leurs lignes. Dans Neovim, `Espace fg` lance cette recherche interactive. Les actions de refactoring accessibles varient selon le serveur et l'endroit du code.
 
 ## Docker
 
