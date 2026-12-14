@@ -20,7 +20,14 @@ local function snapshot(buf)
     disk = { "" }
   end
   assert(vim.deep_equal(disk, lines), "File changed on disk: " .. file)
-  return lines
+  return {
+    lines = lines,
+    tick = api.nvim_buf_get_changedtick(buf),
+    device = stat.dev,
+    inode = stat.ino,
+    size = stat.size,
+    modified = stat.mtime,
+  }
 end
 
 function M.prepare(edit, encoding, moved)
@@ -47,13 +54,13 @@ function M.prepare(edit, encoding, moved)
     -- Neovim sorts and normalizes edits in place. Keep the reviewed copy private.
     local edits = vim.deepcopy(changes)
     local tmp = api.nvim_create_buf(false, true)
-    api.nvim_buf_set_lines(tmp, 0, -1, false, before)
+    api.nvim_buf_set_lines(tmp, 0, -1, false, before.lines)
     vim.bo[tmp].endofline = vim.bo[buf].endofline
     local ok, err = pcall(util.apply_text_edits, edits, tmp, encoding)
     local after = api.nvim_buf_get_lines(tmp, 0, -1, false)
     api.nvim_buf_delete(tmp, { force = true })
     assert(ok, err)
-    if vim.deep_equal(before, after) then
+    if vim.deep_equal(before.lines, after) then
       return
     end
     local name = vim.fn.fnamemodify(path, ":~:.")
@@ -61,7 +68,7 @@ function M.prepare(edit, encoding, moved)
     table.insert(diff, "--- " .. name)
     table.insert(diff, "+++ " .. name)
     local delta = vim.text.diff(
-      table.concat(before, "\n") .. "\n",
+      table.concat(before.lines, "\n") .. "\n",
       table.concat(after, "\n") .. "\n",
       { result_type = "unified", ctxlen = 3 }
     )

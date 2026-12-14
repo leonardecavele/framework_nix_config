@@ -91,9 +91,13 @@ vim.api.nvim_create_user_command("Settings", function(args)
   elseif args.args ~= "" then
     return vim.notify("Use :Settings or :Settings keybindings", vim.log.levels.ERROR)
   end
+  if args.bang then
+    table.insert(argv, "--read-only")
+  end
   require("framework.terminal").toggle("framework_settings", argv, vim.fn.expand("~"))
 end, {
   nargs = "?",
+  bang = true,
   complete = function()
     return { "keybindings" }
   end,

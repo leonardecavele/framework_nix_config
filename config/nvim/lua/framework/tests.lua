@@ -53,6 +53,9 @@ local function output(lines)
 end
 
 local function run(ctx, argv, on_success)
+  if vim.fn.executable(argv[1]) ~= 1 then
+    return vim.notify("Missing test command in project environment: " .. argv[1], vim.log.levels.WARN)
+  end
   if not M.buf or not api.nvim_buf_is_valid(M.buf) then
     M.buf = api.nvim_create_buf(false, true)
     vim.b[M.buf].framework_panel = "tests"

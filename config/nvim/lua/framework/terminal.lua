@@ -18,7 +18,9 @@ end
 function M.toggle(name, argv, cwd)
   local tab = api.nvim_get_current_tabpage()
   local sessions = vim.t[tab][name] or {}
-  local buf = sessions[cwd]
+  -- Hidden consultation panels must never reopen a writable Settings session.
+  local key = name == "framework_settings" and table.concat(argv, " ") or cwd
+  local buf = sessions[key]
   local vertical = name == "codex"
   if buf and api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == "terminal" then
     local win = vim.fn.bufwinid(buf)
@@ -49,8 +51,8 @@ function M.toggle(name, argv, cwd)
       on_exit = vim.schedule_wrap(function(_, code)
         if api.nvim_tabpage_is_valid(tab) then
           local current = vim.t[tab][name] or {}
-          if current[cwd] == buf then
-            current[cwd] = nil
+          if current[key] == buf then
+            current[key] = nil
             vim.t[tab][name] = current
           end
         end
@@ -72,7 +74,7 @@ function M.toggle(name, argv, cwd)
       end
       return vim.notify("Cannot start " .. argv[1] .. " in " .. cwd, vim.log.levels.WARN)
     end
-    sessions[cwd] = buf
+    sessions[key] = buf
     vim.t[tab][name] = sessions
   end
   if name == "framework_settings" then

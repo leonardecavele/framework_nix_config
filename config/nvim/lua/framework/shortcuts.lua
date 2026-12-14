@@ -8,18 +8,20 @@ native.t = { ["<C-\\><C-n>"] = "Terminal to normal mode" }
 
 return function()
   local lines = {
-    "n  Settings    :Settings [keybindings]   Open preferences or Neovim shortcuts",
+    "n  Settings    :Settings[!] [keybindings]   Preferences or shortcuts (! read only)",
     "n  Project     Enter/l/h             Open or collapse in tree, double click to open",
     "n  Project     a/A/r/m/c/d           Add file/directory, rename, move, copy, confirm deletion",
     "n  Project     s/S/H/R               Vertical/horizontal split, hidden files, refresh",
     "n  Buffers     Left/Middle click     Select file / close clean file",
     "n  Review      Enter/q               Apply to buffers / cancel diff",
-    "x  Codex       :CodexPreview a       Review literal replacement from register a",
     "nx Replace     r/R                   Review selected matches / all in quickfix",
     "n  Tests       Enter/]e/q            Source location / next / hide output",
     "n  Structure   Enter/double click    Jump to symbol or diagnostic in tool window",
     "t  Git         Space/Enter/c/?       Stage file / select hunk or lines / commit / Lazygit help",
   }
+  if vim.fn.exists(":CodexPreview") == 2 then
+    table.insert(lines, "x  Codex       :CodexPreview a       Review literal replacement from register a")
+  end
   for _, mode in ipairs({ "n", "i", "x", "t", "o", "c" }) do
     local keys = {}
     local function add(lhs, group, desc)

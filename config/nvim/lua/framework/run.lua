@@ -115,7 +115,8 @@ local function start(argv, opts, stage, next_step)
   if M.buf and api.nvim_buf_is_valid(M.buf) and vim.bo[M.buf].buftype == "terminal" then
     api.nvim_buf_delete(M.buf, {})
   end
-  vim.cmd("botright 12new")
+  vim.cmd("botright new")
+  api.nvim_win_set_height(0, vim.g.framework_settings["neovim.run"])
   M.buf = api.nvim_get_current_buf()
   vim.b.framework_panel, vim.bo.bufhidden = "run", "hide"
   status(stage)

@@ -100,6 +100,14 @@ local function check()
     path, row = tmp .. "/src/cases.rs", 3
     vim.fn.writefile({ "#[test]", "fn intentional() {", '    panic!("expected failure");', "}" }, path)
     vim.cmd.edit(path)
+    local env, notify, warning = vim.env.PATH, vim.notify
+    vim.notify = function(msg)
+      warning = msg
+    end
+    vim.env.PATH = tmp
+    vim.cmd.TestSuite()
+    vim.env.PATH, vim.notify = env, notify
+    assert(not tests.job and warning:find("Missing test command in project environment: cargo", 1, true))
     vim.cmd.TestNearest()
     assert(tests.job and vim.wait(40000, function()
       return not tests.job

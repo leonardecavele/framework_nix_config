@@ -25,5 +25,30 @@ for command, marker in pairs({ Settings = "Column guide", ["Settings keybindings
   )
   assert(api.nvim_get_current_buf() == source and vim.bo[source].modified)
 end
-print("Settings commands and unsaved buffer OK")
+local path = vim.env.FRAMEWORK_SETTINGS_REPO .. "/settings/preferences.json"
+local saved = vim.fn.readfile(path, "b")
+vim.cmd("Settings")
+local writable = api.nvim_get_current_buf()
+vim.cmd("Settings")
+assert(api.nvim_get_current_buf() == source)
+vim.cmd("Settings! keybindings")
+local panel = api.nvim_get_current_buf()
+assert(panel ~= writable, "Consultation reused a writable terminal")
+local function shows(text)
+  return vim.wait(12000, function()
+    return table.concat(api.nvim_buf_get_lines(panel, 0, -1, false), "\n"):find(text, 1, true) ~= nil
+  end)
+end
+assert(shows("Read only") and shows("Toggle file tree"))
+api.nvim_chan_send(vim.bo[panel].channel, "/rename\r")
+assert(shows("keybindings.neovim.rename") and shows("Default") and shows("Saved"))
+for _, buf in ipairs({ panel, writable }) do
+  api.nvim_chan_send(vim.bo[buf].channel, "q")
+  assert(vim.wait(10000, function()
+    return not api.nvim_buf_is_valid(buf)
+  end))
+end
+assert(vim.deep_equal(saved, vim.fn.readfile(path, "b")))
+assert(api.nvim_get_current_buf() == source and vim.bo[source].modified)
+print("Settings commands, read-only search and unsaved buffer OK")
 vim.cmd("qa!")
