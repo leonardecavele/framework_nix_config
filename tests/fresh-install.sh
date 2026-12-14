@@ -107,6 +107,7 @@ check_breakpoint() {
 }
 check_neovim '+luafile editor.lua'
 check_neovim '+luafile workspace.lua'
+check_neovim '+luafile review.lua'
 check_neovim '+luafile launch.lua'
 (
   cd rust

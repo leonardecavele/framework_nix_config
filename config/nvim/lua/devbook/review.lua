@@ -7,6 +7,8 @@ local function snapshot(buf)
   local opts = vim.bo[buf]
   assert(opts.buftype == "" and opts.modifiable and not opts.readonly and not opts.modified,
     "Save or review " .. file .. " before refactoring")
+  local stat = vim.uv.fs_stat(file)
+  assert(stat and stat.type == "file" and vim.fn.filewritable(file) == 1, "Missing or read-only file: " .. file)
   local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
   local disk = vim.fn.readfile(file)
   if #disk == 0 then disk = { "" } end
@@ -31,16 +33,18 @@ function M.prepare(edit, encoding, moved)
       assert(vim.lsp.util.buf_versions[buf] == version, "Stale edit: " .. path)
     end
     local before = snapshot(buf)
+    -- Neovim sorts and normalizes edits in place. Keep the reviewed copy private.
+    local edits = vim.deepcopy(changes)
     local tmp = api.nvim_create_buf(false, true)
     api.nvim_buf_set_lines(tmp, 0, -1, false, before)
     vim.bo[tmp].endofline = vim.bo[buf].endofline
-    local ok, err = pcall(util.apply_text_edits, vim.deepcopy(changes), tmp, encoding)
+    local ok, err = pcall(util.apply_text_edits, edits, tmp, encoding)
     local after = api.nvim_buf_get_lines(tmp, 0, -1, false)
     api.nvim_buf_delete(tmp, { force = true })
     assert(ok, err)
     if vim.deep_equal(before, after) then return end
     local name = vim.fn.fnamemodify(path, ":~:.")
-    table.insert(files, { buf = buf, before = before, edits = changes, path = path })
+    table.insert(files, { buf = buf, before = before, edits = edits, path = path })
     table.insert(diff, "--- " .. name)
     table.insert(diff, "+++ " .. name)
     local delta = vim.text.diff(table.concat(before, "\n") .. "\n", table.concat(after, "\n") .. "\n",
