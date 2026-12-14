@@ -1,9 +1,8 @@
 -- Codex reads saved files itself. No buffer text in argv, shell, or a temporary file.
 local function launch(task, args)
   local file = vim.api.nvim_buf_get_name(0)
-  local cwd = vim.fs.root(0, ".git")
-    or vim.fs.root(0, { "Cargo.toml", "pyproject.toml", "CMakeLists.txt", "Makefile" })
-    or (file ~= "" and vim.fs.dirname(file) or vim.fn.getcwd())
+  local project = require("devbook.project")
+  local cwd = project.git_root() or project.root()
   local argv = { "codex", "--sandbox", "read-only" }
   if task or args.range > 0 then
     if vim.bo.buftype ~= "" or vim.bo.modified or vim.fn.filereadable(file) == 0 then
