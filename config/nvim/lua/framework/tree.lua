@@ -29,7 +29,7 @@ local function rename(event, before)
     -- Wait until Neo-tree has restored its window after the filesystem callback.
     vim.schedule(function()
       for _, change in ipairs(pending) do
-        require("devbook.review").offer(change.edit, change.encoding, nil, { old = old, new = new })
+        require("framework.review").offer(change.edit, change.encoding, nil, { old = old, new = new })
       end
     end)
   end
@@ -134,7 +134,7 @@ function M.toggle(dir)
     source = "filesystem",
     position = "left",
     toggle = not dir,
-    dir = dir or require("devbook.project").root(),
+    dir = dir or require("framework.project").root(),
     reveal = not dir and vim.bo.buftype == "",
   })
 end

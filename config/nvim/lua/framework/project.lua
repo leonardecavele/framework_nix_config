@@ -4,7 +4,7 @@ local M = {}
 local function context()
   local path = api.nvim_buf_get_name(0)
   if vim.bo.buftype ~= "" or path == "" then
-    path = vim.t.devbook_file or vim.fn.getcwd()
+    path = vim.t.framework_file or vim.fn.getcwd()
   end
   return path
 end
@@ -25,7 +25,7 @@ function M.source()
   if vim.bo.buftype == "" then
     return
   end
-  local last = vim.t.devbook_win
+  local last = vim.t.framework_win
   if
     last
     and api.nvim_win_is_valid(last)
@@ -46,7 +46,7 @@ end
 api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
   callback = function(ev)
     if vim.bo[ev.buf].buftype == "" and api.nvim_win_get_config(0).relative == "" and ev.file ~= "" then
-      vim.t.devbook_file, vim.t.devbook_win = api.nvim_buf_get_name(ev.buf), api.nvim_get_current_win()
+      vim.t.framework_file, vim.t.framework_win = api.nvim_buf_get_name(ev.buf), api.nvim_get_current_win()
     end
   end,
 })

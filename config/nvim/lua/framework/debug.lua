@@ -17,7 +17,7 @@ for _, lang in ipairs({ "c", "cpp", "rust" }) do
   }
 end
 dap.adapters.python =
-  { type = "executable", command = vim.g.devbook_debug_python, args = { "-m", "debugpy.adapter" } }
+  { type = "executable", command = vim.g.framework_debug_python, args = { "-m", "debugpy.adapter" } }
 dap.configurations.python = {
   {
     name = "Debug current file",
@@ -27,7 +27,7 @@ dap.configurations.python = {
     cwd = "${workspaceFolder}",
     console = "internalConsole",
     pythonPath = function()
-      return require("devbook.python")()
+      return require("framework.python")()
     end,
   },
 }
@@ -39,16 +39,16 @@ ui.setup({
     { position = "bottom", size = 8, elements = { "repl", "console" } },
   },
 })
-dap.listeners.after.event_initialized.devbook = function()
+dap.listeners.after.event_initialized.framework = function()
   ui.open()
 end
-dap.listeners.before.event_terminated.devbook = function()
+dap.listeners.before.event_terminated.framework = function()
   ui.close()
 end
-dap.listeners.before.event_exited.devbook = function()
+dap.listeners.before.event_exited.framework = function()
   ui.close()
 end
-dap.listeners.before.disconnect.devbook = function()
+dap.listeners.before.disconnect.framework = function()
   ui.close()
 end
 

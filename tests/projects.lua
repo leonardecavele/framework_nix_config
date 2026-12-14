@@ -9,7 +9,7 @@ local function check()
     python = { "main.py", "test_answer.py", "1 passed" },
   }
   local program, file, expected = unpack(assert(cfg[ft]))
-  local runner, root = require("devbook.run"), vim.fn.getcwd()
+  local runner, root = require("framework.run"), vim.fn.getcwd()
   local config = runner.resolve({
     type = ft == "python" and "debugpy" or ft == "rust" and "rust-gdb" or "gdb",
     name = "Fixture",
@@ -37,7 +37,7 @@ local function check()
     vim.cmd.edit(file)
     assert(vim.fn.search("positive(", "w") > 0)
   end
-  local tests = require("devbook.tests")
+  local tests = require("framework.tests")
   if ft == "c" or ft == "cpp" then
     -- Check the launch payload even on builders that cannot trace a process.
     local dap, launch = require("dap"), nil
@@ -128,7 +128,7 @@ local function check()
   assert(tests.job and vim.wait(30000, function()
     return not tests.job
   end) and tests.code ~= 0)
-  assert(vim.b.devbook_panel == "tests")
+  assert(vim.b.framework_panel == "tests")
   -- A refused run in another project must not replace the source map of these results.
   vim.cmd.TestResults()
   vim.cmd.edit(root .. "/" .. (ft == "rust" and "src/main.rs" or "main." .. (ft == "python" and "py" or ft)))

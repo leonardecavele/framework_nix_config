@@ -13,8 +13,13 @@ if [[ ${1-} != --inside ]]; then
 fi
 
 git rev-parse --show-toplevel >/dev/null
+if git grep -ni devbook -- configuration.nix modules config examples ||
+  git ls-files modules config examples | grep -i devbook; then
+  echo "Keep the old name out of active configuration and paths." >&2
+  exit 1
+fi
 mapfile -d '' -t nix_files < <(git ls-files -z '*.nix')
-bash_files=(tests/*.sh config/bash/*.bash)
+bash_files=(tests/*.sh config/bash/*.bash migrations/*.bash)
 sh_files=(config/sway/*.sh)
 
 for file in "${nix_files[@]}"; do statix check "$file"; done

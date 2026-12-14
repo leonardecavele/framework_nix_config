@@ -16,7 +16,7 @@ local function execute(choice, buf)
     end
   end
   if action.edit then
-    require("devbook.review").offer(action.edit, client.offset_encoding, command)
+    require("framework.review").offer(action.edit, client.offset_encoding, command)
   elseif
     action.command
     and vim.fn.confirm(action.title .. "\nServer command without an edit preview. Run?", "&Run\n&Cancel", 2)

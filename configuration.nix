@@ -12,7 +12,7 @@
   ];
 
   networking = {
-    hostName = "devbook";
+    hostName = "framework";
     networkmanager.enable = true;
     firewall.enable = true;
   };

@@ -23,24 +23,53 @@ test "$(git config --get core.editor)" = nvim
 test "$(git config --get merge.tool)" = nvimdiff
 test "$(git config --get init.defaultBranch)" = main
 test ! -e "$system/sw/bin/vim" || ! test "$system/sw/bin/vim" -ef "$system/sw/bin/nvim"
-export XDG_CONFIG_HOME="$system/etc/devbook"
-links=$(grep -o '/nix/store/[^ ]*-devbook-links.bash' "$system/etc/profile")
+test "$(cat "$system/etc/hostname")" = framework
+test ! -e "$system/etc/devbook"
+test ! -L "$system/etc/devbook"
+export XDG_CONFIG_HOME="$system/etc/framework"
+grep -Fxq 'theme = "Framework"' "$XDG_CONFIG_HOME/macchina/macchina.toml"
+links=$(grep -o '/nix/store/[^ ]*-framework-links.bash' "$system/etc/profile")
 (
   export XDG_CONFIG_HOME="$HOME/custom config"
-  mkdir -p "$XDG_CONFIG_HOME"/{kitty,mako}
+  mkdir -p "$XDG_CONFIG_HOME"/{kitty,mako,yazi,zellij/layouts,macchina/themes}
   printf 'personal\n' >"$XDG_CONFIG_HOME/kitty/kitty.conf"
   ln -s missing "$XDG_CONFIG_HOME/mako/config"
+  ln -s /etc/devbook/other.toml "$XDG_CONFIG_HOME/yazi/theme.toml"
+  for item in zellij/config.kdl zellij/layouts/dev.kdl macchina/macchina.toml macchina/themes/Devbook.toml; do
+    ln -s "/etc/devbook/$item" "$XDG_CONFIG_HOME/$item"
+  done
   for login in first repeat; do
     bash "$links" 2>"$login.log"
     grep -q 'kitty/kitty.conf' "$login.log"
     grep -q 'mako/config' "$login.log"
     grep -qx personal "$XDG_CONFIG_HOME/kitty/kitty.conf"
     test "$(readlink "$XDG_CONFIG_HOME/mako/config")" = missing
-    test "$(readlink "$XDG_CONFIG_HOME/zellij/config.kdl")" = /etc/devbook/zellij/config.kdl
+    test "$(readlink "$XDG_CONFIG_HOME/yazi/theme.toml")" = /etc/devbook/other.toml
+    test ! -L "$XDG_CONFIG_HOME/macchina/themes/Devbook.toml"
+    for item in zellij/config.kdl zellij/layouts/dev.kdl macchina/macchina.toml macchina/themes/Framework.toml swaylock/config; do
+      test "$(readlink "$XDG_CONFIG_HOME/$item")" = "/etc/framework/$item"
+      test -s "$system/etc/framework/$item"
+    done
   done
 )
+(
+  # A personal config kept its original theme name across a rollback.
+  unset XDG_CONFIG_HOME
+  mkdir -p "$HOME/rollback/.config/macchina/themes"
+  cd "$HOME/rollback/.config/macchina"
+  printf 'theme = "Devbook"\n' >macchina.toml
+  for name in Devbook Framework; do
+    ln -s /etc/devbook/macchina/themes/Devbook.toml "themes/$name.toml"
+  done
+  HOME="$HOME/rollback" bash "$links" 2>login.log
+  grep -Fxq 'theme = "Devbook"' macchina.toml
+  for name in Devbook Framework; do
+    test "$(readlink "themes/$name.toml")" = /etc/framework/macchina/themes/Framework.toml
+  done
+)
+grep -Fq 'export FRAMEWORK_SWAY_STARTED=1' "$system/etc/profile"
 grep -Fq 'sway --config /etc/sway/config' "$system/etc/profile"
-test ! -e "$system/etc/devbook/nvim"
+test ! -e "$system/etc/framework/nvim"
 echo "Login links and personal overrides OK"
 macchina >readouts
 grep -q Kernel readouts
@@ -53,7 +82,7 @@ shell 'true' >first
 shell 'true' >split.log
 rc=$(grep -o '/nix/store/[^ ]*-interactive.bash' "$system/etc/bashrc")
 shell "source $rc; declare -p PROMPT_COMMAND" >hooks
-test "$(grep -o devbook_prompt hooks | wc -l)" -eq 1
+test "$(grep -o framework_prompt hooks | wc -l)" -eq 1
 grep -q Kernel first
 test ! -s split.log
 unset ZELLIJ_SESSION_NAME SWAYSOCK XDG_RUNTIME_DIR XDG_CONFIG_HOME
@@ -62,30 +91,33 @@ unset ZELLIJ_SESSION_NAME SWAYSOCK XDG_RUNTIME_DIR XDG_CONFIG_HOME
 shell '
   set -e
   mkdir prompt && cd prompt
-  devbook_prompt
-  [[ ${PS1@P} == *"0 "* && ${PS1@P} == *"prompt"* && -z $devbook_git ]]
+  framework_prompt
+  [[ ${PS1@P} == *"0 "* && ${PS1@P} == *"prompt"* && -z $framework_git ]]
   git init -q
-  false || devbook_prompt
-  [[ ${PS1@P} == *"1 "* && $devbook_git == " (main)" ]]
+  false || framework_prompt
+  [[ ${PS1@P} == *"1 "* && $framework_git == " (main)" ]]
   git -c user.name=Test -c user.email=test@example.invalid commit --allow-empty -qm fixture
   git switch --detach -q
-  devbook_prompt
-  [[ $devbook_git == " (HEAD@$(git rev-parse --short HEAD))" ]]
+  framework_prompt
+  [[ $framework_git == " (HEAD@$(git rev-parse --short HEAD))" ]]
 '
 echo "Bash prompt, once-per-session greeting and Git defaults OK"
 
 # Check the built generation, even when it hasn't been activated yet.
 image=/etc/wallpapers/mars-express.jpg
 sway="$system/etc/sway/config"
-lock=/etc/devbook/swaylock/config
+lock=/etc/framework/swaylock/config
 units="$system/etc/systemd/user"
 wanted="$units/sway-session.target.wants"
 unit="$wanted/wallpaper.service"
 test -s "$system$image"
 grep -F 'ExecStartPost=' "$unit" | grep -Fq " $(realpath "$system$image")"
 test "$(sed -n 's/^ExecStartPost=//p' "$unit")" = "$(sed -n 's/^ExecReload=//p' "$unit")"
-grep -Fxq 'exec sh /etc/devbook/sway/watch-outputs.sh' "$sway"
-test -r "$system/etc/devbook/sway/watch-outputs.sh"
+grep -Fxq 'exec sh /etc/framework/sway/watch-outputs.sh' "$sway"
+test -r "$system/etc/framework/sway/watch-outputs.sh"
+grep -Fxq 'exec kitty --class framework-main zellij attach --create dev' "$sway"
+grep -Fq 'exec sh /etc/framework/sway/place-browser.sh' "$sway"
+grep -Fq '["framework-main", "firefox"]' "$system/etc/framework/sway/place-browser.sh"
 grep -Fxq "image=$image" "$system$lock"
 grep -Fxq 'no-unlock-indicator' "$system$lock"
 grep -Fxq "bindsym \$mod+Escape exec systemctl --user start swaylock.service" "$sway"
@@ -108,8 +140,8 @@ for binding in Play:play-pause Pause:pause Prev:previous Next:next; do
 done
 echo "Feishin media keys and login keyring configuration OK"
 
-test -s "$system/etc/devbook/zellij/config.kdl"
-zellij --config "$system/etc/devbook/zellij/config.kdl" setup --check >/dev/null
+test -s "$system/etc/framework/zellij/config.kdl"
+zellij --config "$system/etc/framework/zellij/config.kdl" setup --check >/dev/null
 
 test -r "$RUST_SRC_PATH/std/src/lib.rs"
 docker compose version

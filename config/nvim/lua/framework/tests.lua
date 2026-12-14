@@ -1,5 +1,5 @@
 -- Run the project's own test commands. Keep stdout, stderr and locations together.
-local api, project = vim.api, require("devbook.project")
+local api, project = vim.api, require("framework.project")
 local M = {}
 
 local function jump(next_error)
@@ -55,7 +55,7 @@ end
 local function run(ctx, argv, on_success)
   if not M.buf or not api.nvim_buf_is_valid(M.buf) then
     M.buf = api.nvim_create_buf(false, true)
-    vim.b[M.buf].devbook_panel = "tests"
+    vim.b[M.buf].framework_panel = "tests"
     vim.bo[M.buf].bufhidden = "hide"
     vim.keymap.set("n", "<CR>", function()
       jump(false)
@@ -144,7 +144,7 @@ local function names(lang)
 end
 
 local function python(ctx, scope, file)
-  local interpreter = require("devbook.python")(ctx.root)
+  local interpreter = require("framework.python")(ctx.root)
   local args = { "--tb=short", "--color=no" }
   if scope ~= "Suite" then
     if scope ~= "File" then
@@ -222,7 +222,7 @@ local function ensure_saved(ctx)
 end
 
 local function ctest(ctx, scope)
-  local adapter = require("devbook.ctest")
+  local adapter = require("framework.ctest")
   ctx.dir, ctx.root = adapter.directory(ctx.file, ctx.root)
   ensure_saved(ctx)
   local function select_case(result)

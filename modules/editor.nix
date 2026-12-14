@@ -9,10 +9,10 @@ in
     configure = {
       customLuaRC = ''
         vim.opt.runtimepath:prepend("${../config/nvim}")
-        vim.g.devbook_debug_python = "${debugPython}/bin/python"
-        require("devbook")
+        vim.g.framework_debug_python = "${debugPython}/bin/python"
+        require("framework")
       '';
-      packages.devbook.start = with pkgs.vimPlugins; [
+      packages.framework.start = with pkgs.vimPlugins; [
         catppuccin-nvim
         nvim-lspconfig
         blink-cmp

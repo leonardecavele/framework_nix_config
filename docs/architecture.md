@@ -12,6 +12,7 @@ Un poste, un point d’entrée et une version stable de NixOS. Depuis [configura
 | `modules/desktop.nix` | Démarrage de Sway sur TTY1, programmes graphiques, polkit, trousseau, PipeWire, énergie, polices, Firefox et valeur initiale du thème Feishin. |
 | `modules/session.nix` | Image Mars Express, démon awww, surveillance des sorties, inactivité et verrouillage. Utilise le paquet Sway et la cible de session fournis par NixOS. |
 | `modules/config-files.nix` | Liste des fichiers natifs XDG et création des liens manquants avant Sway. Une entrée désigne à la fois la source et sa destination relative. |
+| `migrations/rename-links.bash` | Migration réversible des liens de la génération antérieure au [renommage](migration.md#renommage-du-poste). La liste historique reste figée. Ajouter les nouveaux fichiers uniquement dans `modules/config-files.nix`. |
 | `modules/terminal.nix` | Outils en ligne de commande et Bash. Nix substitue les chemins de Git et fzf dans `config/bash/interactive.bash`. |
 | `modules/development.nix` | Git, compilateurs, outils Rust, sources de la bibliothèque standard et Docker à la demande. Les dépendances propres au projet restent dans son shell. |
 | `modules/editor.nix` | Wrapper Neovim, plugins, parseurs, serveurs, formateurs, Codex et Python privé de debugpy. Dépend des outils de développement et du presse-papiers Wayland. |
@@ -19,15 +20,15 @@ Un poste, un point d’entrée et une version stable de NixOS. Depuis [configura
 
 ## De Git à la session
 
-Nix copie les sources déclarées de `config/` dans le store. La génération expose Sway dans `/etc/sway`, le JPEG dans `/etc/wallpapers` et les fichiers natifs dans `/etc/devbook`. Le wrapper de Neovim ajoute directement `config/nvim` à son chemin de chargement. Modifier le dépôt ne modifie pas une session en cours.
+Nix copie les sources déclarées de `config/` dans le store. La génération expose Sway dans `/etc/sway`, le JPEG dans `/etc/wallpapers` et les fichiers natifs dans `/etc/framework`. Le wrapper de Neovim ajoute directement `config/nvim` à son chemin de chargement. Modifier le dépôt ne modifie pas une session en cours.
 
-À la connexion, Bash crée les liens absents sous `$XDG_CONFIG_HOME` ou `~/.config`. Il signale chaque cible différente et conserve les fichiers personnels, y compris les liens cassés. Un lien normal pointe vers `/etc/devbook` et suit donc la génération active. Après retrait d’une application, vérifier les anciens liens avant toute suppression manuelle. La session automatique de TTY1 impose le profil Sway système pour conserver son intégration à systemd.
+À la connexion, Bash migre les anciens liens gérés puis crée les liens absents sous `$XDG_CONFIG_HOME` ou `~/.config`. Il signale chaque cible différente et conserve les fichiers personnels, y compris les liens cassés. Un lien normal pointe vers `/etc/framework` et suit donc la génération active. Après retrait d’une application, vérifier les anciens liens avant toute suppression manuelle. La session automatique de TTY1 impose le profil Sway système pour conserver son intégration à systemd.
 
 Sway inclut `/etc/sway/config.d/nixos.conf`, qui transmet l’environnement au gestionnaire utilisateur. La cible `sway-session.target` démarre le fond et `swayidle`. Le signal de disponibilité d’awww précède l’application du fond. Le script `watch-outputs.sh` écoute les changements d’écran jusqu’à la déconnexion et demande le même chargement. Le verrou manuel, le délai de dix minutes et la veille utilisent tous `swaylock.service`. Le verrou reste indépendant du processus qui observe l’inactivité. Pour diagnostiquer une panne, comparer `systemctl --user status` et `journalctl --user -b -u nom.service` avec les [contrôles de session](verification.md#fond-et-verrouillage).
 
 ## Neovim
 
-Les noms suivants se trouvent dans `config/nvim/lua/devbook/`. Le chargement commence dans `init.lua`.
+Les noms suivants se trouvent dans `config/nvim/lua/framework/`. Le chargement commence dans `init.lua`.
 
 | Point d’entrée | Flux et durée de vie |
 |---|---|

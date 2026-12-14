@@ -41,8 +41,8 @@ in
         *i*)
           if [ -n "''${BASH_VERSION:-}" ] && shopt -q login_shell &&
              [ "$USER" = leona ] && [ -z "''${SSH_CONNECTION:-}''${SSH_TTY:-}''${WAYLAND_DISPLAY:-}''${DISPLAY:-}" ] &&
-             [ "$(tty)" = /dev/tty1 ] && [ -z "''${DEVBOOK_SWAY_STARTED:-}" ]; then
-            export DEVBOOK_SWAY_STARTED=1
+             [ "$(tty)" = /dev/tty1 ] && [ -z "''${FRAMEWORK_SWAY_STARTED:-}" ]; then
+            export FRAMEWORK_SWAY_STARTED=1
             # Keep the session target and lock hooks even with a legacy Sway config.
             sway --config /etc/sway/config
           fi
@@ -73,7 +73,7 @@ in
   };
 
   environment = {
-    etc."devbook/sway/place-browser.sh".source = ../config/sway/place-browser.sh;
+    etc."framework/sway/place-browser.sh".source = ../config/sway/place-browser.sh;
     etc."sway/config".source = ../config/sway/config;
     sessionVariables = {
       QT_STYLE_OVERRIDE = "Fusion";

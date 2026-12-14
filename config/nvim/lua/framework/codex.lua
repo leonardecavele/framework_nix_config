@@ -1,7 +1,7 @@
 -- Codex reads saved files itself. No buffer text in argv, shell, or a temporary file.
 local function launch(task, args)
   local file = vim.api.nvim_buf_get_name(0)
-  local project = require("devbook.project")
+  local project = require("framework.project")
   local cwd = project.git_root() or project.root()
   local argv = { "codex", "--sandbox", "read-only" }
   if task or args.range > 0 then
@@ -21,7 +21,7 @@ local function launch(task, args)
       range
     )
   end
-  require("devbook.terminal").toggle("codex", argv, cwd)
+  require("framework.terminal").toggle("codex", argv, cwd)
 end
 
 local function command(name, key, description, task)
@@ -66,5 +66,5 @@ vim.api.nvim_create_user_command("CodexPreview", function(args)
     },
     newText = table.concat(lines, "\n"),
   }
-  require("devbook.review").offer({ changes = { [vim.uri_from_bufnr(0)] = { change } } }, "utf-8")
+  require("framework.review").offer({ changes = { [vim.uri_from_bufnr(0)] = { change } } }, "utf-8")
 end, { range = true, nargs = 1, desc = "Preview a literal replacement from a register" })

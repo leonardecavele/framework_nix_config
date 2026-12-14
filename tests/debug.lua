@@ -17,7 +17,7 @@ local function check()
   vim.api.nvim_win_set_cursor(0, { line, 0 })
   local original_windows = #vim.api.nvim_list_wins()
   dap.set_breakpoint("value == 42")
-  require("devbook.run").launch(config, nil, true)
+  require("framework.run").launch(config, nil, true)
   assert(
     vim.wait(40000, function()
       return dap.session() and dap.session().current_frame

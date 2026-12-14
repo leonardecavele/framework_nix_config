@@ -15,9 +15,9 @@ default_orientation horizontal
 client.focused #526778 #526778 #ffffff #526778 #526778
 client.unfocused #d8dadd #d8dadd #25282a #d8dadd #d8dadd
 
-exec kitty --class devbook-main zellij attach --create dev
-exec sh /etc/devbook/sway/watch-outputs.sh
-for_window [app_id="^firefox$" tiling] exec sh /etc/devbook/sway/place-browser.sh
+exec kitty --class framework-main zellij attach --create dev
+exec sh /etc/framework/sway/watch-outputs.sh
+for_window [app_id="^firefox$" tiling] exec sh /etc/framework/sway/place-browser.sh
 exec mako
 exec soteria
 bindsym $mod+Return exec kitty

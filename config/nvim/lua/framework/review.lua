@@ -102,7 +102,7 @@ function M.offer(edit, encoding, done, moved, synchronous)
   local buf = api.nvim_create_buf(false, true)
   api.nvim_buf_set_lines(buf, 0, -1, false, review.diff)
   vim.bo[buf].filetype, vim.bo[buf].bufhidden, vim.bo[buf].modifiable = "diff", "wipe", false
-  vim.b[buf].devbook_panel = "review"
+  vim.b[buf].framework_panel = "review"
   local origin = api.nvim_get_current_win()
   vim.cmd("botright sbuffer " .. buf)
   local win = api.nvim_get_current_win()

@@ -106,12 +106,12 @@ function M.preview(entries, first, last)
       },
     })
   end
-  return require("devbook.review").offer({ changes = changes }, "utf-8")
+  return require("framework.review").offer({ changes = changes }, "utf-8")
 end
 
 local latest
 function M.open()
-  local root = require("devbook.project").root()
+  local root = require("framework.project").root()
   local pattern = vim.fn.input("Project regex ((?i) ignores case): ")
   if pattern == "" then
     return
@@ -124,7 +124,7 @@ function M.open()
     if latest ~= show then
       return
     end
-    if api.nvim_get_current_tabpage() ~= tab or require("devbook.project").root() ~= root then
+    if api.nvim_get_current_tabpage() ~= tab or require("framework.project").root() ~= root then
       return vim.notify("Project changed. Search again.")
     end
     if #matches == 0 then
@@ -133,7 +133,7 @@ function M.open()
     vim.fn.setqflist(
       {},
       " ",
-      { title = "Replace | r selected, R all", items = matches, context = "devbook_replace" }
+      { title = "Replace | r selected, R all", items = matches, context = "framework_replace" }
     )
     vim.cmd.copen()
   end

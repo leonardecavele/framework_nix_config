@@ -1,3 +1,3 @@
-theme = "Devbook"
+theme = "Framework"
 show = ["Distribution", "Kernel", "Processor", "GPU", "Memory", "DiskSpace", "Uptime", "Battery"]
 disks = ["/"]

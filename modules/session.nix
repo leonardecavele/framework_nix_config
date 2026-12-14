@@ -11,7 +11,7 @@ let
 in
 {
   environment.etc."wallpapers/mars-express.jpg".source = wallpaper;
-  environment.etc."devbook/sway/watch-outputs.sh".source = ../config/sway/watch-outputs.sh;
+  environment.etc."framework/sway/watch-outputs.sh".source = ../config/sway/watch-outputs.sh;
 
   systemd.user.services = {
     # Keep the active lock alive if the idle watcher is restarted.
@@ -21,7 +21,7 @@ in
       serviceConfig = {
         # --daemonize returns only once the compositor has locked the session.
         Type = "forking";
-        ExecStart = "${pkgs.swaylock}/bin/swaylock --daemonize --config /etc/devbook/swaylock/config";
+        ExecStart = "${pkgs.swaylock}/bin/swaylock --daemonize --config /etc/framework/swaylock/config";
       };
     };
 

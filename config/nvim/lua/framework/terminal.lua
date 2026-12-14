@@ -1,4 +1,4 @@
-local api, project = vim.api, require("devbook.project")
+local api, project = vim.api, require("framework.project")
 local M = {}
 
 local function refresh()
@@ -31,7 +31,7 @@ function M.toggle(name, argv, cwd)
         vim.cmd.startinsert()
       else
         api.nvim_win_hide(win)
-        if name == "devbook_git" then
+        if name == "framework_git" then
           refresh()
         end
       end
@@ -41,7 +41,7 @@ function M.toggle(name, argv, cwd)
   else
     vim.cmd(vertical and "botright vnew" or "botright new")
     buf = api.nvim_get_current_buf()
-    vim.b[buf].devbook_panel = name
+    vim.b[buf].framework_panel = name
     vim.bo[buf].bufhidden = "hide"
     local ok, job = pcall(vim.fn.jobstart, argv, {
       term = true,
@@ -61,7 +61,7 @@ function M.toggle(name, argv, cwd)
             vim.notify(argv[1] .. " exited with status " .. code, vim.log.levels.WARN)
           end
         end
-        if name == "devbook_git" then
+        if name == "framework_git" then
           refresh()
         end
       end),
@@ -76,7 +76,7 @@ function M.toggle(name, argv, cwd)
     vim.t[tab][name] = sessions
   end
   if not vertical then
-    api.nvim_win_set_height(0, name == "devbook_git" and math.floor(vim.o.lines * 0.82) or 13)
+    api.nvim_win_set_height(0, name == "framework_git" and math.floor(vim.o.lines * 0.82) or 13)
   end
   vim.cmd.startinsert()
 end
@@ -86,6 +86,6 @@ function M.git()
   if not dir then
     return vim.notify("No Git repository", vim.log.levels.WARN)
   end
-  M.toggle("devbook_git", { "lazygit" }, dir)
+  M.toggle("framework_git", { "lazygit" }, dir)
 end
 return M

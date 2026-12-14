@@ -1,10 +1,10 @@
 -- Exercise the picker, workspace variables, a process task and job control.
 local function check()
-  local api, fn, runner = vim.api, vim.fn, require("devbook.run")
+  local api, fn, runner = vim.api, vim.fn, require("framework.run")
   local root = fn.tempname()
   fn.mkdir(root .. "/.vscode", "p")
   fn.mkdir(root .. "/src")
-  vim.env.DEVBOOK_SAMPLE = "value with spaces"
+  vim.env.FRAMEWORK_SAMPLE = "value with spaces"
   fn.writefile(
     { "import os, sys", "print(os.getcwd(), sys.argv[1], os.environ['SAMPLE'])" },
     root .. "/src/run.py"
@@ -16,7 +16,7 @@ local function check()
     program = "${file}",
     args = { "${fileBasenameNoExtension}" },
     cwd = "${workspaceFolder}/src",
-    env = { SAMPLE = "${env:DEVBOOK_SAMPLE}" },
+    env = { SAMPLE = "${env:FRAMEWORK_SAMPLE}" },
     preLaunchTask = "prepare",
   }
   local task = { type = "process", label = "prepare", command = "touch", args = { "ready" } }

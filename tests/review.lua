@@ -1,7 +1,7 @@
 -- Exercise the full preflight before any reviewed buffer can change.
 local api, fn = vim.api, vim.fn
 local function check()
-  local review = require("devbook.review")
+  local review = require("framework.review")
   local dir = fn.tempname() .. " é"
   fn.mkdir(dir, "p")
   local first, last = dir .. "/a.txt", dir .. "/z.txt"

@@ -1,4 +1,4 @@
-local api, project = vim.api, require("devbook.project")
+local api, project = vim.api, require("framework.project")
 local function action(name, keys, fn, desc)
   api.nvim_create_user_command(name, fn, { desc = desc, bar = true })
   for _, key in ipairs(keys) do
@@ -15,22 +15,22 @@ if directory then
     callback = function()
       vim.cmd.tcd(dir)
       vim.cmd.enew()
-      vim.t.devbook_file = dir
-      require("devbook.tree").toggle(dir)
+      vim.t.framework_file = dir
+      require("framework.tree").toggle(dir)
     end,
   })
 end
 action("Project", { "<M-1>", "<leader>op" }, function()
-  require("devbook.tree").toggle()
+  require("framework.tree").toggle()
 end, "Project: Toggle file tree")
 action(
   "GitPanel",
   { "<M-9>", "<leader>gg" },
-  require("devbook.terminal").git,
+  require("framework.terminal").git,
   "Git: Lazygit, stage and commit"
 )
 action("Terminal", { "<M-F12>", "<leader>ot" }, function()
-  require("devbook.terminal").toggle("devbook_shell", { vim.o.shell }, project.root())
+  require("framework.terminal").toggle("framework_shell", { vim.o.shell }, project.root())
 end, "Terminal: Toggle project shell")
 vim.keymap.set(
   "n",
@@ -102,18 +102,18 @@ action("FocusCode", { "<leader>oz" }, function()
   if package.loaded["aerial"] then
     require("aerial").close()
   end
-  if package.loaded["devbook.tree"] then
+  if package.loaded["framework.tree"] then
     require("neo-tree.command").execute({ action = "close" })
   end
   vim.cmd.cclose()
   for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
-    if vim.b[api.nvim_win_get_buf(win)].devbook_panel then
+    if vim.b[api.nvim_win_get_buf(win)].framework_panel then
       api.nvim_win_hide(win)
     end
   end
 end, "Windows: Hide tools and preserve source splits")
 action("ProjectReplace", { "<leader>fr" }, function()
-  require("devbook.replace").open()
+  require("framework.replace").open()
 end, "Search: Replace in project with preview")
 api.nvim_create_autocmd("FileType", {
   pattern = "qf",
@@ -121,7 +121,7 @@ api.nvim_create_autocmd("FileType", {
     local function replace(all, visual)
       local list = vim.fn.getqflist({ context = 1, items = 1 })
       if
-        list.context ~= "devbook_replace" or vim.fn.getwininfo(api.nvim_get_current_win())[1].loclist == 1
+        list.context ~= "framework_replace" or vim.fn.getwininfo(api.nvim_get_current_win())[1].loclist == 1
       then
         return vim.notify("Open :ProjectReplace first")
       end
@@ -129,7 +129,7 @@ api.nvim_create_autocmd("FileType", {
       if visual then
         vim.cmd.normal({ args = { vim.keycode("<Esc>") }, bang = true })
       end
-      require("devbook.replace").preview(
+      require("framework.replace").preview(
         list.items,
         all and 1 or math.min(a, b),
         all and #list.items or math.max(a, b)
@@ -148,19 +148,19 @@ api.nvim_create_autocmd("FileType", {
 })
 
 action("RunProject", { "<S-F10>", "<leader>rr" }, function()
-  require("devbook.run").choose(false)
+  require("framework.run").choose(false)
 end, "Run: Select configuration")
 action("DebugProject", { "<S-F9>", "<leader>rd" }, function()
-  require("devbook.run").choose(true)
+  require("framework.run").choose(true)
 end, "DAP: Select configuration")
 action("RunPanel", { "<M-4>", "<leader>ro" }, function()
-  require("devbook.run").panel()
+  require("framework.run").panel()
 end, "Run: Toggle output")
 action("RunStop", { "<leader>rq" }, function()
-  require("devbook.run").stop(false)
+  require("framework.run").stop(false)
 end, "Run: Stop program or build")
 action("RunRestart", { "<leader>rR" }, function()
-  require("devbook.run").stop(true)
+  require("framework.run").stop(true)
 end, "Run: Restart program")
 action("DebugRestart", { "<leader>dR" }, function()
   require("dap").restart()
@@ -174,9 +174,9 @@ end
 vim.keymap.set("t", "<M-4>", "<C-\\><C-n><cmd>RunPanel<CR>", { desc = "Run: Toggle output" })
 for key, scope in pairs({ n = "Nearest", f = "File", a = "Suite", D = "Debug" }) do
   action("Test" .. scope, { "<leader>t" .. key }, function()
-    require("devbook.tests").start(scope)
+    require("framework.tests").start(scope)
   end, "Tests: " .. scope)
 end
 action("TestResults", { "<leader>tr" }, function()
-  require("devbook.tests").toggle()
+  require("framework.tests").toggle()
 end, "Tests: Toggle results")

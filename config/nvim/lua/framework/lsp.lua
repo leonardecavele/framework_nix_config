@@ -32,13 +32,13 @@ vim.lsp.config("*", {
       end
       local client = vim.lsp.get_client_by_id(ctx.client_id)
       if client then
-        require("devbook.review").offer(edit, client.offset_encoding)
+        require("framework.review").offer(edit, client.offset_encoding)
       end
     end,
     ["workspace/applyEdit"] = function(_, params, ctx)
       local client = vim.lsp.get_client_by_id(ctx.client_id)
       local ok = client
-        and require("devbook.review").offer(params.edit, client.offset_encoding, nil, nil, true)
+        and require("framework.review").offer(params.edit, client.offset_encoding, nil, nil, true)
       return { applied = ok or false }
     end,
   },
@@ -66,7 +66,7 @@ vim.lsp.config("basedpyright", {
   before_init = function(_, config)
     -- Neovim already holds a reference to this settings table.
     config.settings.python = config.settings.python or {}
-    config.settings.python.pythonPath = require("devbook.python")(config.root_dir)
+    config.settings.python.pythonPath = require("framework.python")(config.root_dir)
   end,
 })
 vim.lsp.enable({ "clangd", "rust_analyzer", "basedpyright", "ruff", "nixd", "lua_ls", "bashls" })
@@ -99,7 +99,7 @@ if vim.env.ZELLIJ then
 end
 
 vim.api.nvim_create_user_command("PythonInfo", function()
-  local python = require("devbook.python")()
+  local python = require("framework.python")()
   local client = vim.lsp.get_clients({ bufnr = 0, name = "basedpyright" })[1]
   local hint = client and client.settings.python.pythonPath ~= python and " (restart BasedPyright)" or ""
   vim.api.nvim_echo({ { vim.fn.fnamemodify(python, ":~") .. hint } }, false, {})
@@ -146,14 +146,14 @@ vim.api.nvim_create_autocmd("LspAttach", {
     end
     for _, key in ipairs({ "<leader>ca", "<M-CR>", "gra" }) do
       map({ "n", "x" }, key, function()
-        require("devbook.actions").select()
+        require("framework.actions").select()
       end, { buffer = event.buf, desc = "LSP: Code actions and quick fixes" })
     end
     map({ "n", "x" }, "<leader>cr", function()
-      require("devbook.actions").select({ "refactor" })
+      require("framework.actions").select({ "refactor" })
     end, { buffer = event.buf, desc = "LSP: Refactor selection" })
     bind("<leader>ci", function()
-      require("devbook.actions").select({ "source.organizeImports", "source.fixAll" })
+      require("framework.actions").select({ "source.organizeImports", "source.fixAll" })
     end, "Organize imports or fix all")
     bind("<leader>fm", function()
       vim.lsp.buf.format({

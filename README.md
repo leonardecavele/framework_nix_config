@@ -5,6 +5,7 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 | Pour… | Ouvrir |
 |---|---|
 | Installer directement depuis l’ISO sur un disque déjà préparé | [Installation neuve](docs/migration.md#installation-neuve) |
+| Mettre à jour un poste utilisant l’ancien nom | [Renommage et retour en arrière](docs/migration.md#renommage-du-poste) |
 | Migrer la VM Plasma existante et revenir en arrière | Les étapes ci-dessous |
 | Apprendre les touches, du bureau à l'éditeur | [Raccourcis](docs/shortcuts.md) |
 | Écouter sa bibliothèque Navidrome | [Feishin](#musique-avec-feishin) |
@@ -18,7 +19,7 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 
 Le système fournit GCC, Clang, Make, CMake, Bear, pkg-config, Python et la chaîne Rust complète. Neovim charge les extensions, les parseurs, les serveurs de langage et les adaptateurs de débogage depuis le store Nix. Ouvrir un fichier avec `nvim` suffit. Aucun gestionnaire de plugins, téléchargement de compilateur ou paquet Python global à installer.
 
-Le premier shell de la session de travail affiche un résumé Macchina. Dans un dépôt, l’invite ressemble à `0 leona@devbook project (main) $ `. Utiliser `bat fichier` pour lire du code en couleur, `cat` pour la sortie ordinaire et `nvim` pour éditer. Aucun alias `vim` n’est créé.
+Le premier shell de la session de travail affiche un résumé Macchina. Dans un dépôt, l’invite ressemble à `0 leona@framework project (main) $ `. Utiliser `bat fichier` pour lire du code en couleur, `cat` pour la sortie ordinaire et `nvim` pour éditer. Aucun alias `vim` n’est créé.
 
 Lancer `nvim .` depuis le shell du projet. `Alt+1` ouvre l’arbre, `Alt+6` les problèmes, `Alt+7` la structure et `Alt+9` Lazygit. `Espace oz` masque les outils. Voir le [guide des projets, tests et configurations de lancement](docs/development.md#travailler-dans-un-projet) et les [raccourcis](docs/shortcuts.md#panneaux-et-fichiers).
 
@@ -93,10 +94,10 @@ readlink -f /run/current-system
 Pour garder sa fermeture Nix en plus du profil système, exécuter une fois sous KDE :
 
 ```bash
-sudo ln -s "$(readlink -f /run/current-system)" /nix/var/nix/gcroots/devbook-kde-before-sway
+sudo ln -s "$(readlink -f /run/current-system)" /nix/var/nix/gcroots/framework-kde-before-sway
 ```
 
-Ce lien protège l'ancien système de la collecte. S'il existe déjà, vérifier sa cible avec `readlink -f /nix/var/nix/gcroots/devbook-kde-before-sway`. L'entrée GRUB dépend aussi de la présence de la génération dans le profil système. Garder les anciennes générations pendant la migration.
+Ce lien protège l'ancien système de la collecte. S'il existe déjà, vérifier sa cible avec `readlink -f /nix/var/nix/gcroots/framework-kde-before-sway`. L'entrée GRUB dépend aussi de la présence de la génération dans le profil système. Garder les anciennes générations pendant la migration.
 
 ### Fond Mars Express et écran de verrouillage
 
@@ -170,13 +171,13 @@ Le chemin du résultat doit être identique à celui du build explicite si les i
 | `modules/session.nix`, `config/swaylock/` | Fond, sorties vidéo et verrouillage |
 | `modules/config-files.nix` | Déploiement des fichiers XDG et liens du compte |
 | `modules/terminal.nix`, `config/{kitty,zellij,bash,macchina,…}/` | Terminal, panneaux et outils en ligne de commande |
-| `modules/editor.nix`, `config/nvim/lua/devbook/` | Plugins empaquetés par Nix et comportement de l'éditeur |
+| `modules/editor.nix`, `config/nvim/lua/framework/` | Plugins empaquetés par Nix et comportement de l'éditeur |
 | `modules/development.nix`, `examples/`, `tests/` | Git, compilateurs, dépendances par projet et tests exécutables |
 | `modules/maintenance.nix`, `nixpkgs-channel` | Collecte hebdomadaire, déduplication et révision Nixpkgs |
 
-Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, Macchina, swaylock, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/devbook`. Les fichiers personnels et les liens existants sont conservés. Une cible différente est signalée à la connexion, y compris si le lien est cassé. Examiner par exemple `ls -l ~/.config/kitty/kitty.conf` avant de décider de déplacer sa copie. La session automatique de TTY1 lit explicitement `/etc/sway/config` pour garantir le lancement du verrouillage. Une session lancée manuellement avec `sway` peut encore utiliser le profil personnel. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
+Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, Macchina, swaylock, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/framework`. Les [anciens liens gérés](docs/migration.md#renommage-du-poste) sont mis à jour automatiquement. Les fichiers personnels et les autres liens sont conservés. Une cible différente est signalée à la connexion, y compris si le lien est cassé. Examiner par exemple `ls -l ~/.config/kitty/kitty.conf` avant de décider de déplacer sa copie. La session automatique de TTY1 lit explicitement `/etc/sway/config` pour garantir le lancement du verrouillage. Une session lancée manuellement avec `sway` peut encore utiliser le profil personnel. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
 
-Modifier les sources avec Neovim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La taille et l'opacité se règlent dans `config/kitty/kitty.conf`, les couleurs de Neovim dans `config/nvim/lua/devbook/init.lua`. Kitty utilise Cascadia Mono et une opacité de 0,92 sur le blanc et le fond par défaut. Neovim utilise Catppuccin Latte avec un fond transparent. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
+Modifier les sources avec Neovim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La taille et l'opacité se règlent dans `config/kitty/kitty.conf`, les couleurs de Neovim dans `config/nvim/lua/framework/init.lua`. Kitty utilise Cascadia Mono et une opacité de 0,92 sur le blanc et le fond par défaut. Neovim utilise Catppuccin Latte avec un fond transparent. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
 
 La collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. Cette limite ne supprime aucune génération du profil. Surveiller la place avec `df -h /nix /boot` et la liste des générations avec `sudo nix-env --list-generations --profile /nix/var/nix/profiles/system`. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
 

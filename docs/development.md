@@ -12,7 +12,7 @@ Ouvrir Neovim à la racine du projet. Les quatre exemples se lancent dès la pre
 | Assistance à la saisie et imports | Commencer un nom, sélectionner avec `Ctrl+n/p`, accepter avec `Ctrl+y`. blink.cmp apporte la fenêtre de complétion et les signatures. Les imports et refactorings disponibles dépendent du serveur |
 | Voir et corriger une erreur | `]d`, `[d`, `K` pour la documentation, `Espace ca` pour les corrections à cet endroit |
 | Formater / lancer une compilation | `Espace fm` pour le fichier, `:!cmake --build build` ou `:!cargo build` pour compiler depuis le projet. Un panneau Zellij peut garder la sortie |
-| Naviguer entre fichiers / restaurer une session | `Espace fb` pour les buffers. `:mksession! ~/devbook-session.vim` enregistre une session choisie. `nvim -S ~/devbook-session.vim` la reprend. L'historique undo est persistant |
+| Naviguer entre fichiers / restaurer une session | `Espace fb` pour les buffers. `:mksession! ~/framework-session.vim` enregistre une session choisie. `nvim -S ~/framework-session.vim` la reprend. L'historique undo est persistant |
 | Inspecter un point d'arrêt | `Espace db`, puis `F5`. Les panneaux de débogage s'ouvrent à la connexion et se ferment à la fin |
 
 **Premier exercice.** Dans l'un des exemples suivants, ouvrir le fichier principal, mettre le curseur sur l'appel à `doubled` (en C, `answer`), puis utiliser `gd`. Revenir avec `Ctrl+o`, renommer avec `Espace rn` et examiner les modifications des différents fichiers. Pour essayer sans modifier ton clone, copier le dossier d'exemple dans un répertoire de travail. [Référence des raccourcis](shortcuts.md)

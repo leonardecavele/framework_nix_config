@@ -34,7 +34,7 @@ function M.click(buf, _, button)
     return M.close(buf)
   end
   if button == "l" then
-    require("devbook.project").source()
+    require("framework.project").source()
     api.nvim_set_current_buf(buf)
   end
 end
@@ -64,7 +64,7 @@ function M.line()
     parts[#parts + 1] = hl
       .. "%"
       .. b.bufnr
-      .. "@v:lua.DevbookTabs.click@ "
+      .. "@v:lua.FrameworkTabs.click@ "
       .. vim.fn.strtrans(name):gsub("%%", "%%%%")
       .. (b.changed == 1 and " +" or "")
       .. " %T"
@@ -72,8 +72,8 @@ function M.line()
   return table.concat(parts) .. "%#TabLineFill#%="
 end
 
-_G.DevbookTabs = M
-vim.o.tabline = "%!v:lua.DevbookTabs.line()"
+_G.FrameworkTabs = M
+vim.o.tabline = "%!v:lua.FrameworkTabs.line()"
 vim.o.showtabline = 2
 api.nvim_create_autocmd({ "BufModifiedSet", "BufFilePost" }, {
   callback = function()

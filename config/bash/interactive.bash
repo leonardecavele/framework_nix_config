@@ -6,24 +6,24 @@ HISTCONTROL=ignoreboth
 HISTSIZE=20000
 HISTFILESIZE=40000
 
-devbook_prompt() {
+framework_prompt() {
   local status=$? color=32
   history -a
   ((status == 0)) || color=31
   # PS1 expands variables once. Never evaluate path or branch names as shell code.
-  devbook_dir=${PWD##*/}
-  devbook_git=
+  framework_dir=${PWD##*/}
+  framework_git=
   local branch
   if branch=$(@git@/bin/git branch --show-current 2>/dev/null); then
     if [[ -z $branch ]]; then
       branch="HEAD@$(@git@/bin/git rev-parse --short HEAD 2>/dev/null)"
     fi
-    devbook_git=" ($branch)"
+    framework_git=" ($branch)"
   fi
-  PS1="\[\e[${color}m\]$status \[\e[32m\]\u@\h \[\e[34m\]\${devbook_dir:-/}\[\e[35m\]\${devbook_git}\[\e[0m\] \$ "
+  PS1="\[\e[${color}m\]$status \[\e[32m\]\u@\h \[\e[34m\]\${framework_dir:-/}\[\e[35m\]\${framework_git}\[\e[0m\] \$ "
 }
-if [[ ${PROMPT_COMMAND[0]-} != devbook_prompt ]]; then
-  PROMPT_COMMAND=(devbook_prompt "${PROMPT_COMMAND[@]}")
+if [[ ${PROMPT_COMMAND[0]-} != framework_prompt ]]; then
+  PROMPT_COMMAND=(framework_prompt "${PROMPT_COMMAND[@]}")
 fi
 
 # Only the first new interactive shell in the desktop's dev session claims the greeting.

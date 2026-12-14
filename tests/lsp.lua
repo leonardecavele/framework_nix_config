@@ -128,7 +128,7 @@ local function check()
   local function review()
     vim.lsp.buf.rename(rename.newName, { name = server })
     await("Rename did not open a diff", function()
-      return vim.b.devbook_panel == "review"
+      return vim.b.framework_panel == "review"
     end)
     local diff = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
     for filename in pairs(touched) do

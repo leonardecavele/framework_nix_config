@@ -1,5 +1,17 @@
 # De la VM au Framework
 
+## Renommage du poste
+
+Le nom d’hôte passe de `devbook` à `framework`. Le dépôt reste `framework_nix_config`. Depuis le clone à jour, suivre la [procédure de construction](../README.md#construire-et-programmer-le-prochain-démarrage) et tester `bash tests/fresh-install.sh ./result` avant de programmer le prochain démarrage. La construction seule ne modifie aucun lien du compte.
+
+Si `/etc/nixos/configuration.nix` importe encore une copie sous `/etc/nixos/devbook`, conserver cette copie et son lien matériel. Utiliser le [chemin explicite du clone](../README.md#utiliser-ce-clone-pour-les-futures-reconstructions) pour la mise à jour. Ne pas déplacer un dossier encore importé. Une racine de collecte Nix créée sous l’ancien nom continue de protéger sa génération.
+
+À la première connexion de `leona` sur la nouvelle génération, le [script de migration](../migrations/rename-links.bash) reconnaît les liens XDG par leur emplacement et leur cible exacte sous `/etc/devbook`, même si cette cible a disparu. Il les redirige vers `/etc/framework` avant le démarrage de Sway. Macchina utilise `Framework.toml`. Une configuration Macchina personnelle peut garder son ancien nom de thème grâce à un lien. Les fichiers personnels, les liens vers d’autres cibles, les sessions Zellij `dev` et les données des applications restent en place.
+
+Vérifier `hostname` et `readlink "${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"`. Les valeurs attendues sont `framework` et `/etc/framework/kitty/kitty.conf` pour un profil géré. Les éventuels scripts personnels, imports Lua ou entrées réseau utilisant l’ancien nom restent à adapter par leur propriétaire.
+
+**Retour à une génération antérieure au renommage.** Son script de connexion ne connaît pas les nouveaux liens. Après son démarrage, depuis le clone à jour et sous le compte `leona`, lancer `bash migrations/rename-links.bash --rollback` sans sudo. Rouvrir la session. Le script vérifie la présence de l’ancien thème système avant de rétablir les liens. Un prochain démarrage sur la nouvelle génération réappliquera la migration.
+
 ## Avant de toucher au SSD
 
 Sur le Framework, relever le modèle exact, l'architecture du processeur, le GPU et la version du firmware. Depuis Windows, ouvrir Informations système (`msinfo32`) pour le modèle, le mode BIOS et l'état de Secure Boot. Dans PowerShell administrateur, ces lectures donnent l'inventaire à examiner ensemble avant tout changement.
@@ -42,9 +54,9 @@ Depuis la racine du clone validé, générer les fichiers de la machine puis ext
 
 ```bash
 sudo nixos-generate-config --root /mnt
-sudo mkdir /mnt/etc/nixos/devbook
-git archive HEAD | sudo tar -x -C /mnt/etc/nixos/devbook
-sudo ln -s ../hardware-configuration.nix /mnt/etc/nixos/devbook/hardware-configuration.nix
+sudo mkdir /mnt/etc/nixos/framework
+git archive HEAD | sudo tar -x -C /mnt/etc/nixos/framework
+sudo ln -s ../hardware-configuration.nix /mnt/etc/nixos/framework/hardware-configuration.nix
 sudo cp -n /mnt/etc/nixos/configuration.nix /mnt/etc/nixos/configuration.generated.nix
 sudo nano /mnt/etc/nixos/configuration.nix
 ```
@@ -53,14 +65,14 @@ Dans le fichier ouvert, garder les options matérielles nécessaires qui ne figu
 
 ```nix
 {
-  imports = [ ./devbook/configuration.nix ];
+  imports = [ ./framework/configuration.nix ];
 }
 ```
 
 Depuis le même clone, sélectionner la publication sur l’ISO **avant** l’installation. `nixos-install` copie le canal `nixos` de root dans la cible. Les shells de projet et nixd pourront donc résoudre `<nixpkgs>` dès le premier démarrage. Sur un système neuf, `modules/maintenance.nix` initialise l’abonnement de root avec cette même URL. Un abonnement existant se met à jour explicitement selon le README.
 
 ```bash
-sudo nix-channel --add "$(cat /mnt/etc/nixos/devbook/nixpkgs-channel)" nixos
+sudo nix-channel --add "$(cat /mnt/etc/nixos/framework/nixpkgs-channel)" nixos
 sudo nix-channel --update nixos
 sudo nixos-install --root /mnt
 ```
@@ -71,7 +83,7 @@ Après réussite de l’installation, définir le mot de passe personnel avant d
 sudo nixos-enter --root /mnt --command '/nix/var/nix/profiles/system/sw/bin/passwd leona'
 ```
 
-Au premier démarrage, se connecter sur TTY1. La commande `bash /etc/nixos/devbook/tests/fresh-install.sh` permet de vérifier les outils sans modifier les exemples. Cette copie est un instantané. Pour les évolutions, utiliser le clone de travail et le lien matériel décrits dans le README.
+Au premier démarrage, se connecter sur TTY1. La commande `bash /etc/nixos/framework/tests/fresh-install.sh` permet de vérifier les outils sans modifier les exemples. Cette copie est un instantané. Pour les évolutions, utiliser le clone de travail et le lien matériel décrits dans le README.
 
 ## GRUB, Windows et Minegrub
 

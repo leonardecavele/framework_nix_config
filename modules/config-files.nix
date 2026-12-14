@@ -6,7 +6,7 @@ let
     "zellij/config.kdl"
     "zellij/layouts/dev.kdl"
     "macchina/macchina.toml"
-    "macchina/themes/Devbook.toml"
+    "macchina/themes/Framework.toml"
     "swaylock/config"
     "wofi/style.css"
     "mako/config"
@@ -14,10 +14,11 @@ let
     "lazygit/config.yml"
     "yazi/theme.toml"
   ];
-  links = pkgs.writeText "devbook-links.bash" ''
+  links = pkgs.writeText "framework-links.bash" ''
+    ${pkgs.bash}/bin/bash ${../migrations/rename-links.bash}
     for item in ${lib.escapeShellArgs files}; do
       dest="''${XDG_CONFIG_HOME:-$HOME/.config}/$item"
-      target="/etc/devbook/$item"
+      target="/etc/framework/$item"
       if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
         mkdir -p "$(dirname "$dest")" && ln -sT "$target" "$dest"
       elif [ "$(readlink "$dest")" != "$target" ]; then
@@ -30,7 +31,7 @@ in
 {
   environment.etc = lib.listToAttrs (
     map (file: {
-      name = "devbook/${file}";
+      name = "framework/${file}";
       value.source = ../config + "/${file}";
     }) files
   );

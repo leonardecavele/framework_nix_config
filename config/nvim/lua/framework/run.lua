@@ -1,4 +1,4 @@
-local api, project = vim.api, require("devbook.project")
+local api, project = vim.api, require("framework.project")
 local M = {}
 
 local function expand(value, vars)
@@ -65,7 +65,7 @@ function M.resolve(config, root, file)
     cfg.type = "python"
   end
   if cfg.type == "python" then
-    cfg.pythonPath = cfg.pythonPath or cfg.python or require("devbook.python")(root)
+    cfg.pythonPath = cfg.pythonPath or cfg.python or require("framework.python")(root)
     cfg.console = cfg.console or "internalConsole"
   end
   return cfg, build
@@ -117,7 +117,7 @@ local function start(argv, opts, stage, next_step)
   end
   vim.cmd("botright 12new")
   M.buf = api.nvim_get_current_buf()
-  vim.b.devbook_panel, vim.bo.bufhidden = "run", "hide"
+  vim.b.framework_panel, vim.bo.bufhidden = "run", "hide"
   status(stage)
   local ok, id = pcall(vim.fn.jobstart, argv, {
     cwd = opts.cwd,
