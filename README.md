@@ -7,6 +7,7 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 | Installer directement depuis l’ISO sur un disque déjà préparé | [Installation neuve](docs/migration.md#installation-neuve) |
 | Mettre à jour un poste utilisant l’ancien nom | [Renommage et retour en arrière](docs/migration.md#renommage-du-poste) |
 | Migrer la VM Plasma existante et revenir en arrière | Les étapes ci-dessous |
+| Modifier le poste, consulter les valeurs actives ou préparer une génération | [Framework Settings](docs/settings.md) |
 | Apprendre les touches, du bureau à l'éditeur | [Raccourcis](docs/shortcuts.md) |
 | Écouter sa bibliothèque Navidrome | [Feishin](#musique-avec-feishin) |
 | Passer de JetBrains à Neovim, travailler et déboguer | [Développement](docs/development.md) |
@@ -16,6 +17,8 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 | Préparer le Framework, le dual boot et le NAS | [Migration matérielle](docs/migration.md) |
 
 ## Dès la première connexion
+
+Lancer `framework-settings` depuis un terminal, ou `framework-settings --read-only` pour consulter les réglages. `F3` ouvre les actions, `F2` enregistre et `F8` construit sans activation. Dans Neovim, `:Settings` ouvre les préférences et `:Settings keybindings` ses raccourcis. Le [guide](docs/settings.md) décrit le déploiement, la publication Git et le secours depuis un TTY. Les exemples ci-dessous utilisent les valeurs par défaut.
 
 Le système fournit GCC, Clang, Make, CMake, Bear, pkg-config, Python et la chaîne Rust complète. Neovim charge les extensions, les parseurs, les serveurs de langage et les adaptateurs de débogage depuis le store Nix. Ouvrir un fichier avec `nvim` suffit. Aucun gestionnaire de plugins, téléchargement de compilateur ou paquet Python global à installer.
 
@@ -166,7 +169,8 @@ Le chemin du résultat doit être identique à celui du build explicite si les i
 
 | Chemin | Ce qu'on y change |
 |---|---|
-| `configuration.nix`, `modules/boot.nix` | Identité, clavier US, imports, GRUB EFI |
+| `settings/`, `modules/settings.nix`, `tools/framework-settings/` | Préférences, catalogue, génération des configurations et interface |
+| `configuration.nix`, `modules/boot.nix` | Identité, clavier, imports, GRUB EFI |
 | `modules/desktop.nix`, `config/sway/` | Sway, audio, Feishin, Firefox, polkit et raccourcis |
 | `modules/session.nix`, `config/swaylock/` | Fond, sorties vidéo et verrouillage |
 | `modules/config-files.nix` | Déploiement des fichiers XDG et liens du compte |
@@ -177,8 +181,8 @@ Le chemin du résultat doit être identique à celui du build explicite si les i
 
 Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, Macchina, swaylock, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/framework`. Les [anciens liens gérés](docs/migration.md#renommage-du-poste) sont mis à jour automatiquement. Les fichiers personnels et les autres liens sont conservés. Une cible différente est signalée à la connexion, y compris si le lien est cassé. Examiner par exemple `ls -l ~/.config/kitty/kitty.conf` avant de décider de déplacer sa copie. La session automatique de TTY1 lit explicitement `/etc/sway/config` pour garantir le lancement du verrouillage. Une session lancée manuellement avec `sway` peut encore utiliser le profil personnel. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
 
-Modifier les sources avec Neovim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La taille et l'opacité se règlent dans `config/kitty/kitty.conf`, les couleurs de Neovim dans `config/nvim/lua/framework/init.lua`. Kitty utilise Cascadia Mono et une opacité de 0,92 sur le blanc et le fond par défaut. Neovim utilise Catppuccin Latte avec un fond transparent. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
+Modifier les sources avec Neovim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La page **Terminal** règle la taille et l’opacité de Kitty. Les réglages de la page **Neovim** s’appliquent à l’ouverture suivante de l’éditeur sur la nouvelle génération. Kitty utilise Cascadia Mono et une opacité de 0,92 sur le blanc et le fond par défaut. Neovim utilise Catppuccin Latte avec un fond transparent. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
 
-La collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. Cette limite ne supprime aucune génération du profil. Surveiller la place avec `df -h /nix /boot` et la liste des générations avec `sudo nix-env --list-generations --profile /nix/var/nix/profiles/system`. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
+Par défaut, la collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. Cette limite ne supprime aucune génération du profil. Surveiller la place avec `df -h /nix /boot` et la liste des générations avec `sudo nix-env --list-generations --profile /nix/var/nix/profiles/system`. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
 
 Les profils Firefox, l’historique Bash, les sessions Zellij, l’historique de modifications Neovim, les images locales, les clés, les venv, les caches Cargo et les données Docker restent hors de Git. La publication Nixpkgs fixe les versions des outils système, y compris Rust. Les dépendances des projets suivent leurs propres fichiers de verrouillage. [Publication Nixpkgs utilisée](https://releases.nixos.org/nixos/26.11/nixos-26.11.2320.ff8c1669a92f/)

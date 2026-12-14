@@ -4,9 +4,56 @@
 
 Depuis la racine du dépôt Git, lancer `bash tests/quality.sh`. Le script compare le Nixpkgs du shell à `nixpkgs-channel` puis utilise un `nix-shell --pure` temporaire. Pour tester une autre copie de la publication, passer `NIX_PATH=nixpkgs=/chemin/vers/nixpkgs` devant la commande. Le premier passage peut télécharger des outils. Le profil installé reste inchangé.
 
-Les fichiers Nix suivis sont contrôlés par Statix, Deadnix et nixfmt. Ajouter les nouveaux fichiers à l’index pour les inclure. ShellCheck et shfmt couvrent les scripts Bash et POSIX, migration comprise. Luacheck et StyLua couvrent la configuration Neovim et ses tests. Le contrôle refuse l’ancien nom dans les chemins et le contenu des modules, des configurations actives et des exemples. Les commandes et paramètres de formatage figurent dans [le script](../tests/quality.sh). Relire les corrections avant de les commiter séparément.
+Les fichiers Nix suivis sont contrôlés par Statix, Deadnix et nixfmt. Ajouter les nouveaux fichiers à l’index pour les inclure. ShellCheck et shfmt couvrent les scripts Bash et POSIX, migration comprise. Luacheck et StyLua couvrent la configuration Neovim et ses tests. Ruff contrôle Python et son formatage dans `tools/` et `tests/settings/`. Le contrôle refuse l’ancien nom dans les chemins et le contenu des modules, des configurations actives et des exemples. Les commandes et paramètres de formatage figurent dans [le script](../tests/quality.sh). Relire les corrections avant de les commiter séparément.
 
 Le [rapport du 14 décembre](engineering-audit.md) précise les révisions et le matériel simulé. Les essais datés ci-dessous conservent leurs résultats historiques.
+
+## Framework Settings
+
+Exécuter depuis la racine du clone, avec le canal du dépôt et le compte ordinaire. Les deux premiers scripts ne requièrent pas de fichier matériel. Les commandes suivantes supposent le raccordement du clone à `/etc/nixos/configuration.nix`. Le test du profil complet attend les applications, touches et préférences par défaut. Pour tester une personnalisation, garder séparément une copie de référence avec les défauts.
+
+```bash
+bash tests/settings.sh
+bash tests/settings-generated.sh
+bash tests/quality.sh
+nixos-rebuild build
+bash tests/fresh-install.sh ./result
+./result/sw/bin/framework-settings --repo "$PWD" --read-only
+```
+
+`tests/settings.sh` utilise un shell temporaire avec pytest, pytest-asyncio, Textual, Pillow et Git. `tests/settings-generated.sh` construit les modèles natifs sur une copie avec des valeurs différentes puis exige le refus d’un délai invalide et d’un raccourci ambigu. Le test de profil ouvre aussi les deux commandes Neovim dans un vrai pseudo-terminal avec un buffer modifié. Cette dernière étape exige un utilisateur non privilégié.
+
+### Résultats du 14 décembre 2026
+
+| Contrôle exécuté | Résultat et portée |
+|---|---|
+| Contrat, stockage et UI | 44 tests pytest réussis. Migrations, types, brouillons, modification externe, écriture interrompue, import/export, archives et liens dangereux, réinitialisation, conflits, filtres, entrées directes et navigation Textual sans affichage. |
+| Git et erreurs | Commit ciblé sur un dépôt jetable avec un autre fichier déjà indexé, envoi vers un dépôt nu local, perte de connexion, reprise, divergence et historique. Échecs de construction, d’activation et de vérification simulés. |
+| Génération et qualité | Tests de rendu réussis avec vérification KDL par Zellij. Statix, Deadnix, nixfmt, shfmt, ShellCheck, Luacheck, StyLua et Ruff réussis. Le contrôle existant de `:Shortcuts` a détecté le libellé perdu de `yy`. Les descriptions d’origine ont été restaurées avant la dernière exécution. |
+| NixOS 26.11.2320.ff8c1669a92f | Matériel x86-64 de test, racine tmpfs. Dans QEMU hors ligne, deux réalisations de la dérivation standard ont donné `w4yqx0bsvirq74i60n12ddn90jjc5jn3-nixos-system-framework-26.11.2320.ff8c1669a92f`. Noyau, initrd, exécutable et données de la génération contrôlés. |
+| Construction depuis l’outil | `Operations.run("build")` a réellement appelé `nixos-rebuild build` sans sudo. Sur le banc hôte, seul le générateur du manuel NixOS est sérialisé pour fonctionner sans sockets Unix. Comparaison des fichiers de session avec la dérivation standard. |
+| Autre profil | Construction avec le nom `studio`, clavier français, verrou à douze minutes, thème et fond locaux, préférences éditeur et touches différentes, choix Windows et plusieurs outils retirés. Vérification du profil, de Zellij et de Neovim. |
+| Régressions | Profil vierge sans privilèges réussi, avec exemples C, C++, Rust, Python, tests de liens, Bash, écran verrouillé vérifié par configuration, IDE et les deux terminaux `:Settings`. Deux tests pytest de l’exemple Python et arrêt réel du débogueur dans le shell de projet. |
+| Sway, Kitty et Zellij | Session Wayland dans QEMU, sortie virtuelle, Kitty et Zellij réels. Sway a validé sa configuration. Lecture du panneau via Zellij et capture de la fenêtre. `j`, clic sur Bootloader, flèches et sortie par `q` vérifiés. Après le clic du pointeur virtuel, le test des flèches a nécessité de redonner le focus à la fenêtre Sway. |
+| Opérations privilégiées | Dans QEMU, profil nommé sur tmpfs et scripts d’activation inertes. Les commandes réelles `nixos-rebuild boot --store-path`, `switch --store-path` et `switch --rollback` ont sélectionné A, B puis A. Aucune activation du poste, écriture EFI réelle, suppression de génération ou mise à jour du canal système. |
+
+Les dix archives des sept nouveaux thèmes ont été récupérées et vérifiées. Quinze rendus Nix ont été construits en incluant les variantes et Minegrub. Les huit thèmes graphiques ont été chargés dans GRUB sous QEMU/OVMF, avec une ESP jetable et des entrées de test. Contrôles à 1024×768, 1280×800 et 1920×1080. La demande 2880×1920 a basculé en 1280×800. Le test a notamment révélé une collision FAT dans Particle et un menu hors écran dans Lain. Les variantes corrigées ont été rejouées.
+
+Six essais supplémentaires avec les options GRUB de la configuration finale ont abouti. Sous Minegrub, une entrée Windows de test a transmis le contrôle à un exécutable EFI témoin. Les sélections d’une génération précédente et de la plus ancienne ont donné les numéros attendus (41 et 35). Sous GRUB standard avec Windows préféré, le démarrage automatique a choisi le témoin lorsqu’il était présent, puis NixOS en son absence. Le rendu Marathon à 1920×1080 a montré les trois libellés courts en entier. Les menus d’essai utilisent des entrées factices et, pour les séquences interactives, un délai allongé. Ils n’ont démarré aucune installation Windows.
+
+### Mesures et revue finale
+
+Sur le banc x86-64, après arrêt des VM de test, lancement de la commande empaquetée en lecture seule sur `keybindings --app neovim` dans un pseudo-terminal de 112×32. Après une chauffe, médianes de neuf processus mesurées à l’apparition des identifiants de sélection dans le flux du terminal. Premier écran en 393 ms, passage de Project à GitPanel avec `j` en 31 ms, pic de mémoire résidente de 52 268 Kio. Avec la VM en activité, les mêmes médianes atteignaient 524 ms, 65 ms et 52 352 Kio. La mesure exclut le rendu physique de l’écran.
+
+Pour `nvim --headless +qa!`, deux chauffes puis 21 exécutions par version dans un dépôt vide. Avant intégration, médiane de 49,20 ms et pic résident médian de 17 624 Kio. Après, 48,06 ms et 17 920 Kio. La variation de durée reste trop faible face au bruit observé pour conclure à un gain. L’éditeur lit les valeurs rendues. Python et Textual ne sont lancés qu’à la demande.
+
+La relecture a porté sur les chemins de confiance, les permissions, les modes clavier, les paramètres conditionnels et la séparation entre rendu et interface. Les points à surveiller lors d’une mise à jour sont les titres produits par le générateur GRUB de NixOS, le format des archives amont, les règles communes aux validateurs Python et Nix et la disponibilité de `--store-path`. Les écritures du gestionnaire se coordonnent entre elles. Éviter d’éditer simultanément le JSON avec un outil externe qui ignore le verrou. Les opérations Git ne vérifient pas la sûreté du code d’un autre clone ou de ses hooks. La configuration doit rester de confiance.
+
+### Vérifications à refaire sur le poste
+
+- Comparer `framework-settings --read-only` à `/run/current-system/etc/framework/settings.json`. Tester une touche dans Kitty seul, dans Zellij puis dans Neovim. Contrôler une petite fenêtre, les accents et le clavier physique dans VirtualBox.
+- Avant déploiement, vérifier `videoinfo`, le montage de l’ESP, la place disponible et la présence du chargeur Microsoft. Après un déploiement décidé séparément, contrôler l’affichage natif du Framework, le défilement, le démarrage effectif des deux OS et une génération de secours.
+- Vérifier les droits sudo et le canal du poste. Tester la reprise de session, les éventuels profils XDG personnels et les ressources locales sauvegardées. Une réussite de construction ne certifie ni la session graphique ni le matériel.
 
 ## Vérifier une génération avec un compte vierge simulé
 

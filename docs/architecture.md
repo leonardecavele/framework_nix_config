@@ -7,10 +7,13 @@ Un poste, un point d’entrée et une version stable de NixOS. Depuis [configura
 | Chemin | Responsabilité et dépendances |
 |---|---|
 | `configuration.nix` | Imports, compte, groupes, réseau, pare-feu, locale, clavier console et version initiale du système. |
-| `modules/boot.nix` | GRUB UEFI, Minegrub figé, entrée Windows conditionnelle sur la même partition EFI et menu des générations produit par NixOS. Dépend du montage EFI de la machine. |
+| `settings/`, `modules/preferences.nix` | Contrat typé, préférences suivies et catalogue. Lecture et contrôle des valeurs à l’évaluation Nix. |
+| `modules/settings.nix` | Fournit `prefs`, les modèles rendus et le thème aux modules. Fournit la commande, publie le chemin du clone et l’instantané de la génération. |
+| `modules/grub-theme.nix`, `modules/theme-source.nix` | Sélection de la variante et récupération vérifiée à la construction. |
+| `modules/boot.nix` | GRUB UEFI, entrée Windows conditionnelle sur la même partition EFI et menu des générations produit par NixOS. Dépend du montage EFI de la machine. |
 | `modules/maintenance.nix` | Lit `nixpkgs-channel`, initialise le canal, compare la version évaluée et programme la collecte. Une mise à jour du fichier ne change pas les canaux existants. |
 | `modules/desktop.nix` | Démarrage de Sway sur TTY1, programmes graphiques, polkit, trousseau, PipeWire, énergie, polices, Firefox et valeur initiale du thème Feishin. |
-| `modules/session.nix` | Image Mars Express, démon awww, surveillance des sorties, inactivité et verrouillage. Utilise le paquet Sway et la cible de session fournis par NixOS. |
+| `modules/session.nix` | Fond choisi (Mars Express par défaut), démon awww, surveillance des sorties, inactivité et verrouillage. Utilise le paquet Sway et la cible de session fournis par NixOS. |
 | `modules/config-files.nix` | Liste des fichiers natifs XDG et création des liens manquants avant Sway. Une entrée désigne à la fois la source et sa destination relative. |
 | `migrations/rename-links.bash` | Migration réversible des liens de la génération antérieure au [renommage](migration.md#renommage-du-poste). La liste historique reste figée. Ajouter les nouveaux fichiers uniquement dans `modules/config-files.nix`. |
 | `modules/terminal.nix` | Outils en ligne de commande et Bash. Nix substitue les chemins de Git et fzf dans `config/bash/interactive.bash`. |
@@ -18,13 +21,37 @@ Un poste, un point d’entrée et une version stable de NixOS. Depuis [configura
 | `modules/editor.nix` | Wrapper Neovim, plugins, parseurs, serveurs, formateurs, Codex et Python privé de debugpy. Dépend des outils de développement et du presse-papiers Wayland. |
 | `examples/`, `tests/`, `docs/` | Projets minimaux et leurs shells, contrôles sur des copies jetables, guides et [résultats d’audit](engineering-audit.md). |
 
+## Préférences et dépendances
+
+[Framework Settings](settings.md) édite le même [fichier](../settings/preferences.json) que lit Nix. Le [schéma](../settings/schema.json) porte type, défaut, contraintes et métadonnées. Le JSON versionné contient les écarts. Une installation neuve fonctionne avec un objet `values` vide. Le [catalogue GRUB](../settings/themes.json) appartient au dépôt. Une importation personnelle est adressée par son empreinte et sauvegardée séparément.
+
+Dans [framework_settings](../tools/framework-settings/framework_settings), les dépendances vont des points d’entrée vers des composants indépendants de Textual.
+
+| Composants | Responsabilité |
+|---|---|
+| `model.py`, `bindings.py`, `resources.py` | Lecture et migration du contrat, contrôle des valeurs et conflits, validation et copie des ressources. |
+| `render.py`, `themes.py` | Construction Nix avec Python et Pillow. Développent les marqueurs explicites des modèles ou sélectionnent les fichiers amont. Aucun accès à la session utilisateur. |
+| `storage.py` | Une session possède l’instantané initial, les données enregistrées, le brouillon et les valeurs actives. Verrou du répertoire, comparaison du fichier et du contrat, écriture temporaire, synchronisation et remplacement atomique. |
+| `operations.py`, `vcs.py` | Commandes avec listes d’arguments, vérification du profil, journaux privés ou historique et publication Git limitée au fichier vérifié. |
+| `cli.py`, `ui.py`, `dialogs.py` | Entrées CLI, navigation, dialogues et confirmations Textual. Les opérations longues remontent leur résultat à l’interface. |
+
+Les paquets proviennent de Nixpkgs. Le rendu de construction partage la validation Python avec l’éditeur de préférences, sans importer Textual. Ni le bureau, ni la connexion, ni GRUB ne lancent le gestionnaire. Le répertoire XDG d’état garde les brouillons, journaux et la référence d’envoi en attente. Git conserve les anciennes préférences. La génération porte `/etc/framework/settings.json`, et `/etc/framework/repository` désigne le clone.
+
+### Étendre sans dupliquer les valeurs
+
+- **Réglage** — Ajouter `section.nom` dans `schema.json` avec `title`, `type`, `default`, bornes ou choix. Utiliser `advanced` ou `when` si nécessaire. Lire `prefs."desktop.lock"` dans un module Nix, `@desktop.gaps@` dans un modèle déclaré ou `vim.g.framework_settings` en Lua. Ne jamais injecter une commande libre. Tester un écart au défaut dans le résultat natif.
+- **Section** — Ajouter son identifiant anglais à `sections` et ses champs avec le même préfixe. La barre latérale et `--section` suivent le schéma. Regrouper les actions clavier par `app`, `category` et `mode`. Pour un nouveau type ou une migration, faire évoluer ensemble le lecteur Nix, le modèle, le dialogue et les tests des versions acceptées et refusées.
+- **Application** — Déclarer ses actions et leurs modes. Pour un vocabulaire différent, compléter `normalize`, `recorded`, `render` et les contextes de conflit dans `bindings.py`. Raccorder le modèle à `modules/settings.nix` et à son module de déploiement. Tester les alternatives et la suppression. Les raccourcis purement natifs portent `native`.
+- **Thème GRUB** — Examiner la source et sa licence, vérifier les octets et le SHA-256, renseigner version, auteur, aperçu, notes et archive dans `themes.json`. Réutiliser la variante `default` si possible. Limiter les particularités d’arborescence à `themes.py` et la sélection à `grub-theme.nix`. Tester le menu UEFI à deux et trois entrées, les générations et les modes réduits avant tout déploiement. Aucun script d’installation tiers.
+- **Retrait** — Migrer les clés enregistrées avant de retirer le consommateur et la définition. Une clé inconnue doit échouer explicitement. Les [contrôles](verification.md#framework-settings) couvrent le contrat, le rendu et le profil.
+
 ## De Git à la session
 
-Nix copie les sources déclarées de `config/` dans le store. La génération expose Sway dans `/etc/sway`, le JPEG dans `/etc/wallpapers` et les fichiers natifs dans `/etc/framework`. Le wrapper de Neovim ajoute directement `config/nvim` à son chemin de chargement. Modifier le dépôt ne modifie pas une session en cours.
+Nix rend les modèles de `config/` et copie les fichiers statiques déclarés dans le store. La génération expose Sway dans `/etc/sway`, le fond sélectionné dans `/etc/wallpapers` et les fichiers natifs dans `/etc/framework`. Le wrapper de Neovim ajoute directement `config/nvim` à son chemin de chargement. Modifier le dépôt ne modifie pas une session en cours.
 
 À la connexion, Bash migre les anciens liens gérés puis crée les liens absents sous `$XDG_CONFIG_HOME` ou `~/.config`. Il signale chaque cible différente et conserve les fichiers personnels, y compris les liens cassés. Un lien normal pointe vers `/etc/framework` et suit donc la génération active. Après retrait d’une application, vérifier les anciens liens avant toute suppression manuelle. La session automatique de TTY1 impose le profil Sway système pour conserver son intégration à systemd.
 
-Sway inclut `/etc/sway/config.d/nixos.conf`, qui transmet l’environnement au gestionnaire utilisateur. La cible `sway-session.target` démarre le fond et `swayidle`. Le signal de disponibilité d’awww précède l’application du fond. Le script `watch-outputs.sh` écoute les changements d’écran jusqu’à la déconnexion et demande le même chargement. Le verrou manuel, le délai de dix minutes et la veille utilisent tous `swaylock.service`. Le verrou reste indépendant du processus qui observe l’inactivité. Pour diagnostiquer une panne, comparer `systemctl --user status` et `journalctl --user -b -u nom.service` avec les [contrôles de session](verification.md#fond-et-verrouillage).
+Sway inclut `/etc/sway/config.d/nixos.conf`, qui transmet l’environnement au gestionnaire utilisateur. La cible `sway-session.target` démarre le fond et `swayidle`. Le signal de disponibilité d’awww précède l’application du fond. Le script `watch-outputs.sh` écoute les changements d’écran jusqu’à la déconnexion et demande le même chargement. Le verrou manuel, le délai de dix minutes par défaut et la veille utilisent tous `swaylock.service`. Le verrou reste indépendant du processus qui observe l’inactivité. Pour diagnostiquer une panne, comparer `systemctl --user status` et `journalctl --user -b -u nom.service` avec les [contrôles de session](verification.md#fond-et-verrouillage).
 
 ## Neovim
 
@@ -32,6 +59,7 @@ Les noms suivants se trouvent dans `config/nvim/lua/framework/`. Le chargement c
 
 | Point d’entrée | Flux et durée de vie |
 |---|---|
+| `keys.lua` | Applique les touches du schéma et les alias des touches de fonction transmis par Zellij. `:Settings` ouvre la même commande que le terminal. |
 | `init.lua`, `workspace.lua` | Apparence, recherches fzf-lua, commandes et raccourcis des panneaux. Les panneaux coûteux se chargent à l’ouverture. `shortcuts.lua` interroge les mappings actifs et complète les commandes natives et locales aux plugins. |
 | `project.lua`, `buffers.lua` | La dernière fenêtre source et le dernier fichier appartiennent à l’onglet Vim. Les panneaux utilisent ce contexte. La barre représente les buffers de fichiers, indépendamment des onglets. |
 | `tree.lua`, `terminal.lua` | Neo-tree délègue les opérations au plugin et les références aux serveurs compatibles. Le shell, Lazygit et Codex ont chacun un terminal par onglet et racine. Masquer conserve le processus. Sa sortie libère la référence. |

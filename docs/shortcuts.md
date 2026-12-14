@@ -2,6 +2,23 @@
 
 `Super` est la touche Windows du clavier. Dans la VM, vérifier que l'hôte la transmet. `h j k l` signifient gauche, bas, haut, droite. Les combinaisons avec `+` sont simultanées. Les séquences « puis » se tapent dans l'ordre.
 
+## Framework Settings
+
+Les tableaux de ce guide indiquent les défauts. `framework-settings --section keybindings` affiche les raccourcis enregistrés, les valeurs de la génération active et leurs éventuelles différences. Ajouter `--app sway` ou `--app neovim` pour cibler une application. `--read-only` limite à la consultation. Dans Neovim, `:Settings` ouvre la section de l’éditeur, `:Settings keybindings` édite ses touches et `:Shortcuts` interroge les mappings effectivement chargés, y compris ceux du buffer.
+
+Utiliser `/` pour chercher un nom ou une combinaison, `F4` pour filtrer et `Entrée` pour ouvrir une action. **Record** remplace la combinaison, **Add key** ajoute une alternative. La saisie accepte jusqu’à six touches ou séquences séparées par des virgules. Vider une action facultative la désactive. `F3` → **Reset one setting** rétablit la valeur déclarée. Pour enregistrer, construire et appliquer, suivre [le guide](settings.md).
+
+| Application | Exemple de saisie |
+|---|---|
+| Sway | `Super+o, Super+Shift+o`. Saisir manuellement les touches déjà captées par le bureau. |
+| Kitty, Zellij | `Ctrl+Shift+p` dans Kitty, `Ctrl+b` pour un préfixe Zellij. Vérifier le mode concerné. |
+| Bash | `Alt+r` ou `Ctrl+lettre` pour les actions Readline prises en charge en mode Emacs. |
+| Neovim | `<leader>re`, `gd`, `<M-1>`, `<S-F6>`. `<leader>` vaut Espace. Les séquences se saisissent à la main. |
+
+Les doublons configurables qui se chevauchent dans un même mode sont bloqués. Les interceptions probables par Sway, Kitty ou Zellij, les touches Vim usuelles et certains encodages ambigus donnent lieu à un avertissement. Bash et Neovim ne lisent pas simultanément la même entrée. Les touches natives signalées en lecture seule et les commandes internes des panneaux ne sont pas toutes configurables.
+
+Le détecteur ne connaît pas les raccourcis de l’hôte VirtualBox, tous les alias du terminal, les dispositions physiques ou les plugins chargés à la demande. Après déploiement, tester dans une nouvelle session. Vérifier la touche reçue avec `Ctrl+v` puis la combinaison dans Bash, ou `:echo keytrans(getcharstr())` dans Neovim, et examiner `:verbose nmap`. Conserver un accès TTY.
+
 ## Sway — fenêtres, écrans et secours
 
 | Action | Touches |
