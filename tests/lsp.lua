@@ -59,6 +59,15 @@ local function check()
       if vim.fs.basename(path):match("^answer%.") then return true end
     end
   end)
+  local references = vim.tbl_extend("force", params, { context = { includeDeclaration = false } })
+  await("Find usages missed the example call", function()
+    local result = request(client, "textDocument/references", references)
+    for _, location in ipairs(type(result) == "table" and result or {}) do
+      if location.uri == params.textDocument.uri and location.range.start.line == params.position.line then
+        return true
+      end
+    end
+  end)
   local window = vim.api.nvim_get_current_win()
   local preview = vim.fn.maparg(" pd", "n", false, true).callback
   preview()
