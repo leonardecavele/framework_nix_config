@@ -222,3 +222,11 @@ def test_recording_preserves_modifiers() -> None:
     with pytest.raises(ValueError, match="Super"):
         bindings.recorded("neovim", "super+f6")
     assert bindings.recorded("neovim", "shift+f6") == "<S-F6>"
+    assert bindings.recorded("neovim", "G") == "G"
+    assert bindings.recorded("neovim", "ctrl+slash") == "<C-/>"
+    assert bindings.recorded("neovim", "right_square_bracket") == "]"
+    assert bindings.recorded("sway", "super+J") == "Super+Shift+j"
+    with pytest.raises(ValueError):
+        bindings.recorded("bash", "G")
+    with pytest.raises(ValueError):
+        bindings.normalize("zellij", "Ctrl+plus")

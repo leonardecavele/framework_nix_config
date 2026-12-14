@@ -23,6 +23,9 @@ ALIASES = {
     "cr": "Return",
     "bs": "BackSpace",
     "esc": "Escape",
+    "slash": "/",
+    "left_square_bracket": "[",
+    "right_square_bracket": "]",
     "bracketleft": "[",
     "bracketright": "]",
     "minus": "-",
@@ -48,7 +51,7 @@ def chord(key: str) -> str:
         base = char.upper()
     if re.fullmatch("[a-zA-Z0-9]", char) or char in ("[", "]", "/"):
         base = char.lower()
-    if not base:
+    if not base or (mods and base == "+"):
         raise ValueError(f"Unsupported key {key!r}")
     return "+".join([m for m in MODS if m in mods] + [base])
 
@@ -56,6 +59,8 @@ def chord(key: str) -> str:
 def normalize(app: str, key: str) -> str:
     """Canonical comparison form. Vim sequences are case-sensitive."""
     if app == "neovim":
+        if key in ("+", "-", "/"):
+            return key
         if re.fullmatch(r"(?:<leader>)?[a-zA-Z0-9?[\]]{1,5}", key):
             if key.startswith("<leader>"):
                 return "Space " + key[8:]
@@ -98,8 +103,14 @@ def normalize(app: str, key: str) -> str:
 
 
 def recorded(app: str, event: str) -> str:
-    key = chord(event)
+    # Textual sends a printable capital as "G", without an explicit shift prefix.
+    *prefix, char = event.split("+")
+    if re.fullmatch("[A-Z]", char) and "shift" not in prefix:
+        prefix.append("shift")
+    key = chord("+".join([*prefix, char]))
     if app == "neovim":
+        if key == "+":
+            return key
         *mods, base = key.split("+")
         if "Super" in mods:
             raise ValueError("Super is handled outside the terminal")
