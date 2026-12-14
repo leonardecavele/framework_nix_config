@@ -25,6 +25,7 @@ function M.resolve(config, root, file)
   end
   cfg.args = cfg.args or {}
   assert(vim.islist(cfg.args), "Use a JSON array for args")
+  if cfg.env and not next(cfg.env) then cfg.env = nil end
   local build
   if cfg.preLaunchTask then
     local json = table.concat(vim.fn.readfile(root .. "/.vscode/tasks.json"), "\n")

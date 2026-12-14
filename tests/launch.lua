@@ -15,6 +15,8 @@ local function check()
   fn.writefile({ vim.json.encode({ configurations = { config } }) }, root .. "/.vscode/launch.json")
   fn.writefile({ vim.json.encode({ tasks = { task } }) }, root .. "/.vscode/tasks.json")
   vim.cmd.edit(root .. "/src/run.py")
+  local empty = runner.resolve({ type = "gdb", env = vim.empty_dict() }, root, api.nvim_buf_get_name(0))
+  assert(empty.env == nil, "Empty launch environment must be omitted")
   local select = vim.ui.select
   vim.ui.select = function(items, _, cb)
     assert(items[1].name == "Fixture", "Launch configuration missing")

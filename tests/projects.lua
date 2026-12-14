@@ -28,6 +28,16 @@ local function check()
     assert(vim.fn.search("positive(", "w") > 0)
   end
   local tests = require("devbook.tests")
+  if ft == "c" or ft == "cpp" then
+    -- Check the launch payload even on builders that cannot trace a process.
+    local dap, launch = require("dap"), nil
+    local run = dap.run
+    dap.run = function(payload) launch = payload end
+    vim.cmd.TestDebug()
+    dap.run = run
+    assert(launch and launch.type == "gdb" and launch.program == root .. "/" .. program)
+    assert(launch.env == nil, "GDB must inherit the environment for ordinary CTest cases")
+  end
   for _, scope in ipairs({ "Nearest", "File", "Suite" }) do
     vim.cmd("Test" .. scope)
     assert(tests.job, "No test job " .. scope)

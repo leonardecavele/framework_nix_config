@@ -182,17 +182,19 @@ local function ctest(scope, file)
   if scope == "Suite" then return run(argv) end
   local function execute(cases)
     if scope == "Debug" then
-      local test, cwd, env = cases[1], dir, {}
+      local test, cwd, env = cases[1], dir, nil
       if not test.command then return vim.notify("Build the test executable first") end
       for _, prop in ipairs(test.properties) do
         if prop.name == "WORKING_DIRECTORY" then cwd = prop.value end
         if prop.name == "ENVIRONMENT" then
           for _, setting in ipairs(prop.value) do
             local key, value = setting:match("^([^=]+)=(.*)$")
+            env = env or {}
             env[key] = value
           end
         end
       end
+      -- Omit env unless CTest sets it. An empty Lua table encodes as [] and GDB rejects it.
       return debug("gdb", test.command[1], vim.list_slice(test.command, 2), cwd, { env = env })
     end
     local patterns = vim.tbl_map(function(t) return (t.name:gsub("([%.%+%*%?%^%$%(%)%[%]%|\\])", "\\%1")) end, cases)
