@@ -25,9 +25,9 @@ Le même script teste les valeurs Git de la génération, les états de l’invi
 
 Pour contrôler les bibliothèques des shells de projet, lancer `nix-shell --pure --run 'pkg-config --modversion zlib'` dans `examples/c`, avec `openssl` dans `examples/rust` et `sqlite3` dans `examples/python`. Les paquets propres à ces environnements peuvent être téléchargés à la première ouverture.
 
-## Résultats obtenus sur la configuration du dépôt
+## Résultats historiques des 12 et 13 décembre 2026
 
-L’[audit technique](audit.md) distingue les contrôles de la révision actuelle, les mesures comparatives et les limites du banc. La double construction standard du tableau concerne l’audit initial. Les essais à deux écrans et le changement de résolution ci-dessous proviennent de la mise en place initiale du fond.
+L’[audit initial](audit.md) détaille les mesures et les limites de ces essais. Les corrections suivantes et la nouvelle révision Nixpkgs sont décrites dans le [rapport du 14 décembre](engineering-audit.md). La double construction standard du tableau concerne l’audit initial. Les essais à deux écrans et le changement de résolution ci-dessous proviennent de la mise en place initiale du fond.
 
 | Essai exécuté | Résultat et portée |
 |---|---|
