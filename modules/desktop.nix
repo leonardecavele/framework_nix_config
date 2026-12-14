@@ -1,7 +1,5 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 let
-  swayRunning = "${config.programs.sway.package}/bin/swaymsg -q -t get_version";
-  lock = "${pkgs.systemd}/bin/systemctl --user start swaylock.service";
   # FS_GENERAL_THEME is web-only. Change the desktop default before user settings are loaded.
   feishin = pkgs.feishin.overrideAttrs (old: {
     postPatch = old.postPatch + ''
@@ -9,11 +7,6 @@ let
         --replace-fail 'theme: AppTheme.DEFAULT_DARK,' 'theme: AppTheme.DEFAULT_LIGHT,'
     '';
   });
-  wallpaper = pkgs.fetchurl {
-    name = "mars-express.jpg";
-    url = "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg";
-    sha256 = "5b666055a586663c5d3f1b5f1f09364081d0ecf855ed66ac3908357f25578694";
-  };
   vimium = pkgs.fetchurl {
     name = "vimium-2.4.2.xpi";
     url = "https://addons.mozilla.org/firefox/downloads/file/4717567/vimium_ff-2.4.2.xpi";
@@ -31,7 +24,6 @@ in
   };
   environment.etc."devbook/sway/place-browser.sh".source = ../config/sway/place-browser.sh;
   environment.etc."sway/config".source = ../config/sway/config;
-  environment.etc."wallpapers/mars-express.jpg".source = wallpaper;
   programs.bash.loginShellInit = ''
     case $- in
       *i*)
@@ -95,47 +87,6 @@ in
     policies.ExtensionSettings."{d7742d87-e61d-4b78-b8a1-b469842139fa}" = {
       installation_mode = "normal_installed";
       install_url = "file://${vimium}";
-    };
-  };
-
-  # Keep the active lock alive if the idle watcher is restarted.
-  systemd.user.services.swaylock = {
-    description = "Lock the Sway session";
-    partOf = [ "sway-session.target" ];
-    serviceConfig = {
-      # --daemonize returns only once the compositor has locked the session.
-      Type = "forking";
-      ExecStart = "${pkgs.swaylock}/bin/swaylock --daemonize --config /etc/devbook/swaylock/config";
-    };
-  };
-
-  systemd.user.services.swayidle = {
-    description = "Lock Sway after ten minutes or before sleep";
-    wantedBy = [ "sway-session.target" ];
-    partOf = [ "sway-session.target" ];
-    serviceConfig = {
-      ExecCondition = swayRunning;
-      ExecStart = "${pkgs.swayidle}/bin/swayidle -w timeout 600 '${lock}' before-sleep '${lock}'";
-      Restart = "always";
-      RestartSec = 2;
-    };
-  };
-
-  systemd.user.services.wallpaper = {
-    description = "Mars Express wallpaper";
-    wantedBy = [ "sway-session.target" ];
-    partOf = [ "sway-session.target" ];
-    path = [ pkgs.awww ];
-    serviceConfig = {
-      # A crashed compositor can leave sway-session.target active.
-      ExecCondition = swayRunning;
-      # awww-daemon signals READY=1 once its Wayland connection and socket exist.
-      Type = "notify";
-      ExecStart = "${pkgs.awww}/bin/awww-daemon --layer background --no-cache";
-      ExecStartPost = "${pkgs.awww}/bin/awww img --resize crop --transition-type none ${wallpaper}";
-      TimeoutStartSec = 30;
-      Restart = "on-failure";
-      RestartSec = 2;
     };
   };
 }
