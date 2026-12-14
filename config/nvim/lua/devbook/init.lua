@@ -71,8 +71,12 @@ if vim.env.ZELLIJ then
     end, { desc = "Windows: Focus window or Zellij pane " .. direction })
   end
 end
-map("n", "<leader>ff", "<cmd>FzfLua files<CR>", { desc = "Search: Find files" })
-map("n", "<leader>fg", "<cmd>FzfLua live_grep<CR>", { desc = "Search: Search project text" })
+map("n", "<leader>ff", function()
+  require("fzf-lua").files({ cwd = require("devbook.project").root() })
+end, { desc = "Search: Find files" })
+map("n", "<leader>fg", function()
+  require("fzf-lua").live_grep({ cwd = require("devbook.project").root() })
+end, { desc = "Search: Search project text" })
 map("n", "<leader>fb", "<cmd>FzfLua buffers<CR>", { desc = "Search: Find buffer" })
 map("n", "<leader>fs", "<cmd>FzfLua lsp_live_workspace_symbols<CR>", { desc = "Search: Find project symbol" })
 vim.api.nvim_create_user_command("Shortcuts", function()

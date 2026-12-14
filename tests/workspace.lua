@@ -29,6 +29,16 @@ local function check()
   vim.cmd.edit(a)
   local buf = api.nvim_get_current_buf()
   assert(require("devbook.project").root() == root)
+  vim.cmd.tcd(root .. "/a")
+  local fzf, seen = package.loaded["fzf-lua"], {}
+  package.loaded["fzf-lua"] = {
+    files = function(opts) seen.files = opts.cwd end,
+    live_grep = function(opts) seen.grep = opts.cwd end,
+  }
+  for _, key in ipairs({ " ff", " fg" }) do fn.maparg(key, "n", false, true).callback() end
+  package.loaded["fzf-lua"] = fzf
+  assert(seen.files == root and seen.grep == root, "Fzf searched only the current subdirectory")
+  vim.cmd.tcd(root)
   vim.cmd.vsplit(b)
   local other = api.nvim_get_current_buf()
   local tabs = require("devbook.buffers")
@@ -66,6 +76,16 @@ local function check()
   assert(api.nvim_buf_is_valid(other) and tabs.line():find("src.txt +", 1, true))
 
   local replace = require("devbook.replace")
+  -- One line can expand to megabytes of duplicate quickfix text, even below 5000 hits.
+  local notify, warning = vim.notify, nil
+  fn.writefile({ string.rep("x", 3000) }, root .. "/large.txt")
+  vim.notify = function(message)
+    if tostring(message):find("Narrow the search", 1, true) then warning = true else notify(message) end
+  end
+  replace.search(root, "x", "y", "txt", ".", function() error("Oversized preview accepted") end)
+  wait("preview size limit", function() return warning end)
+  vim.notify = notify
+  fn.delete(root .. "/large.txt")
   local matches
   replace.search(root, "(?i)id([0-9])", "item$1", "txt", ".", function(list) matches = list end)
   wait("regex, case and Git ignores", function() return matches and #matches == 3 end)
