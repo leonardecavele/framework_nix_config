@@ -3,7 +3,15 @@
   directory ? ../settings,
 }:
 let
-  read = file: builtins.fromJSON (builtins.readFile (directory + "/${file}.json"));
+  read =
+    file:
+    let
+      name = file + ".json";
+    in
+    assert lib.assertMsg (
+      (builtins.readDir directory).${name} or null == "regular"
+    ) "Expected a regular settings file: ${name}";
+    builtins.fromJSON (builtins.readFile (directory + "/${name}"));
   schema = read "schema";
   document = read "preferences";
   catalog = read "themes";

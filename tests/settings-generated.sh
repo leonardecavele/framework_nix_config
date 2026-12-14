@@ -60,4 +60,10 @@ if build >"$tmp/bad" 2>&1 || ! grep -q 'also used by' "$tmp/bad"; then
   cat "$tmp/bad" >&2
   exit 1
 fi
+mv "$prefs" "$tmp/overrides.json"
+ln -s "$tmp/overrides.json" "$prefs"
+if build >"$tmp/bad" 2>&1 || ! grep -q 'Expected a regular settings file: preferences.json' "$tmp/bad"; then
+  cat "$tmp/bad" >&2
+  exit 1
+fi
 echo 'Generated preference and validation checks passed'
