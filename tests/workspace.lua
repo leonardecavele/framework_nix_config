@@ -116,6 +116,24 @@ local function check()
   end)
   vim.notify = notify
   fn.delete(root .. "/large.txt")
+  -- Simulate a pipe error after rg has already returned a valid prefix.
+  local system, partial, aborted = vim.system, false, false
+  vim.system = function(_, opts, done)
+    opts.stdout("broken search stream")
+    done({ code = 0, signal = 0 })
+  end
+  vim.notify = function(message)
+    aborted = message == "broken search stream"
+  end
+  replace.search(root, "x", "y", "txt", ".", function()
+    partial = true
+  end)
+  vim.system = system
+  wait("read error", function()
+    return aborted
+  end)
+  vim.notify = notify
+  assert(not partial, "Published an incomplete search")
   local matches
   replace.search(root, "(?i)id([0-9])", "item$1", "txt", ".", function(list)
     matches = list

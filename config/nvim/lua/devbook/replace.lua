@@ -47,9 +47,13 @@ function M.search(root, pattern, replacement, kind, directory, callback)
     vim.list_extend(args, { "--type=" .. kind })
   end
   vim.list_extend(args, { "--", pattern, "." })
-  local chunks, size, process = {}, 0, nil
+  local chunks, size = {}, 0
+  local process, read_error
   local function collect(err, data)
-    if err or not data or size > max_bytes then
+    if err then
+      read_error = err
+    end
+    if not data or read_error or size > max_bytes then
       return
     end
     size = size + #data
@@ -65,6 +69,9 @@ function M.search(root, pattern, replacement, kind, directory, callback)
     vim.schedule_wrap(function(job)
       if size > max_bytes then
         return vim.notify(narrow, vim.log.levels.WARN)
+      end
+      if read_error or job.signal ~= 0 then
+        return vim.notify(read_error or "Search interrupted. Search again.", vim.log.levels.WARN)
       end
       job.stdout = table.concat(chunks)
       local ok, matches = pcall(parse, job, dir)
