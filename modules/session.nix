@@ -13,45 +13,47 @@ in
   environment.etc."wallpapers/mars-express.jpg".source = wallpaper;
   environment.etc."devbook/sway/watch-outputs.sh".source = ../config/sway/watch-outputs.sh;
 
-  # Keep the active lock alive if the idle watcher is restarted.
-  systemd.user.services.swaylock = {
-    description = "Lock the Sway session";
-    partOf = [ "sway-session.target" ];
-    serviceConfig = {
-      # --daemonize returns only once the compositor has locked the session.
-      Type = "forking";
-      ExecStart = "${pkgs.swaylock}/bin/swaylock --daemonize --config /etc/devbook/swaylock/config";
+  systemd.user.services = {
+    # Keep the active lock alive if the idle watcher is restarted.
+    swaylock = {
+      description = "Lock the Sway session";
+      partOf = [ "sway-session.target" ];
+      serviceConfig = {
+        # --daemonize returns only once the compositor has locked the session.
+        Type = "forking";
+        ExecStart = "${pkgs.swaylock}/bin/swaylock --daemonize --config /etc/devbook/swaylock/config";
+      };
     };
-  };
 
-  systemd.user.services.swayidle = {
-    description = "Lock Sway after ten minutes or before sleep";
-    wantedBy = [ "sway-session.target" ];
-    partOf = [ "sway-session.target" ];
-    serviceConfig = {
-      ExecCondition = swayRunning;
-      ExecStart = "${pkgs.swayidle}/bin/swayidle -w timeout 600 '${lock}' before-sleep '${lock}'";
-      Restart = "always";
-      RestartSec = 2;
+    swayidle = {
+      description = "Lock Sway after ten minutes or before sleep";
+      wantedBy = [ "sway-session.target" ];
+      partOf = [ "sway-session.target" ];
+      serviceConfig = {
+        ExecCondition = swayRunning;
+        ExecStart = "${pkgs.swayidle}/bin/swayidle -w timeout 600 '${lock}' before-sleep '${lock}'";
+        Restart = "always";
+        RestartSec = 2;
+      };
     };
-  };
 
-  systemd.user.services.wallpaper = {
-    description = "Mars Express wallpaper";
-    wantedBy = [ "sway-session.target" ];
-    partOf = [ "sway-session.target" ];
-    path = [ pkgs.awww ];
-    serviceConfig = {
-      # A crashed compositor can leave sway-session.target active.
-      ExecCondition = swayRunning;
-      # awww-daemon signals READY=1 once its Wayland connection and socket exist.
-      Type = "notify";
-      ExecStart = "${pkgs.awww}/bin/awww-daemon --layer background --no-cache";
-      ExecStartPost = applyWallpaper;
-      ExecReload = applyWallpaper;
-      TimeoutStartSec = 30;
-      Restart = "on-failure";
-      RestartSec = 2;
+    wallpaper = {
+      description = "Mars Express wallpaper";
+      wantedBy = [ "sway-session.target" ];
+      partOf = [ "sway-session.target" ];
+      path = [ pkgs.awww ];
+      serviceConfig = {
+        # A crashed compositor can leave sway-session.target active.
+        ExecCondition = swayRunning;
+        # awww-daemon signals READY=1 once its Wayland connection and socket exist.
+        Type = "notify";
+        ExecStart = "${pkgs.awww}/bin/awww-daemon --layer background --no-cache";
+        ExecStartPost = applyWallpaper;
+        ExecReload = applyWallpaper;
+        TimeoutStartSec = 30;
+        Restart = "on-failure";
+        RestartSec = 2;
+      };
     };
   };
 }

@@ -11,9 +11,11 @@
     ./modules/maintenance.nix
   ];
 
-  networking.hostName = "devbook";
-  networking.networkmanager.enable = true;
-  networking.firewall.enable = true;
+  networking = {
+    hostName = "devbook";
+    networkmanager.enable = true;
+    firewall.enable = true;
+  };
 
   time.timeZone = "Europe/Paris";
   i18n.defaultLocale = "en_US.UTF-8";
