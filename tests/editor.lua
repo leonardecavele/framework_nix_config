@@ -54,7 +54,7 @@ local function check_interface()
     assert(vim.fn.maparg(key, "n"):find(command, 1, true), key)
   end
   local jobstart, job = vim.fn.jobstart
-  vim.fn.jobstart = function(argv, opts) job = { argv, opts } end
+  vim.fn.jobstart = function(argv, opts) job = { argv, opts }; return 1 end
   local project = vim.fn.tempname()
   vim.fn.mkdir(project .. "/.git", "p")
   vim.fn.mkdir(project .. "/src")

@@ -21,23 +21,7 @@ local function launch(task, args)
       range
     )
   end
-  vim.cmd("botright vnew")
-  local buf = vim.api.nvim_get_current_buf()
-  vim.b[buf].devbook_panel = "codex"
-  vim.fn.jobstart(argv, {
-    term = true,
-    cwd = cwd,
-    on_exit = function(_, code)
-      if code == 0 then
-        vim.schedule(function()
-          if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == "terminal" then
-            vim.api.nvim_buf_delete(buf, {})
-          end
-        end)
-      end
-    end,
-  })
-  vim.cmd.startinsert()
+  require("devbook.terminal").toggle("codex", argv, cwd)
 end
 
 local function command(name, key, description, task)

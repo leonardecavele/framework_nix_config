@@ -21,7 +21,7 @@ action("Project", { "<M-1>", "<leader>op" }, function() require("devbook.tree").
   "Project: Toggle file tree")
 action("GitPanel", { "<M-9>", "<leader>gg" }, require("devbook.terminal").git, "Git: Lazygit, stage and commit")
 action("Terminal", { "<M-F12>", "<leader>ot" }, function()
-  require("devbook.terminal").terminal("devbook_shell", { vim.o.shell }, project.root())
+  require("devbook.terminal").toggle("devbook_shell", { vim.o.shell }, project.root())
 end, "Terminal: Toggle project shell")
 vim.keymap.set("n", "<M-5>", "<cmd>lua require('dapui').toggle()<CR>", { desc = "DAP: Toggle debugger panels" })
 for key, name in pairs({ ["<M-F12>"] = "Terminal", ["<M-9>"] = "GitPanel" }) do
