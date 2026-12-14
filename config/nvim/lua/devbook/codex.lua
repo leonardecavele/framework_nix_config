@@ -15,11 +15,12 @@ local function launch(task, args)
     end
     local path = vim.fs.relpath(cwd, file) or file
     local range = args.range > 0 and (" lines %d-%d"):format(args.line1, args.line2) or ""
-    argv[#argv + 1] = ("%s in file %s%s. Do not edit files. Show proposed changes as a diff."):format(
+    argv[#argv + 1] = ("%s in file %s%s. Do not edit files."):format(
       task or "Review the selected code",
       vim.json.encode(path),
       range
     )
+
   end
   require("devbook.terminal").toggle("codex", argv, cwd)
 end
@@ -40,6 +41,24 @@ local function command(name, key, description, task)
 end
 command("Codex", "c", "Open Codex")
 command("CodexExplain", "e", "Codex explain code", "Explain the code")
-command("CodexFix", "f", "Codex suggest corrections", "Suggest corrections")
+command("CodexFix", "f", "Codex suggest corrections", "Suggest corrections and include the exact replacement in a code block for the requested lines")
 command("CodexDoc", "d", "Codex suggest docstrings", "Propose docstrings or documentation comments")
 command("CodexReview", "r", "Codex review code", "Review correctness, risks and missing tests")
+
+-- A deliberately narrow handoff from the terminal. The user chooses both
+-- endpoints and the register. A proposal is never interpreted as a command.
+vim.api.nvim_create_user_command("CodexPreview", function(args)
+  if args.range == 0 or not args.args:match("^[a-z0+]$") or vim.bo.buftype ~= "" then
+    return vim.notify("Select lines and use :'<,'>CodexPreview a (register a-z, 0 or +)", vim.log.levels.WARN)
+  end
+  local lines = vim.fn.getreg(args.args, 1, true)
+  if #lines == 0 then return vim.notify("Empty register", vim.log.levels.WARN) end
+  local change = {
+    range = {
+      start = { line = args.line1 - 1, character = 0 },
+      ["end"] = { line = args.line2 - 1, character = #vim.fn.getline(args.line2) },
+    },
+    newText = table.concat(lines, "\n"),
+  }
+  require("devbook.review").offer({ changes = { [vim.uri_from_bufnr(0)] = { change } } }, "utf-8")
+end, { range = true, nargs = 1, desc = "Preview a literal replacement from a register" })
