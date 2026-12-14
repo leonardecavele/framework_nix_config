@@ -7,9 +7,11 @@ let
     url = "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg";
     sha256 = "5b666055a586663c5d3f1b5f1f09364081d0ecf855ed66ac3908357f25578694";
   };
+  applyWallpaper = "${pkgs.awww}/bin/awww img --resize crop --transition-type none ${wallpaper}";
 in
 {
   environment.etc."wallpapers/mars-express.jpg".source = wallpaper;
+  environment.etc."devbook/sway/watch-outputs.sh".source = ../config/sway/watch-outputs.sh;
 
   # Keep the active lock alive if the idle watcher is restarted.
   systemd.user.services.swaylock = {
@@ -45,7 +47,8 @@ in
       # awww-daemon signals READY=1 once its Wayland connection and socket exist.
       Type = "notify";
       ExecStart = "${pkgs.awww}/bin/awww-daemon --layer background --no-cache";
-      ExecStartPost = "${pkgs.awww}/bin/awww img --resize crop --transition-type none ${wallpaper}";
+      ExecStartPost = applyWallpaper;
+      ExecReload = applyWallpaper;
       TimeoutStartSec = 30;
       Restart = "on-failure";
       RestartSec = 2;
