@@ -42,7 +42,7 @@ local function output(lines)
   vim.bo[M.buf].modifiable = false
 end
 
-local function run(argv, on_success)
+local function run(ctx, argv, on_success)
   if not M.buf or not api.nvim_buf_is_valid(M.buf) then
     M.buf = api.nvim_create_buf(false, true)
     vim.b[M.buf].devbook_panel = "tests"
@@ -54,7 +54,7 @@ local function run(argv, on_success)
   if vim.fn.bufwinid(M.buf) < 0 then M.toggle() end
   local heading = table.concat(argv, " ")
   output({ "Running | " .. heading })
-  M.code = nil
+  M.root, M.ctest, M.code = ctx.root, ctx.ctest, nil
   M.job = vim.system(argv, { cwd = M.root, text = true }, vim.schedule_wrap(function(res)
     M.code, M.job = res.code, nil
     local lines = { "Exit " .. res.code .. " | " .. heading }
@@ -102,25 +102,25 @@ local function names(lang)
   return found, nearest or found[1]
 end
 
-local function python(scope, file)
-  local interpreter = require("devbook.python")(M.root)
+local function python(ctx, scope, file)
+  local interpreter = require("devbook.python")(ctx.root)
   local args = { "--tb=short", "--color=no" }
   if scope ~= "Suite" then
     if scope ~= "File" then file = file .. "::" .. select(2, names("python")) end
     table.insert(args, file)
   end
   if scope == "Debug" then
-    debug("python", nil, args, M.root, { module = "pytest", pythonPath = interpreter, console = "internalConsole" })
+    debug("python", nil, args, ctx.root, { module = "pytest", pythonPath = interpreter, console = "internalConsole" })
   else
-    run(vim.list_extend({ interpreter, "-m", "pytest" }, args))
+    run(ctx, vim.list_extend({ interpreter, "-m", "pytest" }, args))
   end
 end
 
-local function rust(scope, file)
+local function rust(ctx, scope, file)
   local argv = { "cargo", "test" }
-  if scope == "Suite" then return run(argv) end
+  if scope == "Suite" then return run(ctx, argv) end
   local all, nearest = names("rust")
-  local relative = vim.fs.relpath(M.root, file)
+  local relative = vim.fs.relpath(ctx.root, file)
   local integration = relative:match("^tests/([^/]+)%.rs$")
   local prefix = ""
   if integration then
@@ -134,9 +134,9 @@ local function rust(scope, file)
   for _, name in ipairs(scope == "File" and all or { nearest }) do table.insert(args, prefix .. name) end
   if scope ~= "Debug" then
     table.insert(argv, "--")
-    return run(vim.list_extend(argv, args))
+    return run(ctx, vim.list_extend(argv, args))
   end
-  run(vim.list_extend(argv, { "--no-run", "--message-format=json" }), function(data)
+  run(ctx, vim.list_extend(argv, { "--no-run", "--message-format=json" }), function(data)
     local binaries = {}
     for line in data:gmatch("[^\n]+") do
       local msg = vim.json.decode(line)
@@ -144,16 +144,16 @@ local function rust(scope, file)
         table.insert(binaries, msg.executable)
       end
     end
-    local function use(path) if path then debug("rust-gdb", path, args, M.root) end end
+    local function use(path) if path then debug("rust-gdb", path, args, ctx.root) end end
     if #binaries == 1 then use(binaries[1]) else vim.ui.select(binaries, { prompt = "Test executable" }, use) end
   end)
 end
 
 -- CTest identifies executables, not source-level test macros. Resolve the owning
 -- CMake target with compile_commands.json and ask when it has multiple cases.
-local function ctest(scope, file)
+local function ctest(ctx, scope, file)
   local dir = vim.env.CMAKE_BUILD_DIR or "build"
-  if not vim.startswith(dir, "/") then dir = M.root .. "/" .. dir end
+  if not vim.startswith(dir, "/") then dir = ctx.root .. "/" .. dir end
   assert(vim.fn.filereadable(dir .. "/CTestTestfile.cmake") == 1,
     "Configure CMake with CTest and build the tests first")
   local argv = { "ctest", "--test-dir", dir }
@@ -173,13 +173,13 @@ local function ctest(scope, file)
   for _, test in ipairs(manifest.tests) do
     local bt = manifest.backtraceGraph
     local node = test.backtrace and bt.nodes[test.backtrace + 1]
-    if node then M.ctest[test.name] = { file = bt.files[node.file + 1], line = node.line or 1 } end
+    if node then ctx.ctest[test.name] = { file = bt.files[node.file + 1], line = node.line or 1 } end
     table.insert(all, test)
     if test.command and targets[vim.fs.basename(test.command[1])] then table.insert(matching, test) end
   end
   assert(#all > 0, "No CTest cases registered")
   vim.list_extend(argv, { "--output-on-failure", "--no-tests=error" })
-  if scope == "Suite" then return run(argv) end
+  if scope == "Suite" then return run(ctx, argv) end
   local function execute(cases)
     if scope == "Debug" then
       local test, cwd, env = cases[1], dir, nil
@@ -198,7 +198,7 @@ local function ctest(scope, file)
       return debug("gdb", test.command[1], vim.list_slice(test.command, 2), cwd, { env = env })
     end
     local patterns = vim.tbl_map(function(t) return (t.name:gsub("([%.%+%*%?%^%$%(%)%[%]%|\\])", "\\%1")) end, cases)
-    run(vim.list_extend(argv, { "-R", "^(" .. table.concat(patterns, "|") .. ")$" }))
+    run(ctx, vim.list_extend(argv, { "-R", "^(" .. table.concat(patterns, "|") .. ")$" }))
   end
   if #matching == 1 or (#matching > 0 and scope == "File") then return execute(matching) end
   vim.ui.select(#matching > 0 and matching or all, {
@@ -216,13 +216,13 @@ function M.start(scope)
     rust = "Cargo.toml",
     python = { { "pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini" }, ".git" },
   })[ft]
-  M.root, M.ctest = project.root(markers or "CMakeLists.txt"), {}
+  local ctx = { root = project.root(markers or "CMakeLists.txt"), ctest = {} }
   if ft == "c" or ft == "cpp" then
     local build = vim.env.CMAKE_BUILD_DIR or "build"
     if not vim.startswith(build, "/") then
       for dir in vim.fs.parents(api.nvim_buf_get_name(0)) do
         if vim.fn.filereadable(dir .. "/" .. build .. "/CTestTestfile.cmake") == 1 then
-          M.root = dir
+          ctx.root = dir
           break
         end
         if vim.uv.fs_stat(dir .. "/.git") then break end
@@ -230,11 +230,11 @@ function M.start(scope)
     end
   end
   for _, info in ipairs(vim.fn.getbufinfo({ bufmodified = 1 })) do
-    if vim.bo[info.bufnr].buftype == "" and info.name ~= "" and vim.fs.relpath(M.root, info.name) then
+    if vim.bo[info.bufnr].buftype == "" and info.name ~= "" and vim.fs.relpath(ctx.root, info.name) then
       return vim.notify("Save " .. info.name .. " first")
     end
   end
-  local ok, err = pcall(adapter, scope, api.nvim_buf_get_name(0))
+  local ok, err = pcall(adapter, ctx, scope, api.nvim_buf_get_name(0))
   if not ok then vim.notify(tostring(err), vim.log.levels.WARN) end
 end
 return M

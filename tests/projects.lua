@@ -34,6 +34,7 @@ local function check()
     local run = dap.run
     dap.run = function(payload) launch = payload end
     vim.cmd.TestDebug()
+    assert(vim.wait(40000, function() return launch ~= nil end), "No CTest debug configuration")
     dap.run = run
     assert(launch and launch.type == "gdb" and launch.program == root .. "/" .. program)
     assert(launch.env == nil, "GDB must inherit the environment for ordinary CTest cases")
@@ -80,6 +81,13 @@ local function check()
   vim.cmd.TestSuite()
   assert(tests.job and vim.wait(30000, function() return not tests.job end) and tests.code ~= 0)
   assert(vim.b.devbook_panel == "tests")
+  -- A refused run in another project must not replace the source map of these results.
+  vim.cmd.TestResults()
+  vim.cmd.edit(root .. "/" .. (ft == "rust" and "src/main.rs" or "main." .. (ft == "python" and "py" or ft)))
+  api.nvim_buf_set_lines(0, -1, -1, false, { "" })
+  vim.cmd.TestSuite()
+  assert(not tests.job and vim.bo.modified)
+  vim.cmd.TestResults()
   vim.fn.maparg("<CR>", "n", false, true).callback()
   assert(api.nvim_buf_get_name(0) == path and vim.fn.line(".") == row,
     table.concat(api.nvim_buf_get_lines(tests.buf, 0, -1, false), "\n"))
