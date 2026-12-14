@@ -106,7 +106,10 @@ function M.offer(edit, encoding, done, moved, synchronous)
   local origin = api.nvim_get_current_win()
   vim.cmd("botright sbuffer " .. buf)
   local win = api.nvim_get_current_win()
-  api.nvim_win_set_height(win, math.max(6, math.floor(vim.o.lines / 2)))
+  api.nvim_win_set_height(
+    win,
+    math.max(6, math.floor(vim.o.lines * vim.g.framework_settings["neovim.preview"] / 100))
+  )
   vim.wo[win].winbar = ("Review %d file(s)    Enter apply to buffers    q cancel"):format(review.count)
   local function finish(accept)
     if api.nvim_win_is_valid(win) then

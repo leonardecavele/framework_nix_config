@@ -24,30 +24,29 @@ local function launch(task, args)
   require("framework.terminal").toggle("codex", argv, cwd)
 end
 
-local function command(name, key, description, task)
+local function command(name, description, task)
   vim.api.nvim_create_user_command(name, function(args)
     launch(task, args)
   end, {
     range = true,
     desc = description,
   })
-  vim.keymap.set(
+  require("framework.keys")(
     { "n", "x" },
-    "<leader>a" .. key,
+    name,
     ":" .. name .. "<CR>",
     { desc = "Codex: " .. description, silent = true }
   )
 end
-command("Codex", "c", "Open Codex")
-command("CodexExplain", "e", "Codex explain code", "Explain the code")
+command("Codex", "Open Codex")
+command("CodexExplain", "Codex explain code", "Explain the code")
 command(
   "CodexFix",
-  "f",
   "Codex suggest corrections",
   "Suggest corrections and include the exact replacement in a code block for the requested lines"
 )
-command("CodexDoc", "d", "Codex suggest docstrings", "Propose docstrings or documentation comments")
-command("CodexReview", "r", "Codex review code", "Review correctness, risks and missing tests")
+command("CodexDoc", "Codex suggest docstrings", "Propose docstrings or documentation comments")
+command("CodexReview", "Codex review code", "Review correctness, risks and missing tests")
 
 -- A deliberately narrow handoff from the terminal. The user chooses both
 -- endpoints and the register. A proposal is never interpreted as a command.

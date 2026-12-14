@@ -1,16 +1,32 @@
-{ config, pkgs, ... }:
+{
+  prefs,
+  generated,
+  config,
+  pkgs,
+  ...
+}:
 let
   swayRunning = "${config.programs.sway.package}/bin/swaymsg -q -t get_version";
   lock = "${pkgs.systemd}/bin/systemctl --user start swaylock.service";
-  wallpaper = pkgs.fetchurl {
-    name = "mars-express.jpg";
-    url = "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg";
-    sha256 = "5b666055a586663c5d3f1b5f1f09364081d0ecf855ed66ac3908357f25578694";
-  };
+  wallpaper =
+    if prefs."appearance.wallpaper" != "mars-express" then
+      "${generated}/wallpaper"
+    else
+      pkgs.fetchurl {
+        name = "mars-express.jpg";
+        url = "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg";
+        sha256 = "5b666055a586663c5d3f1b5f1f09364081d0ecf855ed66ac3908357f25578694";
+      };
   applyWallpaper = "${pkgs.awww}/bin/awww img --resize crop --transition-type none ${wallpaper}";
 in
 {
-  environment.etc."wallpapers/mars-express.jpg".source = wallpaper;
+  environment.etc."${
+    if prefs."appearance.wallpaper" == "mars-express" then
+      "wallpapers/mars-express.jpg"
+    else
+      "wallpapers/custom"
+  }".source =
+    wallpaper;
   environment.etc."framework/sway/watch-outputs.sh".source = ../config/sway/watch-outputs.sh;
 
   systemd.user.services = {
@@ -26,19 +42,21 @@ in
     };
 
     swayidle = {
-      description = "Lock Sway after ten minutes or before sleep";
+      description = "Lock Sway on idle or before sleep";
       wantedBy = [ "sway-session.target" ];
       partOf = [ "sway-session.target" ];
       serviceConfig = {
         ExecCondition = swayRunning;
-        ExecStart = "${pkgs.swayidle}/bin/swayidle -w timeout 600 '${lock}' before-sleep '${lock}'";
+        ExecStart = "${pkgs.swayidle}/bin/swayidle -w timeout ${
+          toString (prefs."desktop.lock" * 60)
+        } '${lock}' before-sleep '${lock}'";
         Restart = "always";
         RestartSec = 2;
       };
     };
 
     wallpaper = {
-      description = "Mars Express wallpaper";
+      description = "Desktop wallpaper";
       wantedBy = [ "sway-session.target" ];
       partOf = [ "sway-session.target" ];
       path = [ pkgs.awww ];

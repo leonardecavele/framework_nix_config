@@ -39,7 +39,7 @@ function M.toggle()
     return api.nvim_win_hide(win)
   end
   vim.cmd("botright sbuffer " .. M.buf)
-  api.nvim_win_set_height(0, 12)
+  api.nvim_win_set_height(0, vim.g.framework_settings["neovim.tests"])
   vim.wo.winbar = "Tests | Enter jump | ]e next location | q hide"
 end
 

@@ -1,5 +1,6 @@
 local cmp = require("blink.cmp")
-local automatic = true
+local p = vim.g.framework_settings
+local automatic = p["neovim.completion"]
 cmp.setup({
   keymap = {
     preset = "default",
@@ -16,7 +17,7 @@ cmp.setup({
         return automatic
       end,
     },
-    documentation = { auto_show = true },
+    documentation = { auto_show = p["neovim.documentation"] },
   },
   signature = { enabled = true },
 })
@@ -69,9 +70,20 @@ vim.lsp.config("basedpyright", {
     config.settings.python.pythonPath = require("framework.python")(config.root_dir)
   end,
 })
-vim.lsp.enable({ "clangd", "rust_analyzer", "basedpyright", "ruff", "nixd", "lua_ls", "bashls" })
+if p["development.lsp"] then
+  vim.lsp.enable({ "nixd", "lua_ls", "bashls" })
+  if p["development.clang"] then
+    vim.lsp.enable("clangd")
+  end
+  if p["development.rust"] then
+    vim.lsp.enable("rust_analyzer")
+  end
+  if p["development.python"] then
+    vim.lsp.enable({ "basedpyright", "ruff" })
+  end
+end
 
-local map = vim.keymap.set
+local map = require("framework.keys")
 vim.api.nvim_create_user_command("CompletionToggle", function()
   automatic = not automatic
   if not automatic then
@@ -79,32 +91,27 @@ vim.api.nvim_create_user_command("CompletionToggle", function()
   end
   vim.notify("Auto completion " .. (automatic and "on" or "off"))
 end, {})
-map("n", "<leader>tc", "<cmd>CompletionToggle<CR>", { desc = "blink.cmp: Toggle auto completion" })
+map("n", "completion", "<cmd>CompletionToggle<CR>", { desc = "blink.cmp: Toggle auto completion" })
 
-vim.diagnostic.config({ virtual_text = true })
+vim.diagnostic.config({ virtual_text = p["neovim.diagnostics"] })
 vim.api.nvim_create_user_command("DiagnosticToggle", function()
   local show = not vim.diagnostic.config().virtual_text
   vim.diagnostic.config({ virtual_text = show })
   vim.notify("Inline diagnostics " .. (show and "on" or "off"))
 end, {})
-map("n", "<leader>td", "<cmd>DiagnosticToggle<CR>", { desc = "Diagnostic: Toggle inline diagnostics" })
-map("n", "<C-p>", function()
+map("n", "diagnostics", "<cmd>DiagnosticToggle<CR>", { desc = "Diagnostic: Toggle inline diagnostics" })
+map("n", "line", function()
   vim.diagnostic.open_float({ scope = "line" })
 end, { desc = "Diagnostic: Line diagnostics" })
-map("n", "<F2>", "]d", { remap = true, desc = "Diagnostic: Next diagnostic" })
-map("n", "<S-F2>", "[d", { remap = true, desc = "Diagnostic: Previous diagnostic" })
--- Kitty through Zellij 0.46 sends the traditional xterm function key numbers.
-if vim.env.ZELLIJ then
-  map("n", "<F14>", "[d", { remap = true, desc = "Diagnostic: Previous diagnostic (Shift+F2)" })
-end
-
+map("n", "nextError", "]d", { remap = true, desc = "Diagnostic: Next diagnostic" })
+map("n", "prevError", "[d", { remap = true, desc = "Diagnostic: Previous diagnostic" })
 vim.api.nvim_create_user_command("PythonInfo", function()
   local python = require("framework.python")()
   local client = vim.lsp.get_clients({ bufnr = 0, name = "basedpyright" })[1]
   local hint = client and client.settings.python.pythonPath ~= python and " (restart BasedPyright)" or ""
   vim.api.nvim_echo({ { vim.fn.fnamemodify(python, ":~") .. hint } }, false, {})
 end, {})
-map("n", "<leader>pi", "<cmd>PythonInfo<CR>", { desc = "Python: Show Python interpreter" })
+map("n", "python", "<cmd>PythonInfo<CR>", { desc = "Python: Show Python interpreter" })
 
 local preview
 local function preview_definition()
@@ -133,29 +140,21 @@ vim.api.nvim_create_autocmd("LspAttach", {
     local function bind(key, action, desc)
       map("n", key, action, { buffer = event.buf, desc = "LSP: " .. desc })
     end
-    bind("gd", vim.lsp.buf.definition, "Go to definition")
-    bind("<M-f>", preview_definition, "Toggle definition preview")
-    bind("<leader>pd", preview_definition, "Toggle definition preview")
-    bind("gD", vim.lsp.buf.declaration, "Go to declaration")
-    bind("<leader>rn", vim.lsp.buf.rename, "Rename symbol across project")
-    bind("<S-F6>", vim.lsp.buf.rename, "Rename symbol")
-    bind("<M-F7>", vim.lsp.buf.references, "Find usages")
-    if vim.env.ZELLIJ then
-      bind("<F18>", vim.lsp.buf.rename, "Rename symbol (Shift+F6)")
-      bind("<F55>", vim.lsp.buf.references, "Find usages (Alt+F7)")
-    end
-    for _, key in ipairs({ "<leader>ca", "<M-CR>", "gra" }) do
-      map({ "n", "x" }, key, function()
-        require("framework.actions").select()
-      end, { buffer = event.buf, desc = "LSP: Code actions and quick fixes" })
-    end
-    map({ "n", "x" }, "<leader>cr", function()
+    bind("definition", vim.lsp.buf.definition, "Go to definition")
+    bind("peek", preview_definition, "Toggle definition preview")
+    bind("declaration", vim.lsp.buf.declaration, "Go to declaration")
+    bind("rename", vim.lsp.buf.rename, "Rename symbol across project")
+    bind("usages", vim.lsp.buf.references, "Find usages")
+    map({ "n", "x" }, "fix", function()
+      require("framework.actions").select()
+    end, { buffer = event.buf, desc = "LSP: Code actions and quick fixes" })
+    map({ "n", "x" }, "refactor", function()
       require("framework.actions").select({ "refactor" })
     end, { buffer = event.buf, desc = "LSP: Refactor selection" })
-    bind("<leader>ci", function()
+    bind("imports", function()
       require("framework.actions").select({ "source.organizeImports", "source.fixAll" })
     end, "Organize imports or fix all")
-    bind("<leader>fm", function()
+    bind("format", function()
       vim.lsp.buf.format({
         timeout_ms = 5000,
         filter = function(client)

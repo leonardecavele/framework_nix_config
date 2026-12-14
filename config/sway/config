@@ -1,91 +1,91 @@
 set $mod Mod4
-font pango:Cascadia Mono 10
+font pango:@appearance.font@ @appearance.size@
 include /etc/sway/config.d/nixos.conf
 # wallpaper.service owns the background layer.
 swaybg_command -
 input type:keyboard {
-    xkb_layout us
+    xkb_layout @general.keyboard@
     xkb_options compose:ralt
 }
-default_border pixel 1
-default_floating_border pixel 1
-gaps inner 0
-gaps outer 0
-default_orientation horizontal
+default_border pixel @desktop.border@
+default_floating_border pixel @desktop.border@
+gaps inner @desktop.gaps@
+gaps outer @desktop.outer@
+default_orientation @desktop.split@
 client.focused #526778 #526778 #ffffff #526778 #526778
 client.unfocused #d8dadd #d8dadd #25282a #d8dadd #d8dadd
 
-exec kitty --class framework-main zellij attach --create dev
+@if:desktop.launch@exec kitty --class framework-main zellij attach --create dev
 exec sh /etc/framework/sway/watch-outputs.sh
-for_window [app_id="^firefox$" tiling] exec sh /etc/framework/sway/place-browser.sh
+@if:desktop.placeBrowser@for_window [app_id="^firefox$" tiling] exec sh /etc/framework/sway/place-browser.sh
 exec mako
 exec soteria
-bindsym $mod+Return exec kitty
-bindsym $mod+b exec firefox
-bindsym --no-repeat $mod+m exec swaymsg -q '[app_id="(?i)^feishin$"] focus' || feishin --ozone-platform=wayland
-bindsym $mod+d exec wofi --show drun
-bindsym $mod+Shift+q kill
-bindsym $mod+Escape exec systemctl --user start swaylock.service
-bindsym $mod+Shift+c reload
+bindsym @keybindings.sway.terminal@ exec kitty
+bindsym @keybindings.sway.browser@ exec firefox
+bindsym --no-repeat @keybindings.sway.player@ exec swaymsg -q '[app_id="(?i)^feishin$"] focus' || feishin --ozone-platform=wayland
+bindsym @keybindings.sway.launcher@ exec wofi --show drun
+bindsym @keybindings.sway.close@ kill
+bindsym @keybindings.sway.lock@ exec systemctl --user start swaylock.service
+bindsym @keybindings.sway.reload@ reload
 mode "logout" {
-    bindsym Return exec systemctl --user stop sway-session.target && swaymsg -q exit
-    bindsym Escape mode "default"
+    bindsym @keybindings.sway.confirm@ exec systemctl --user stop sway-session.target && swaymsg -q exit
+    bindsym @keybindings.sway.cancel@ mode "default"
 }
-bindsym $mod+Shift+e mode "logout"
+bindsym @keybindings.sway.logout@ mode "logout"
 
-bindsym $mod+h focus left
-bindsym $mod+j focus down
-bindsym $mod+k focus up
-bindsym $mod+l focus right
-bindsym $mod+Shift+h move left
-bindsym $mod+Shift+j move down
-bindsym $mod+Shift+k move up
-bindsym $mod+Shift+l move right
-bindsym $mod+v splitv
-bindsym $mod+g splith
-bindsym $mod+f fullscreen toggle
-bindsym $mod+Tab workspace back_and_forth
-bindsym $mod+bracketleft focus output left
-bindsym $mod+bracketright focus output right
-bindsym $mod+Shift+bracketleft move workspace to output left
-bindsym $mod+Shift+bracketright move workspace to output right
+bindsym @keybindings.sway.left@ focus left
+bindsym @keybindings.sway.down@ focus down
+bindsym @keybindings.sway.up@ focus up
+bindsym @keybindings.sway.right@ focus right
+bindsym @keybindings.sway.moveLeft@ move left
+bindsym @keybindings.sway.moveDown@ move down
+bindsym @keybindings.sway.moveUp@ move up
+bindsym @keybindings.sway.moveRight@ move right
+bindsym @keybindings.sway.vertical@ splitv
+bindsym @keybindings.sway.horizontal@ splith
+bindsym @keybindings.sway.fullscreen@ fullscreen toggle
+bindsym @keybindings.sway.back@ workspace back_and_forth
+bindsym @keybindings.sway.outputLeft@ focus output left
+bindsym @keybindings.sway.outputRight@ focus output right
+bindsym @keybindings.sway.sendLeft@ move workspace to output left
+bindsym @keybindings.sway.sendRight@ move workspace to output right
 mode "resize" {
-    bindsym h resize shrink width 5 ppt
-    bindsym l resize grow width 5 ppt
-    bindsym j resize grow height 5 ppt
-    bindsym k resize shrink height 5 ppt
-    bindsym Escape mode "default"
-    bindsym Return mode "default"
+    bindsym @keybindings.sway.shrinkWidth@ resize shrink width 5 ppt
+    bindsym @keybindings.sway.growWidth@ resize grow width 5 ppt
+    bindsym @keybindings.sway.growHeight@ resize grow height 5 ppt
+    bindsym @keybindings.sway.shrinkHeight@ resize shrink height 5 ppt
+    bindsym @keybindings.sway.escape@ mode "default"
+    bindsym @keybindings.sway.finish@ mode "default"
 }
-bindsym $mod+r mode "resize"
-bindsym $mod+1 workspace number 1
-bindsym $mod+Shift+1 move container to workspace number 1
-bindsym $mod+2 workspace number 2
-bindsym $mod+Shift+2 move container to workspace number 2
-bindsym $mod+3 workspace number 3
-bindsym $mod+Shift+3 move container to workspace number 3
-bindsym $mod+4 workspace number 4
-bindsym $mod+Shift+4 move container to workspace number 4
-bindsym $mod+5 workspace number 5
-bindsym $mod+Shift+5 move container to workspace number 5
-bindsym $mod+6 workspace number 6
-bindsym $mod+Shift+6 move container to workspace number 6
-bindsym $mod+7 workspace number 7
-bindsym $mod+Shift+7 move container to workspace number 7
-bindsym $mod+8 workspace number 8
-bindsym $mod+Shift+8 move container to workspace number 8
-bindsym $mod+9 workspace number 9
-bindsym $mod+Shift+9 move container to workspace number 9
-bindsym --no-repeat XF86AudioPlay exec playerctl --player=Feishin play-pause
-bindsym --no-repeat XF86AudioPause exec playerctl --player=Feishin pause
-bindsym --no-repeat XF86AudioPrev exec playerctl --player=Feishin previous
-bindsym --no-repeat XF86AudioNext exec playerctl --player=Feishin next
-bindsym XF86AudioRaiseVolume exec wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+
-bindsym XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
-bindsym XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
-bindsym XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
-bindsym XF86MonBrightnessUp exec brightnessctl set +5%
-bindsym XF86MonBrightnessDown exec brightnessctl -n 1 set 5%-
-bindsym Print exec grim - | wl-copy --type image/png
-bindsym Shift+Print exec sh -c 'area=$(slurp) && grim -g "$area" - | wl-copy --type image/png'
-bindsym $mod+Print exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && grim "$HOME/Pictures/Screenshots/$(date +%F-%H%M%S).png"'
+bindsym @keybindings.sway.resize@ mode "resize"
+bindsym @keybindings.sway.workspace1@ workspace number 1
+bindsym @keybindings.sway.moveTo1@ move container to workspace number 1
+bindsym @keybindings.sway.workspace2@ workspace number 2
+bindsym @keybindings.sway.moveTo2@ move container to workspace number 2
+bindsym @keybindings.sway.workspace3@ workspace number 3
+bindsym @keybindings.sway.moveTo3@ move container to workspace number 3
+bindsym @keybindings.sway.workspace4@ workspace number 4
+bindsym @keybindings.sway.moveTo4@ move container to workspace number 4
+bindsym @keybindings.sway.workspace5@ workspace number 5
+bindsym @keybindings.sway.moveTo5@ move container to workspace number 5
+bindsym @keybindings.sway.workspace6@ workspace number 6
+bindsym @keybindings.sway.moveTo6@ move container to workspace number 6
+bindsym @keybindings.sway.workspace7@ workspace number 7
+bindsym @keybindings.sway.moveTo7@ move container to workspace number 7
+bindsym @keybindings.sway.workspace8@ workspace number 8
+bindsym @keybindings.sway.moveTo8@ move container to workspace number 8
+bindsym @keybindings.sway.workspace9@ workspace number 9
+bindsym @keybindings.sway.moveTo9@ move container to workspace number 9
+bindsym --no-repeat @keybindings.sway.playPause@ exec playerctl --player=Feishin play-pause
+bindsym --no-repeat @keybindings.sway.pause@ exec playerctl --player=Feishin pause
+bindsym --no-repeat @keybindings.sway.previous@ exec playerctl --player=Feishin previous
+bindsym --no-repeat @keybindings.sway.next@ exec playerctl --player=Feishin next
+bindsym @keybindings.sway.louder@ exec wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+
+bindsym @keybindings.sway.quieter@ exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+bindsym @keybindings.sway.mute@ exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindsym @keybindings.sway.mic@ exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+bindsym @keybindings.sway.brightnessUp@ exec brightnessctl set +5%
+bindsym @keybindings.sway.brightnessDown@ exec brightnessctl -n 1 set 5%-
+bindsym @keybindings.sway.screenshot@ exec grim - | wl-copy --type image/png
+bindsym @keybindings.sway.region@ exec sh -c 'area=$(slurp) && grim -g "$area" - | wl-copy --type image/png'
+bindsym @keybindings.sway.saveScreenshot@ exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && grim "$HOME/Pictures/Screenshots/$(date +%F-%H%M%S).png"'

@@ -3,8 +3,8 @@
 source @fzf@/share/fzf/key-bindings.bash
 shopt -s histappend
 HISTCONTROL=ignoreboth
-HISTSIZE=20000
-HISTFILESIZE=40000
+HISTSIZE=@terminal.history@
+HISTFILESIZE=@historyFile@
 
 framework_prompt() {
   local status=$? color=32
@@ -14,7 +14,7 @@ framework_prompt() {
   framework_dir=${PWD##*/}
   framework_git=
   local branch
-  if branch=$(@git@/bin/git branch --show-current 2>/dev/null); then
+  if @terminal.branch@ && branch=$(@git@/bin/git branch --show-current 2>/dev/null); then
     if [[ -z $branch ]]; then
       branch="HEAD@$(@git@/bin/git rev-parse --short HEAD 2>/dev/null)"
     fi
@@ -27,7 +27,7 @@ if [[ ${PROMPT_COMMAND[0]-} != framework_prompt ]]; then
 fi
 
 # Only the first new interactive shell in the desktop's dev session claims the greeting.
-if [[ ${ZELLIJ_SESSION_NAME-} == dev && -n ${SWAYSOCK-} && -n ${XDG_RUNTIME_DIR-} ]]; then
+if @terminal.greeting@ && [[ ${ZELLIJ_SESSION_NAME-} == dev && -n ${SWAYSOCK-} && -n ${XDG_RUNTIME_DIR-} ]]; then
   greeting=$XDG_RUNTIME_DIR/${SWAYSOCK##*/}.macchina
   if [[ ! -e $greeting ]] && (
     set -C

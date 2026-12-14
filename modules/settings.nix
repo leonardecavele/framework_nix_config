@@ -1,0 +1,74 @@
+{ pkgs, lib, ... }:
+let
+  inherit (import ./preferences.nix { inherit lib; }) prefs catalog;
+  source = lib.cleanSourceWith {
+    src = ../tools/framework-settings;
+    filter =
+      path: type:
+      (type == "directory" && builtins.baseNameOf path == "framework_settings")
+      || (type == "regular" && lib.hasSuffix ".py" path);
+  };
+  python = pkgs.python3.withPackages (ps: [ ps.pillow ]);
+  # Do not recursively copy the clone, user profiles or unselected imports.
+  asset =
+    id:
+    if !lib.hasPrefix "local-" id then
+      "-"
+    else
+      let
+        path = ../settings/local + "/${id}";
+        allowed =
+          file: type:
+          (type == "directory" && builtins.match "[A-Za-z0-9_-]+" (baseNameOf file) != null)
+          || (
+            type == "regular"
+            && builtins.match "[A-Za-z0-9_.-]+[.](png|jpg|jpeg|pf2)|theme[.]txt" (baseNameOf file) != null
+          );
+      in
+      assert
+        (builtins.readDir ../settings).local == "directory"
+        && (builtins.readDir ../settings/local).${id} == "directory";
+      builtins.path {
+        inherit path;
+        filter = allowed;
+        name = id;
+      };
+  templates = [
+    "sway/config"
+    "kitty/kitty.conf"
+    "zellij/config.kdl"
+    "mako/config"
+    "swaylock/config"
+    "bash/interactive.bash"
+  ];
+  generated = pkgs.runCommand "framework-config" { } ''
+    mkdir -p settings
+    cp ${../settings/schema.json} settings/schema.json
+    cp ${../settings/themes.json} settings/themes.json
+    cp ${../settings/preferences.json} settings/preferences.json
+    ${lib.concatMapStringsSep "\n" (
+      file: "install -Dm444 ${../config + "/${file}"} templates/${file}"
+    ) templates}
+    PYTHONPATH=${source} ${python}/bin/python -m framework_settings.render \
+      "$out" ${asset prefs."appearance.wallpaper"} ${asset prefs."bootloader.theme"}
+  '';
+in
+{
+  _module.args = {
+    inherit prefs generated;
+    grubTheme = import ./grub-theme.nix {
+      inherit
+        pkgs
+        prefs
+        catalog
+        generated
+        source
+        python
+        ;
+    };
+  };
+  environment.etc = {
+    "framework/settings.json".source = "${generated}/settings.json";
+    "framework/repository".text = toString ../.;
+  };
+}

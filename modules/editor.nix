@@ -1,4 +1,10 @@
-{ pkgs, ... }:
+{
+  prefs,
+  generated,
+  lib,
+  pkgs,
+  ...
+}:
 let
   debugPython = pkgs.python3.withPackages (ps: [ ps.debugpy ]);
 in
@@ -10,6 +16,7 @@ in
       customLuaRC = ''
         vim.opt.runtimepath:prepend("${../config/nvim}")
         vim.g.framework_debug_python = "${debugPython}/bin/python"
+        vim.g.framework_settings = vim.json.decode(table.concat(vim.fn.readfile("${generated}/settings.json"))).values
         require("framework")
       '';
       packages.framework.start = with pkgs.vimPlugins; [
@@ -41,17 +48,21 @@ in
     };
   };
 
-  environment.systemPackages = with pkgs; [
-    codex
-    clang-tools
-    basedpyright
-    ruff
-    nixd
-    nixfmt
-    lua-language-server
-    stylua
-    bash-language-server
-    shellcheck
-    shfmt
-  ];
+  environment.systemPackages =
+    with pkgs;
+    [
+      nixd
+      nixfmt
+      lua-language-server
+      stylua
+      bash-language-server
+      shellcheck
+      shfmt
+    ]
+    ++ lib.optional prefs."development.codex" codex
+    ++ lib.optional prefs."development.clang" clang-tools
+    ++ lib.optionals prefs."development.python" [
+      basedpyright
+      ruff
+    ];
 }

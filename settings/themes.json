@@ -1,0 +1,148 @@
+{
+  "minegrub": {
+    "name": "Minegrub",
+    "author": "Lxtharia",
+    "license": "MIT",
+    "source": "https://github.com/Lxtharia/minegrub-theme",
+    "version": "913bb3bbcc19f3b302a4db7867f1c98d687a7b97",
+    "hash": "sha256-8C4wtBcnRtmKk4uzVXfA6peywUYGMN+jvVOZoCgVnac=",
+    "preview": "https://raw.githubusercontent.com/Lxtharia/minegrub-theme/913bb3bbcc19f3b302a4db7867f1c98d687a7b97/resources/preview_minegrub.png",
+    "notes": "Cropped background, two or three entries. Editable splash. Use at least 1024 × 768."
+  },
+  "standard": {
+    "name": "Standard GRUB",
+    "author": "GNU Project",
+    "license": "GPL-3.0-or-later",
+    "source": "https://www.gnu.org/software/grub/",
+    "version": "Nixpkgs pin",
+    "preview": "",
+    "notes": "Plain menu without theme assets or a splash. Works without a specific graphics mode."
+  },
+  "bsol": {
+    "name": "bsol - Blue Screen of Life GRUB Theme",
+    "author": "harishnkr",
+    "license": "GPL-3.0",
+    "source": "https://www.gnome-look.org/p/2370581/",
+    "version": "1.1",
+    "preview": "https://images.pling.com/cache/770x540-4/img/00/00/86/53/24/2370581/preview.png",
+    "notes": "Blue Screen of Life. Relative layout with fixed-size text. 1080p recommended.",
+    "assets": {
+      "default": {
+        "url": "https://codeload.github.com/harishnkr/bsol/tar.gz/480e9c2c6a0a6ce1c974c6bb1fdce024216ffd2b",
+        "file": "bsol.tar.gz",
+        "hash": "sha256-Tp991i1nJQuZpbV0B4zOb/TtvpaAb4a26Tp0ojdV+hk="
+      }
+    }
+  },
+  "crt": {
+    "name": "GRUB/Ventoy Theme looking like old CRT TV",
+    "author": "bulat-ch",
+    "license": "GPL-3.0",
+    "source": "https://www.gnome-look.org/p/2327049/",
+    "version": "v0.25.10.27",
+    "preview": "https://images.pling.com/cache/770x540-4/img/00/00/83/93/41/2327049/crt-tv-1024x768.png",
+    "notes": "Original 1024×768, 1920×1080 and 2560×1440 variants selected by preferred mode.",
+    "assets": {
+      "1024x768": {
+        "file": "1024x768.zip",
+        "product": "2327049",
+        "hash": "sha256-6Bkpm0ewjlIidW0HP7T+QipwgBFUFc1tyIQql/sMtNU="
+      },
+      "1920x1080": {
+        "file": "1920x1080.zip",
+        "product": "2327049",
+        "hash": "sha256-RAKI32ydZ36F/5FazQe4ZVJce4VJSGLrRA7EUt+yehE="
+      },
+      "2560x1440": {
+        "file": "2560x1440.zip",
+        "product": "2327049",
+        "hash": "sha256-4/Cde1ndCcZkfRyS4iMRKCZRBoGD9UygNfA9UCpx0Ps="
+      }
+    }
+  },
+  "marathon": {
+    "name": "Marathon Map Screen GRUB Theme",
+    "author": "Woysful",
+    "license": "GPL-3.0",
+    "source": "https://www.gnome-look.org/p/2359563/",
+    "version": "1.0.0",
+    "preview": "https://images.pling.com/cache/770x540-4/img/00/00/85/57/41/2359563/1.webp",
+    "notes": "Use 1600×900, 1920×1080 or 2560×1440. Narrow multi-panel design.",
+    "assets": {
+      "default": {
+        "file": "Marathon-MapScreen.tar.gz",
+        "product": "2359563",
+        "hash": "sha256-eVNQ4aVSGbiApyq+5bMbYJH0FFyqgJlXXJwkyCwrXDE="
+      }
+    }
+  },
+  "particle": {
+    "name": "Particle-circle GRUB Theme",
+    "author": "yeyushengfan258",
+    "license": "GPL-3.0",
+    "source": "https://www.gnome-look.org/p/2272739/",
+    "version": "2025-03-18",
+    "preview": "https://images.pling.com/cache/770x540-4/img/00/00/54/79/90/2272739/logo.png",
+    "notes": "Sidebar or window. Original 1080p, 2K and 4K assets.",
+    "assets": {
+      "sidebar": {
+        "file": "Particle-circle-sidebar-grub-themes.tar.xz",
+        "product": "2272739",
+        "hash": "sha256-KWcUhFVBdefiBP9AgUZI4CpqS14SJBXh/i3k4gmsvTo="
+      },
+      "window": {
+        "file": "Particle-circle-window-grub-themes.tar.xz",
+        "product": "2272739",
+        "hash": "sha256-K9fhHsNF+Yu9yHiTkjLpmbXBZXxb+RwPl7D+4QktLTg="
+      }
+    }
+  },
+  "oldbios": {
+    "name": "OldBIOS",
+    "author": "blausht",
+    "license": "BSD (unspecified)",
+    "source": "https://www.gnome-look.org/p/2072033/",
+    "version": "v1.0",
+    "preview": "https://images.pling.com/cache/770x540-4/img/00/00/73/37/18/2072033/logo.png",
+    "notes": "Centered 568 px selector. No background image. BSD variant unspecified by publisher.",
+    "assets": {
+      "default": {
+        "file": "OldBIOS.zip",
+        "product": "2072033",
+        "hash": "sha256-VmyHUfiy0xh4o0m/b4Xfymmd2XwffnA8aIGIAf7HaKI="
+      }
+    }
+  },
+  "lain": {
+    "name": "LainGrubTheme",
+    "author": "uiriansan",
+    "license": "GPL-3.0",
+    "source": "https://www.gnome-look.org/p/2302085/",
+    "version": "1.0.1",
+    "preview": "https://images.pling.com/cache/770x540-4/img/00/00/83/21/59/2302085/preview.png",
+    "notes": "Designed for 1920×1080. Relative anchors keep the menu on smaller screens.",
+    "assets": {
+      "default": {
+        "url": "https://codeload.github.com/uiriansan/LainGrubTheme/tar.gz/45bb6f6088dabfab919044f5a2a50b880fde15d6",
+        "file": "LainGrubTheme.tar.gz",
+        "hash": "sha256-+ofq2/2gCit2Q1XnRtnFXOs50jQq03MfO7Rero7AunI="
+      }
+    }
+  },
+  "bgrt": {
+    "name": "BGRT GRUB2 Theme",
+    "author": "logonoff",
+    "license": "GPL-3.0",
+    "source": "https://www.gnome-look.org/p/2170197/",
+    "version": "2.0.1",
+    "preview": "https://images.pling.com/cache/770x540-4/img/00/00/79/39/93/2170197/screenshot.png",
+    "notes": "Upstream black menu and icons. No machine-specific ACPI logo. Preview shows the author’s firmware.",
+    "assets": {
+      "default": {
+        "url": "https://codeload.github.com/logonoff/bgrt-grub-theme/tar.gz/f2f5f9ca13f3939045d231f38c6a264ec11774e7",
+        "file": "bgrt-grub-theme.tar.gz",
+        "hash": "sha256-NFLCN6hyyj8tZ0L9XEAqxRqQi3dbGQcUrfJOkXqk+A0="
+      }
+    }
+  }
+}

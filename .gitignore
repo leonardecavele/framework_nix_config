@@ -6,3 +6,5 @@
 /examples/rust/target/
 /examples/python/.venv/
 __pycache__/
+/settings/local/
+.pytest_cache/

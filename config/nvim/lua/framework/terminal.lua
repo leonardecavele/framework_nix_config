@@ -76,7 +76,11 @@ function M.toggle(name, argv, cwd)
     vim.t[tab][name] = sessions
   end
   if not vertical then
-    api.nvim_win_set_height(0, name == "framework_git" and math.floor(vim.o.lines * 0.82) or 13)
+    api.nvim_win_set_height(
+      0,
+      name == "framework_git" and math.floor(vim.o.lines * vim.g.framework_settings["neovim.gitHeight"] / 100)
+        or vim.g.framework_settings["neovim.terminal"]
+    )
   end
   vim.cmd.startinsert()
 end

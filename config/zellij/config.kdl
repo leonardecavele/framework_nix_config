@@ -3,29 +3,29 @@ default_layout "compact"
 default_mode "locked"
 show_release_notes false
 show_startup_tips false
-pane_frames false
+pane_frames @terminal.frames@
 simplified_ui true
-session_serialization true
+session_serialization @terminal.serialize@
 copy_command "wl-copy"
 keybinds clear-defaults=true {
     locked {
-        bind "Ctrl Space" { SwitchToMode "Normal"; }
+        bind @keybindings.zellij.unlock@ { SwitchToMode "Normal"; }
     }
     normal {
-        bind "Esc" "Ctrl Space" { SwitchToMode "Locked"; }
-        bind "h" { MoveFocus "Left"; SwitchToMode "Locked"; }
-        bind "j" { MoveFocus "Down"; SwitchToMode "Locked"; }
-        bind "k" { MoveFocus "Up"; SwitchToMode "Locked"; }
-        bind "l" { MoveFocus "Right"; SwitchToMode "Locked"; }
-        bind "v" { NewPane "Right"; SwitchToMode "Locked"; }
-        bind "s" { NewPane "Down"; SwitchToMode "Locked"; }
-        bind "+" { Resize "Increase"; }
-        bind "-" { Resize "Decrease"; }
-        bind "t" { NewTab; SwitchToMode "Locked"; }
-        bind "n" { GoToNextTab; SwitchToMode "Locked"; }
-        bind "p" { GoToPreviousTab; SwitchToMode "Locked"; }
-        bind "[" { SwitchToMode "Locked"; EditScrollback; }
-        bind "x" { CloseFocus; SwitchToMode "Locked"; }
-        bind "d" { SwitchToMode "Locked"; Detach; }
+        bind @keybindings.zellij.lock@ { SwitchToMode "Locked"; }
+        bind @keybindings.zellij.left@ { MoveFocus "Left"; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.down@ { MoveFocus "Down"; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.up@ { MoveFocus "Up"; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.right@ { MoveFocus "Right"; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.paneRight@ { NewPane "Right"; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.paneDown@ { NewPane "Down"; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.grow@ { Resize "Increase"; }
+        bind @keybindings.zellij.shrink@ { Resize "Decrease"; }
+        bind @keybindings.zellij.newTab@ { NewTab; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.nextTab@ { GoToNextTab; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.previousTab@ { GoToPreviousTab; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.scrollback@ { SwitchToMode "Locked"; EditScrollback; }
+        bind @keybindings.zellij.close@ { CloseFocus; SwitchToMode "Locked"; }
+        bind @keybindings.zellij.detach@ { SwitchToMode "Locked"; Detach; }
     }
 }

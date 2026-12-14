@@ -75,7 +75,7 @@ require("neo-tree").setup({
     file = { { "indent" }, { "name" }, { "modified" }, { "git_status" } },
   },
   window = {
-    width = 29,
+    width = vim.g.framework_settings["neovim.treeWidth"],
     position = "left",
     mappings = {
       ["<cr>"] = "open",
@@ -98,7 +98,7 @@ require("neo-tree").setup({
   },
   filesystem = {
     bind_to_cwd = false,
-    follow_current_file = { enabled = true },
+    follow_current_file = { enabled = vim.g.framework_settings["neovim.follow"] },
     hijack_netrw_behavior = "disabled",
   },
   event_handlers = {

@@ -1,0 +1,110 @@
+"""Nix build step. Expand explicit tokens in native templates, never edit source."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+from . import bindings, resources
+from .model import Schema, Values
+
+
+def expand(text: str, schema: Schema, values: Values) -> str:
+    lines = []
+    for line in text.splitlines():
+        if line.startswith("@if:"):
+            _, condition, line = line.split("@", 2)
+            if not values[condition[3:]]:
+                continue
+        token = re.search(r"@(keybindings\.[A-Za-z0-9.]+)@", line)
+        if token:
+            name = token[1]
+            spec = schema.fields[name]
+            if any(values[k] != v for k, v in spec.get("when", {}).items()):
+                continue
+            keys = [bindings.render(spec["app"], k) for k in values[name]]
+            if keys and spec["app"] == "zellij":
+                keys = [" ".join(keys)]
+            lines.extend(line.replace(token[0], k) for k in keys)
+        else:
+            lines.append(line)
+    output = "\n".join(lines) + "\n"
+    for key, value in values.items():
+        if not isinstance(value, list):
+            output = output.replace(
+                "@" + key + "@", json.dumps(value) if type(value) != str else value
+            )
+    return output
+
+
+def terminal_keys(schema: Schema, prefs: Values, app: str) -> str:
+    clear, add = [], []
+    for name, spec in schema.fields.items():
+        if spec.get("app") != app or "command" not in spec:
+            continue
+        for key in spec["default"]:
+            code = bindings.render(app, key)
+            clear.append(
+                f"map {code} no_op"
+                if app == "kitty"
+                else f"""bind -m emacs-standard -r '{code}'"""
+            )
+        for key in prefs[name]:
+            code = bindings.render(app, key)
+            command = spec["command"]
+            if app == "kitty":
+                add.append(f"map {code} {command}")
+            else:
+                flag = "-x " if spec.get("shell") else ""
+                add.append(f"""bind -m emacs-standard {flag}'"{code}": {command}'""")
+    return "\n".join(clear + add) + "\n"
+
+
+def generate(
+    directory: Path, templates: Path, out: Path, local: dict[str, Path]
+) -> None:
+    schema = Schema(directory)
+    prefs = schema.load(resources.regular(directory / "preferences.json", 131072))
+    schema.validate(prefs, local)
+    out.mkdir()
+    (out / "settings.json").write_text(
+        json.dumps({"version": 1, "values": prefs}, sort_keys=True)
+    )
+    for kind, path in local.items():
+        if path == Path("-"):
+            continue
+        for name, data in resources.contents(path).items():
+            if (path / name).is_dir():
+                continue
+            dest = out / "wallpaper" if kind == "wallpaper" else out / "theme" / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+    image = (
+        "mars-express.jpg"
+        if prefs["appearance.wallpaper"] == "mars-express"
+        else "custom"
+    )
+    values = prefs | {
+        "lock": "color=25282a"
+        if prefs["appearance.lock"] == "solid"
+        else "image=/etc/wallpapers/" + image,
+        "paper": "#ffffff" if prefs["appearance.paper"] == "white" else "#eff1f5",
+        "ligatures": "never" if prefs["terminal.ligatures"] else "always",
+        "historyFile": 2 * prefs["terminal.history"],
+    }
+    for path in templates.glob("*/*"):
+        dest = out / path.relative_to(templates)
+        dest.parent.mkdir(exist_ok=True)
+        text = expand(path.read_text(), schema, values)
+        if path.parent.name in ("kitty", "bash"):
+            text += terminal_keys(schema, prefs, path.parent.name)
+        dest.write_text(text)
+
+
+if __name__ == "__main__":
+    generate(
+        Path("settings"),
+        Path("templates"),
+        Path(sys.argv[1]),
+        {"wallpaper": Path(sys.argv[2]), "theme": Path(sys.argv[3])},
+    )

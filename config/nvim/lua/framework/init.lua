@@ -1,9 +1,10 @@
+local p = vim.g.framework_settings
 vim.g.mapleader = " "
 vim.opt.termguicolors = true
 vim.opt.background = "light"
 require("catppuccin").setup({
   flavour = "latte",
-  transparent_background = true,
+  transparent_background = p["neovim.transparent"],
   kitty = false,
   default_integrations = false,
   integrations = { blink_cmp = { enabled = true }, gitsigns = true, treesitter = true },
@@ -17,16 +18,16 @@ require("catppuccin").setup({
   end,
 })
 vim.cmd.colorscheme("catppuccin")
-vim.opt.colorcolumn = "80"
-vim.opt.number = true
-vim.opt.undofile = true
+vim.opt.colorcolumn = tostring(p["neovim.column"])
+vim.opt.number = p["neovim.numbers"]
+vim.opt.undofile = p["neovim.undo"]
 vim.opt.signcolumn = "yes"
 vim.opt.completeopt = { "menu", "menuone", "noselect" }
 vim.opt.clipboard = "unnamedplus"
-vim.opt.mouse = "a"
-vim.opt.tabstop = 4
-vim.opt.shiftwidth = 4
-vim.opt.expandtab = false
+vim.opt.mouse = p["neovim.mouse"] and "a" or ""
+vim.opt.tabstop = p["neovim.indent"]
+vim.opt.shiftwidth = p["neovim.indent"]
+vim.opt.expandtab = p["neovim.spaces"]
 
 vim.api.nvim_create_autocmd("BufReadPost", {
   callback = function(event)
@@ -47,16 +48,16 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
-require("gitsigns").setup({ signs_staged_enable = false })
-local map = vim.keymap.set
+require("gitsigns").setup({ signs_staged_enable = p["neovim.staged"] })
+local map = require("framework.keys")
 for _, key in ipairs({ "<Left>", "<Right>", "<Up>", "<Down>" }) do
-  map({ "n", "i", "x" }, key, "<Nop>")
+  vim.keymap.set({ "n", "i", "x" }, key, "<Nop>")
 end
 if vim.env.ZELLIJ then
   -- Allow ESC-prefixed Meta sequences to cross the multiplexer under load.
   vim.opt.ttimeoutlen = 300
   for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
-    map("n", "<C-" .. key .. ">", function()
+    map("n", "focus" .. key, function()
       if vim.fn.winnr(key) ~= vim.fn.winnr() then
         vim.cmd.wincmd(key)
       else
@@ -71,22 +72,24 @@ if vim.env.ZELLIJ then
     end, { desc = "Windows: Focus window or Zellij pane " .. direction })
   end
 end
-map("n", "<leader>ff", function()
+map("n", "files", function()
   require("fzf-lua").files({ cwd = require("framework.project").root() })
 end, { desc = "Search: Find files" })
-map("n", "<leader>fg", function()
+map("n", "grep", function()
   require("fzf-lua").live_grep({ cwd = require("framework.project").root() })
 end, { desc = "Search: Search project text" })
-map("n", "<leader>fb", "<cmd>FzfLua buffers<CR>", { desc = "Search: Find buffer" })
-map("n", "<leader>fs", "<cmd>FzfLua lsp_live_workspace_symbols<CR>", { desc = "Search: Find project symbol" })
+map("n", "buffers", "<cmd>FzfLua buffers<CR>", { desc = "Search: Find buffer" })
+map("n", "symbols", "<cmd>FzfLua lsp_live_workspace_symbols<CR>", { desc = "Search: Find project symbol" })
 vim.api.nvim_create_user_command("Shortcuts", function()
   require("framework.shortcuts")()
 end, {})
 vim.api.nvim_create_user_command("Actions", "FzfLua commands", {})
-map("n", "<leader>?", "<cmd>Shortcuts<CR>", { desc = "Search: Search shortcuts" })
-map("n", "<leader>fa", "<cmd>Actions<CR>", { desc = "Search: Find action or command" })
+map("n", "shortcuts", "<cmd>Shortcuts<CR>", { desc = "Search: Search shortcuts" })
+map("n", "actions", "<cmd>Actions<CR>", { desc = "Search: Find action or command" })
 require("framework.lsp")
 require("framework.debug")
-require("framework.codex")
+if p["development.codex"] then
+  require("framework.codex")
+end
 require("framework.workspace")
 require("framework.buffers")

@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ prefs, lib, ... }:
 let
   channel = lib.removeSuffix "\n" (builtins.readFile ../nixpkgs-channel);
   expected = lib.removePrefix "nixos-" (builtins.baseNameOf channel);
@@ -11,8 +11,8 @@ in
       "Evaluating Nixpkgs ${lib.version}, expected ${expected}. Check nixpkgs-channel and the root channel.";
 
   nix.gc = {
-    automatic = true;
-    dates = "weekly";
+    automatic = prefs."system.gc";
+    dates = prefs."system.frequency";
   };
-  nix.settings.auto-optimise-store = true;
+  nix.settings.auto-optimise-store = prefs."system.optimise";
 }

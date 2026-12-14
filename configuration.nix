@@ -1,5 +1,7 @@
+{ prefs, ... }:
 {
   imports = [
+    ./modules/settings.nix
     ./hardware-configuration.nix
     ./modules/boot.nix
     ./modules/desktop.nix
@@ -12,15 +14,22 @@
   ];
 
   networking = {
-    hostName = "framework";
+    hostName = prefs."general.hostname";
     networkmanager.enable = true;
     firewall.enable = true;
   };
 
-  time.timeZone = "Europe/Paris";
-  i18n.defaultLocale = "en_US.UTF-8";
-  services.xserver.xkb.layout = "us";
-  console.keyMap = "us";
+  time.timeZone = prefs."general.timezone";
+  i18n.defaultLocale = prefs."general.language";
+  services.xserver.xkb.layout = prefs."general.keyboard";
+  console.keyMap =
+    {
+      us = "us";
+      fr = "fr";
+      gb = "uk";
+      de = "de";
+    }
+    .${prefs."general.keyboard"};
 
   users.users.leona = {
     isNormalUser = true;

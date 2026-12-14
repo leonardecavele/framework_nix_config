@@ -35,7 +35,11 @@ ui.setup({
   icons = { expanded = "-", collapsed = "+", current_frame = ">" },
   controls = { enabled = false },
   layouts = {
-    { position = "left", size = 38, elements = { "scopes", "watches", "stacks", "breakpoints" } },
+    {
+      position = "left",
+      size = vim.g.framework_settings["neovim.debug"],
+      elements = { "scopes", "watches", "stacks", "breakpoints" },
+    },
     { position = "bottom", size = 8, elements = { "repl", "console" } },
   },
 })
@@ -53,19 +57,19 @@ dap.listeners.before.disconnect.framework = function()
 end
 
 local function bind(key, action, desc)
-  vim.keymap.set("n", key, action, { desc = "DAP: " .. desc })
+  require("framework.keys")("n", key, action, { desc = "DAP: " .. desc })
 end
-bind("<leader>db", dap.toggle_breakpoint, "Breakpoint")
-bind("<leader>dB", function()
+bind("breakpoint", dap.toggle_breakpoint, "Breakpoint")
+bind("condition", function()
   dap.set_breakpoint(vim.fn.input("Condition: "))
 end, "Conditional breakpoint")
-bind("<F5>", dap.continue, "Start / continue")
-bind("<F10>", dap.step_over, "Step over")
-bind("<F11>", dap.step_into, "Step into")
-bind("<F12>", dap.step_out, "Step out")
-bind("<leader>dp", dap.pause, "Pause")
-bind("<leader>dq", dap.terminate, "Stop")
-bind("<leader>de", function()
+bind("continue", dap.continue, "Start / continue")
+bind("over", dap.step_over, "Step over")
+bind("into", dap.step_into, "Step into")
+bind("out", dap.step_out, "Step out")
+bind("pause", dap.pause, "Pause")
+bind("stop", dap.terminate, "Stop")
+bind("inspect", function()
   ui.eval()
 end, "Inspect expression")
-bind("<leader>du", ui.toggle, "Toggle debugger panels")
+bind("panels", ui.toggle, "Toggle debugger panels")

@@ -1,4 +1,10 @@
-{ pkgs, ... }:
+{
+  prefs,
+  generated,
+  lib,
+  pkgs,
+  ...
+}:
 let
   # FS_GENERAL_THEME is web-only. Change the desktop default before user settings are loaded.
   feishin = pkgs.feishin.overrideAttrs (old: {
@@ -18,23 +24,27 @@ in
     sway = {
       enable = true;
       wrapperFeatures.gtk = true;
-      extraPackages = with pkgs; [
-        jq
-        brightnessctl
-        grim
-        slurp
-        swayidle
-        swaylock
-        awww
-        wl-clipboard
-        wofi
-        mako
-        wireplumber
-        libnotify
-        soteria
-        feishin
-        playerctl
-      ];
+      extraPackages =
+        with pkgs;
+        [
+          jq
+          brightnessctl
+          grim
+          slurp
+          swayidle
+          swaylock
+          awww
+          wl-clipboard
+          wofi
+          mako
+          wireplumber
+          libnotify
+          soteria
+        ]
+        ++ lib.optionals prefs."applications.feishin" [
+          (if prefs."applications.lightPlayer" then feishin else pkgs.feishin)
+          pkgs.playerctl
+        ];
     };
     bash.loginShellInit = ''
       case $- in
@@ -61,20 +71,22 @@ in
       enable = true;
       preferencesStatus = "default";
       preferences = {
-        "layout.css.prefers-color-scheme.content-override" = 1;
+        "layout.css.prefers-color-scheme.content-override" = if prefs."applications.lightWeb" then 1 else 2;
         "ui.systemUsesDarkTheme" = 0;
         "widget.use-xdg-desktop-portal.file-picker" = 1;
       };
-      policies.ExtensionSettings."{d7742d87-e61d-4b78-b8a1-b469842139fa}" = {
-        installation_mode = "normal_installed";
-        install_url = "file://${vimium}";
+      policies.ExtensionSettings = lib.optionalAttrs prefs."applications.vimium" {
+        "{d7742d87-e61d-4b78-b8a1-b469842139fa}" = {
+          installation_mode = "normal_installed";
+          install_url = "file://${vimium}";
+        };
       };
     };
   };
 
   environment = {
     etc."framework/sway/place-browser.sh".source = ../config/sway/place-browser.sh;
-    etc."sway/config".source = ../config/sway/config;
+    etc."sway/config".source = "${generated}/sway/config";
     sessionVariables = {
       QT_STYLE_OVERRIDE = "Fusion";
       MOZ_ENABLE_WAYLAND = "1";
@@ -114,7 +126,7 @@ in
     noto-fonts-cjk-sans
   ];
   fonts.fontconfig.defaultFonts.monospace = [
-    "Cascadia Mono"
+    prefs."appearance.font"
     "Noto Sans Mono CJK JP"
   ];
 }

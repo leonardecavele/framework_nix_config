@@ -80,11 +80,11 @@ api.nvim_create_autocmd({ "BufModifiedSet", "BufFilePost" }, {
     vim.cmd.redrawtabline()
   end,
 })
-vim.keymap.set("n", "<leader>bd", function()
+require("framework.keys")("n", "close", function()
   M.close(api.nvim_get_current_buf())
 end, { desc = "Buffers: Close file without closing splits" })
-for key, step in pairs({ ["[b"] = -1, ["]b"] = 1 }) do
-  vim.keymap.set("n", key, function()
+for key, step in pairs({ prev = -1, next = 1 }) do
+  require("framework.keys")("n", key, function()
     local list = files()
     if #list == 0 then
       return

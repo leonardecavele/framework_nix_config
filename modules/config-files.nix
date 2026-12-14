@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+  generated,
+  lib,
+  pkgs,
+  ...
+}:
 let
   # Only deploy the native files these applications look up under XDG_CONFIG_HOME.
   files = [
@@ -32,7 +37,18 @@ in
   environment.etc = lib.listToAttrs (
     map (file: {
       name = "framework/${file}";
-      value.source = ../config + "/${file}";
+      value.source =
+        if
+          builtins.elem file [
+            "kitty/kitty.conf"
+            "zellij/config.kdl"
+            "swaylock/config"
+            "mako/config"
+          ]
+        then
+          "${generated}/${file}"
+        else
+          ../config + "/${file}";
     }) files
   );
 

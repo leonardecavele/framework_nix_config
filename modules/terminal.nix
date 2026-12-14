@@ -1,18 +1,26 @@
-{ pkgs, lib, ... }:
 {
-  environment.systemPackages = with pkgs; [
-    kitty
-    zellij
-    yazi
-    lazygit
-    lazydocker
-    btop
-    fzf
-    fd
-    ripgrep
-    bat
-    macchina
-  ];
+  prefs,
+  generated,
+  pkgs,
+  lib,
+  ...
+}:
+{
+  environment.systemPackages =
+    with pkgs;
+    [
+      kitty
+      zellij
+      yazi
+      lazygit
+      fzf
+      fd
+      ripgrep
+      bat
+      macchina
+    ]
+    ++ lib.optional prefs."applications.btop" btop
+    ++ lib.optional prefs."development.docker" lazydocker;
   environment.sessionVariables = {
     # Kitty is the desktop terminal. Keep Zellij from offering to replace it.
     ZELLIJ_DESKTOP_INTEGRATION = "off";
@@ -23,7 +31,7 @@
     completion.enable = true;
     promptInit = lib.mkForce "";
     interactiveShellInit = ''
-      source ${pkgs.replaceVars ../config/bash/interactive.bash { inherit (pkgs) git fzf; }}
+      source ${pkgs.replaceVars "${generated}/bash/interactive.bash" { inherit (pkgs) git fzf; }}
     '';
   };
 }

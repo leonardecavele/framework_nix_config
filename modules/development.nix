@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+  prefs,
+  lib,
+  pkgs,
+  ...
+}:
 {
   programs.git = {
     enable = true;
@@ -9,28 +14,34 @@
     };
   };
 
-  environment.systemPackages = with pkgs; [
-    (lib.hiPrio gcc)
-    clang
-    gdb
-    gnumake
-    cmake
-    bear
-    pkg-config
-    python3
+  environment.systemPackages =
+    with pkgs;
+    [
+      (lib.hiPrio gcc)
+      gdb
+      gnumake
+      cmake
+      pkg-config
+      python3
 
-    rustc
-    cargo
-    rustfmt
-    clippy
-    rust-analyzer
-  ];
+    ]
+    ++ lib.optional prefs."development.bear" bear
+    ++ lib.optional prefs."development.clang" clang
+    ++ lib.optionals prefs."development.rust" [
+      rustc
+      cargo
+      rustfmt
+      clippy
+      rust-analyzer
+    ];
 
   # The Nixpkgs standard library sources live outside rustc's sysroot.
-  environment.sessionVariables.RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
+  environment.sessionVariables = lib.optionalAttrs prefs."development.rust" {
+    RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
+  };
 
   virtualisation.docker = {
-    enable = true;
+    enable = prefs."development.docker";
     enableOnBoot = false;
   };
 }
