@@ -3,6 +3,7 @@
     ./hardware-configuration.nix
     ./modules/boot.nix
     ./modules/desktop.nix
+    ./modules/config-files.nix
     ./modules/terminal.nix
     ./modules/editor.nix
     ./modules/development.nix

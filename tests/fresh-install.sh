@@ -33,6 +33,24 @@ test "$(git config --get merge.tool)" = nvimdiff
 test "$(git config --get init.defaultBranch)" = main
 test ! -e "$system/sw/bin/vim" || ! test "$system/sw/bin/vim" -ef "$system/sw/bin/nvim"
 export XDG_CONFIG_HOME="$system/etc/devbook"
+links=$(grep -o '/nix/store/[^ ]*-devbook-links.bash' "$system/etc/profile")
+(
+  export XDG_CONFIG_HOME="$HOME/custom config"
+  mkdir -p "$XDG_CONFIG_HOME"/{kitty,mako}
+  printf 'personal\n' > "$XDG_CONFIG_HOME/kitty/kitty.conf"
+  ln -s missing "$XDG_CONFIG_HOME/mako/config"
+  for login in first repeat; do
+    bash "$links" 2> "$login.log"
+    grep -q 'kitty/kitty.conf' "$login.log"
+    grep -q 'mako/config' "$login.log"
+    grep -qx personal "$XDG_CONFIG_HOME/kitty/kitty.conf"
+    test "$(readlink "$XDG_CONFIG_HOME/mako/config")" = missing
+    test "$(readlink "$XDG_CONFIG_HOME/zellij/config.kdl")" = /etc/devbook/zellij/config.kdl
+  done
+)
+grep -Fq 'sway --config /etc/sway/config' "$system/etc/profile"
+test ! -e "$system/etc/devbook/nvim"
+echo "Login links and personal overrides OK"
 macchina > readouts
 grep -q Kernel readouts
 mkdir runtime

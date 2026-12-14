@@ -29,6 +29,7 @@ in
       wireplumber libnotify soteria feishin playerctl
     ];
   };
+  environment.etc."devbook/sway/place-browser.sh".source = ../config/sway/place-browser.sh;
   environment.etc."sway/config".source = ../config/sway/config;
   environment.etc."wallpapers/mars-express.jpg".source = wallpaper;
   programs.bash.loginShellInit = ''
@@ -38,7 +39,8 @@ in
            [ "$USER" = leona ] && [ -z "''${SSH_CONNECTION:-}''${SSH_TTY:-}''${WAYLAND_DISPLAY:-}''${DISPLAY:-}" ] &&
            [ "$(tty)" = /dev/tty1 ] && [ -z "''${DEVBOOK_SWAY_STARTED:-}" ]; then
           export DEVBOOK_SWAY_STARTED=1
-          sway
+          # Keep the session target and lock hooks even with a legacy Sway config.
+          sway --config /etc/sway/config
         fi
         ;;
     esac

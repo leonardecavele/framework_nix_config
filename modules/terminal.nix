@@ -16,18 +16,4 @@
       source ${pkgs.replaceVars ../config/bash/interactive.bash { inherit (pkgs) git fzf; }}
     '';
   };
-  environment.etc."devbook".source = ../config;
-  programs.bash.loginShellInit = lib.mkBefore ''
-    if [ "$USER" = leona ]; then
-      for item in kitty/kitty.conf zellij/config.kdl zellij/layouts/dev.kdl \
-        macchina/macchina.toml macchina/themes/Devbook.toml \
-        swaylock/config wofi/style.css mako/config btop/btop.conf lazygit/config.yml yazi/theme.toml; do
-        dest="''${XDG_CONFIG_HOME:-$HOME/.config}/$item"
-        if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
-          mkdir -p "$(dirname "$dest")" && ln -sT "/etc/devbook/$item" "$dest"
-        fi
-      done
-      unset dest item
-    fi
-  '';
 }
