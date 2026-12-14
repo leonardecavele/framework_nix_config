@@ -60,6 +60,9 @@ shell() {
 }
 shell 'true' > first
 shell 'true' > split
+rc=$(grep -o '/nix/store/[^ ]*-interactive.bash' "$system/etc/bashrc")
+shell "source $rc; declare -p PROMPT_COMMAND" > hooks
+test "$(grep -o devbook_prompt hooks | wc -l)" -eq 1
 grep -q Kernel first
 test ! -s split
 unset ZELLIJ_SESSION_NAME SWAYSOCK XDG_RUNTIME_DIR XDG_CONFIG_HOME

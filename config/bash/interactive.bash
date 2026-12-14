@@ -1,3 +1,5 @@
+# Nix substitutes the store path when building the profile.
+# shellcheck disable=SC1091
 source @fzf@/share/fzf/key-bindings.bash
 shopt -s histappend
 HISTCONTROL=ignoreboth
@@ -20,7 +22,9 @@ devbook_prompt() {
     fi
     PS1="\[\e[${color}m\]$status \[\e[32m\]\u@\h \[\e[34m\]\${devbook_dir:-/}\[\e[35m\]\${devbook_git}\[\e[0m\] \$ "
 }
-PROMPT_COMMAND=(devbook_prompt "${PROMPT_COMMAND[@]}")
+if [[ ${PROMPT_COMMAND[0]-} != devbook_prompt ]]; then
+    PROMPT_COMMAND=(devbook_prompt "${PROMPT_COMMAND[@]}")
+fi
 
 # Only the first new interactive shell in the desktop's dev session claims the greeting.
 if [[ ${ZELLIJ_SESSION_NAME-} == dev && -n ${SWAYSOCK-} && -n ${XDG_RUNTIME_DIR-} ]]; then
