@@ -114,7 +114,7 @@ zellij --config "$system/etc/devbook/zellij/config.kdl" setup --check >/dev/null
 test -r "$RUST_SRC_PATH/std/src/lib.rs"
 docker compose version
 check_neovim() {
-  timeout 240 nvim --headless "$@" +cquit
+  timeout -k 5 240 nvim --headless "$@" +cquit
   printf '\n'
 }
 # GDB exits successfully even if "break" could not resolve the source file.

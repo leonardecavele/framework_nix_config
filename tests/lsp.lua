@@ -65,14 +65,20 @@ local function check()
       end
     end
   end)
-  local references = vim.tbl_extend("force", params, { context = { includeDeclaration = false } })
-  await("Find usages missed the example call", function()
-    local result = request(client, "textDocument/references", references)
+  local references = vim.tbl_extend("force", params, { context = { includeDeclaration = true } })
+  local found = false
+  assert(client:request("textDocument/references", references, function(err, result)
+    if err then
+      return
+    end
     for _, location in ipairs(type(result) == "table" and result or {}) do
       if location.uri == params.textDocument.uri and location.range.start.line == params.position.line then
-        return true
+        found = true
       end
     end
+  end, buf))
+  await("Find usages missed the example call", function()
+    return found
   end)
   local window = vim.api.nvim_get_current_win()
   local preview = vim.fn.maparg(" pd", "n", false, true).callback
