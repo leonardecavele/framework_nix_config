@@ -133,8 +133,13 @@ def check_theme(data: Files) -> None:
     ) != text.count("}"):
         raise ValueError("Missing or incomplete GRUB boot_menu")
     for line in text.splitlines():
-        if line.strip().startswith("#"):
+        if not line.strip() or line.strip().startswith("#"):
             continue
+        if not re.match(
+            r"^\s*(?:[A-Za-z0-9_-]+\s*[:=]|[{}]|\+\s*(?:boot_menu|canvas|image|label|progress_bar|circular_progress|hbox|vbox)\b)",
+            line,
+        ):
+            raise ValueError("Unsupported GRUB theme statement")
         if (
             ".." in line
             or any(c in line for c in "$\x00\\;~\x60")

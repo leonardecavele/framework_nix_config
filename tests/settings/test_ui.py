@@ -105,3 +105,24 @@ async def test_validation_and_reset(session: Session) -> None:
             session.saved == session.values
             and session.values["general.hostname"] == "framework"
         )
+
+
+@pytest.mark.asyncio
+async def test_failed_build_screen(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ui = Settings(session, "system")
+
+    def fail(action: str) -> str:
+        assert action == "build"
+        raise ValueError("fixture failed")
+
+    monkeypatch.setattr(ui.ops, "run", fail)
+    async with ui.run_test(size=(90, 26)) as pilot:
+        assert ":info" in ui.rows
+        await pilot.press("f8")
+        await pilot.click("#confirm")
+        await pilot.pause()
+        assert isinstance(ui.screen, Review) and "fixture failed" in ui.screen.body
+        await pilot.press("escape")
+        assert not ui.busy

@@ -74,9 +74,8 @@ class Schema:
                 "Expected version 1 and a values object. Newer files are never downgraded."
             )
         values = doc["values"]
-        if (
-            version == 0
-        ):  # Previous single-key representation, upgraded only on explicit save.
+        # Legacy single-key input is upgraded only on explicit save.
+        if version == 0:
             values = {
                 k: [v] if k.startswith("keybindings.") and type(v) == str else v
                 for k, v in values.items()
@@ -91,9 +90,7 @@ class Schema:
 
     def encode(self, values: Values) -> bytes:
         doc = {"version": 1, "values": changes(self.defaults, values)}
-        return (
-            json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-        ).encode()
+        return (json.dumps(doc, ensure_ascii=False, indent=2) + "\n").encode()
 
     def check(self, key: str, value: Any) -> None:
         field = self.fields[key]

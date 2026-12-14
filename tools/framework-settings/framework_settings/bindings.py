@@ -21,8 +21,8 @@ MEDIA = (
 ALIASES = {
     "enter": "Return",
     "cr": "Return",
+    "bs": "BackSpace",
     "esc": "Escape",
-    "meta": "Alt",
     "bracketleft": "[",
     "bracketright": "]",
     "minus": "-",
@@ -63,7 +63,7 @@ def normalize(app: str, key: str) -> str:
                 return key
             return ("Shift+" if key.isupper() else "") + key.lower()
         m = re.fullmatch(r"<((?:[CMS]-)*)([A-Za-z0-9/]+)>", key)
-        if not m:
+        if not m or (not m[1] and len(m[2]) == 1):
             raise ValueError("Use Vim notation such as <leader>ff, gd or <M-1>")
         key = "+".join([VIM_MOD[c] for c in m[1][::2]] + [m[2]])
     result = chord(key)
@@ -82,7 +82,7 @@ def normalize(app: str, key: str) -> str:
         "Ctrl+j",
     ):
         raise ValueError("Terminal control or recovery key")
-    if app == "sway" and base in ("+", "-", "/"):
+    if app == "sway" and (base in ("+", "-", "/", "") or base == "Space" and not mods):
         raise ValueError("Use a named desktop key, letter or digit")
     if app != "sway" and (base.startswith("XF86") or base == "Print"):
         raise ValueError("Use Sway for hardware keys")
@@ -191,6 +191,22 @@ def conflicts(
                     "Ctrl+h": "BackSpace",
                     "Ctrl+Space": "Ctrl+@",
                 }.get(key, key)
+            if app in ("neovim", "zellij", "bash") and (
+                "Ctrl+Shift+" in key or "Ctrl+Alt+" in key
+            ):
+                yield (
+                    name,
+                    "warning",
+                    "Terminal protocols may collapse or intercept these modifiers",
+                )
+            if (
+                app == "sway"
+                and spec["mode"] == "default"
+                and "+" not in key
+                and not key.startswith("XF86")
+                and key != "Print"
+            ):
+                yield name, "warning", "An unmodified global key prevents normal typing"
             if key.startswith("Ctrl+Alt+F"):
                 yield (
                     name,

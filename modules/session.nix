@@ -1,5 +1,6 @@
 {
   prefs,
+  lib,
   generated,
   config,
   pkgs,
@@ -8,26 +9,22 @@
 let
   swayRunning = "${config.programs.sway.package}/bin/swaymsg -q -t get_version";
   lock = "${pkgs.systemd}/bin/systemctl --user start swaylock.service";
-  wallpaper =
-    if prefs."appearance.wallpaper" != "mars-express" then
-      "${generated}/wallpaper"
-    else
-      pkgs.fetchurl {
-        name = "mars-express.jpg";
-        url = "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg";
-        sha256 = "5b666055a586663c5d3f1b5f1f09364081d0ecf855ed66ac3908357f25578694";
-      };
+  mars = pkgs.fetchurl {
+    name = "mars-express.jpg";
+    url = "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/25430839/Mars_Express_04____Everybody_On_Deck___GKIDS.jpg";
+    sha256 = "5b666055a586663c5d3f1b5f1f09364081d0ecf855ed66ac3908357f25578694";
+  };
+  custom = prefs."appearance.wallpaper" != "mars-express";
+  wallpaper = if custom then "${generated}/wallpaper" else mars;
   applyWallpaper = "${pkgs.awww}/bin/awww img --resize crop --transition-type none ${wallpaper}";
 in
 {
-  environment.etc."${
-    if prefs."appearance.wallpaper" == "mars-express" then
-      "wallpapers/mars-express.jpg"
-    else
-      "wallpapers/custom"
-  }".source =
-    wallpaper;
-  environment.etc."framework/sway/watch-outputs.sh".source = ../config/sway/watch-outputs.sh;
+  # Keep the default available for local preview after a custom import.
+  environment.etc = {
+    "wallpapers/mars-express.jpg".source = mars;
+    "framework/sway/watch-outputs.sh".source = ../config/sway/watch-outputs.sh;
+  }
+  // lib.optionalAttrs custom { "wallpapers/custom".source = wallpaper; };
 
   systemd.user.services = {
     # Keep the active lock alive if the idle watcher is restarted.

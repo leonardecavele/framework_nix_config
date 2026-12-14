@@ -74,6 +74,7 @@ class Session:
         self.repo = repository(repo)
         self.readonly = readonly
         self.schema = Schema(self.repo / "settings")
+        self.contract = self.contract_bytes()
         self.path = self.repo / PREFERENCES
         self.raw = regular(self.path, LIMIT)
         self.original = self.raw
@@ -102,7 +103,15 @@ class Session:
         if (self.repo / "settings").is_symlink():
             raise ValueError("Refusing to follow a settings directory symlink")
 
+    def contract_bytes(self) -> tuple[bytes, bytes]:
+        directory = self.repo / "settings"
+        return regular(directory / "schema.json"), regular(directory / "themes.json")
+
     def current(self) -> None:
+        if self.contract_bytes() != self.contract:
+            raise ValueError(
+                "Settings definitions changed. Keep your draft and reopen Settings."
+            )
         if regular(self.path, LIMIT) != self.raw:
             raise ValueError(
                 "Preferences changed on disk. Keep your draft and reopen Settings."
@@ -160,7 +169,8 @@ class Session:
         portable = {
             key: (
                 self.schema.defaults[key]
-                if isinstance(value, str) and value.startswith("local-")
+                if self.schema.fields[key]["type"] in ("wallpaper", "theme")
+                and value.startswith("local-")
                 else value
             )
             for key, value in self.values.items()

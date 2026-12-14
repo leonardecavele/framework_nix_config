@@ -27,6 +27,9 @@ def info(repo: Path) -> str:
         f"System profile   {PROFILE.readlink() if PROFILE.is_symlink() else 'unavailable'}",
         f"Nixpkgs pin   {(repo / 'nixpkgs-channel').read_text().strip()}",
     ]
+    for generation in PROFILE.parent.glob("system-*-link"):
+        if generation.resolve() == CURRENT.resolve():
+            lines.append("Active generation   " + generation.name)
     for cmd in (
         "nixos-version",
         "nix",
@@ -85,7 +88,8 @@ class Operations:
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,
-                start_new_session=True,
+                # Keep sudo on the terminal authenticated by sudo -v.
+                start_new_session=argv[0] != "sudo",
             ) as process,
         ):
             if process.wait():
@@ -140,7 +144,9 @@ class Operations:
             previous = PROFILE.readlink()
             self.authenticate()
             try:
-                self.command(sudo + ["nixos-rebuild", "switch", "--rollback"], cwd)
+                self.command(
+                    sudo + ["nixos-rebuild", "switch", "--rollback", "--no-reexec"], cwd
+                )
                 if (
                     PROFILE.readlink() == previous
                     or PROFILE.resolve() != CURRENT.resolve()

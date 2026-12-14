@@ -1,20 +1,17 @@
 {
   generated,
+  xdgTemplates,
   lib,
   pkgs,
   ...
 }:
 let
   # Only deploy the native files these applications look up under XDG_CONFIG_HOME.
-  files = [
-    "kitty/kitty.conf"
-    "zellij/config.kdl"
+  files = xdgTemplates ++ [
     "zellij/layouts/dev.kdl"
     "macchina/macchina.toml"
     "macchina/themes/Framework.toml"
-    "swaylock/config"
     "wofi/style.css"
-    "mako/config"
     "btop/btop.conf"
     "lazygit/config.yml"
     "yazi/theme.toml"
@@ -38,17 +35,7 @@ in
     map (file: {
       name = "framework/${file}";
       value.source =
-        if
-          builtins.elem file [
-            "kitty/kitty.conf"
-            "zellij/config.kdl"
-            "swaylock/config"
-            "mako/config"
-          ]
-        then
-          "${generated}/${file}"
-        else
-          ../config + "/${file}";
+        if builtins.elem file xdgTemplates then "${generated}/${file}" else ../config + "/${file}";
     }) files
   );
 

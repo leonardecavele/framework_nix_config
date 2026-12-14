@@ -1,4 +1,5 @@
 import argparse
+import os
 from pathlib import Path
 
 from .storage import Session, repository
@@ -27,7 +28,12 @@ def parse(argv: list[str] | None = None) -> tuple[Session, str, str, bool]:
         or not session.schema.select(session.values, "keybindings", app=args.app)
     ):
         parser.error("Choose an existing application with --section keybindings")
-    return session, args.section, args.app, args.embedded
+    return (
+        session,
+        args.section,
+        args.app,
+        args.embedded or bool(os.environ.get("NVIM")),
+    )
 
 
 def main() -> None:

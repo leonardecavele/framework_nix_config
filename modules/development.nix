@@ -23,7 +23,6 @@
       cmake
       pkg-config
       python3
-
     ]
     ++ lib.optional prefs."development.bear" bear
     ++ lib.optional prefs."development.clang" clang

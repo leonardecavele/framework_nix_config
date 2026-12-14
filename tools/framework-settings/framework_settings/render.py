@@ -70,6 +70,13 @@ def generate(
     (out / "settings.json").write_text(
         json.dumps({"version": 1, "values": prefs}, sort_keys=True)
     )
+    # Native Vim commands do not appear in the runtime keymap list.
+    native: dict[str, dict[str, str]] = {}
+    for name, spec in schema.fields.items():
+        if spec.get("app") == "neovim" and spec.get("native"):
+            for key in prefs[name]:
+                native.setdefault(spec["mode"], {})[key] = spec["title"]
+    (out / "native.json").write_text(json.dumps(native))
     for kind, path in local.items():
         if path == Path("-"):
             continue

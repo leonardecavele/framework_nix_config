@@ -78,6 +78,7 @@ class Settings(App[None]):
     #status {height: 1; padding-left: 1; color: #6a3b15; background: #fff3dc;}
     #bar, .buttons {height: 1; background: #e4e9f2;}
     Button {min-width: 7; margin-right: 1; color: #17375e;}
+    Button.-primary {background: #25578e; color: white;}
     Button:focus {text-style: bold underline;}
     ModalScreen {align: center middle; background: #102847 35%;}
     .dialog {width: 82; max-width: 96%; height: auto; max-height: 96%; padding: 1 2; background: white; border: solid #6686af; overflow-y: auto;}
@@ -222,6 +223,21 @@ class Settings(App[None]):
                 overflow="ellipsis",
             )
             options.append(Option(line, id=key))
+        if self.section == "system" and not query and not self.modified:
+            menu = self.menu()
+            for action in (
+                "info",
+                "changes",
+                "logs",
+                "build",
+                "switch",
+                "boot",
+                "rollback",
+                "update",
+            ):
+                if action in menu:
+                    self.rows.append(":" + action)
+                    options.append(Option("  " + menu[action] + "…", id=":" + action))
         rows.clear_options().add_options(options)
         if self.rows:
             rows.highlighted = self.rows.index(old) if old in self.rows else 0
@@ -235,7 +251,11 @@ class Settings(App[None]):
     def detail(self) -> str:
         key = self.selected()
         body = "No matches. Clear filters with F4."
-        if key:
+        if key.startswith(":"):
+            body = WARNINGS.get(
+                key[1:], "Read only · inspect this system without making changes."
+            )
+        elif key:
             spec = self.schema.fields[key]
             value = self.s.values[key]
             kind = spec["type"]
@@ -435,6 +455,8 @@ class Settings(App[None]):
     async def dispatch(self, action: str) -> None:
         key = self.selected()
         s = self.s
+        if action == "edit" and key.startswith(":"):
+            action = key[1:]
         if action == "quit":
             if s.values == s.saved or await self.review(
                 "Leave unsaved changes in a private draft?",
@@ -461,7 +483,7 @@ class Settings(App[None]):
         elif action == "changes":
             await self.review("Preferences", self.report())
         elif action in ("reset", "section", "all", "discard"):
-            if not key and action == "reset":
+            if (not key or key.startswith(":")) and action == "reset":
                 return
             updates = (
                 s.saved
@@ -601,12 +623,16 @@ class Settings(App[None]):
             s.current()
         body = WARNINGS[action] + "\n\n"
         if validate:
+            if self.issues:
+                body += f"Review {len(self.issues)} validation messages before continuing.\n\n"
             body += self.report()
             if any(i.level == "error" for i in self.issues):
                 await self.review("Resolve errors first", body)
                 return
         elif action == "update":
             body += (s.repo / "nixpkgs-channel").read_text()
+        if action in ("switch", "boot", "build"):
+            body += f"\n\nTrusted NixOS entry   {self.ops.entry()}\nThe complete configuration at this path will be built."
         if not await self.review(OPERATIONS[action], body, OPERATIONS[action]):
             return
         if action == "save":

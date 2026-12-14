@@ -198,3 +198,21 @@ def test_unsafe_tar(tmp_path: Path) -> None:
         z.addfile(entry, io.BytesIO())
     with pytest.raises(ValueError):
         resources.theme(archive)
+
+
+def test_schema_change_while_editing(session: Session) -> None:
+    session.edit({"terminal.size": 15})
+    schema = session.repo / "settings/schema.json"
+    schema.write_bytes(schema.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="definitions changed"):
+        session.save()
+    assert session.draft.exists() and session.raw == session.path.read_bytes()
+
+
+def test_theme_rejects_bad_statements_and_collisions() -> None:
+    with pytest.raises(ValueError, match="Unsupported"):
+        resources.check_theme({"theme.txt": b"+ boot_menu {}\nsource bad.cfg"})
+    with pytest.raises(ValueError, match="collide"):
+        resources.check_theme(
+            {"theme.txt": b"+ boot_menu {}", "Name.png": b"x", "name.png": b"x"}
+        )

@@ -1,21 +1,10 @@
 -- These built-ins do not appear in nvim_get_keymap().
-local native = {
-  n = {
-    ["<C-w>q"] = "Close window",
-    ["<C-w>h/j/k/l"] = "Move between windows",
-    ["<C-o>"] = "Jump back",
-    ["<C-i>"] = "Jump forward",
-    ["<C-f>"] = "Page down",
-    ["<C-b>"] = "Page up",
-    ["<C-v>"] = "Start visual block",
-    ["yy"] = "Copy line to clipboard",
-    ["p"] = "Paste after cursor",
-    ["K"] = "Keyword or LSP documentation",
-  },
-  x = { y = "Copy selection to clipboard" },
-  i = { ["<Esc>"] = "Normal mode" },
-  t = { ["<C-\\><C-n>"] = "Terminal to normal mode" },
-}
+local native = vim.json.decode(table.concat(vim.fn.readfile(vim.g.framework_native_keys)))
+native.n = vim.tbl_extend("force", native.n, {
+  ["<C-w>q"] = "Close window",
+  ["<C-w>h/j/k/l"] = "Move between windows",
+})
+native.t = { ["<C-\\><C-n>"] = "Terminal to normal mode" }
 
 return function()
   local lines = {

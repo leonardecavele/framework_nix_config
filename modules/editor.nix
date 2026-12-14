@@ -16,6 +16,7 @@ in
       customLuaRC = ''
         vim.opt.runtimepath:prepend("${../config/nvim}")
         vim.g.framework_debug_python = "${debugPython}/bin/python"
+        vim.g.framework_native_keys = "${generated}/native.json"
         vim.g.framework_settings = vim.json.decode(table.concat(vim.fn.readfile("${generated}/settings.json"))).values
         require("framework")
       '';

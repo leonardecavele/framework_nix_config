@@ -42,12 +42,14 @@ let
         filter = allowed;
         name = id;
       };
-  templates = [
-    "sway/config"
+  xdgTemplates = [
     "kitty/kitty.conf"
     "zellij/config.kdl"
     "mako/config"
     "swaylock/config"
+  ];
+  templates = xdgTemplates ++ [
+    "sway/config"
     "bash/interactive.bash"
   ];
   generated = pkgs.runCommand "framework-config" { } ''
@@ -64,7 +66,7 @@ let
 in
 {
   _module.args = {
-    inherit prefs generated;
+    inherit prefs generated xdgTemplates;
     grubTheme = import ./grub-theme.nix {
       inherit
         pkgs
