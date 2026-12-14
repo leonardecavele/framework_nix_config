@@ -2,13 +2,18 @@
 local function check_gdb(adapter)
   local function request(seq, command)
     local body = vim.json.encode({
-      seq = seq, type = "request", command = command, arguments = { adapterID = adapter.command },
+      seq = seq,
+      type = "request",
+      command = command,
+      arguments = { adapterID = adapter.command },
     })
     return ("Content-Length: %d\r\n\r\n%s"):format(#body, body)
   end
-  local result = vim.system({ adapter.command, unpack(adapter.args) }, {
-    stdin = request(1, "initialize") .. request(2, "disconnect"),
-  }):wait(10000)
+  local result = vim
+    .system({ adapter.command, unpack(adapter.args) }, {
+      stdin = request(1, "initialize") .. request(2, "disconnect"),
+    })
+    :wait(10000)
   assert(result.code == 0, adapter.command .. ": " .. result.stderr)
   local len, start = result.stdout:match("Content%-Length: (%d+)\r\n\r\n()")
   assert(len, "No DAP response from " .. adapter.command)
@@ -24,9 +29,27 @@ local function check_interface()
     local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
     assert((hl.bg == nil) == (name == "Normal"), name)
   end
-  for _, command in ipairs({ "Shortcuts", "Actions", "PythonInfo", "Codex", "CodexFix",
-    "CodexExplain", "CodexReview", "CodexDoc", "Project", "GitPanel", "ProjectReplace", "Structure",
-    "Problems", "BufferProblems", "TestDebug", "TestResults", "RunProject", "DebugProject", "Terminal" }) do
+  for _, command in ipairs({
+    "Shortcuts",
+    "Actions",
+    "PythonInfo",
+    "Codex",
+    "CodexFix",
+    "CodexExplain",
+    "CodexReview",
+    "CodexDoc",
+    "Project",
+    "GitPanel",
+    "ProjectReplace",
+    "Structure",
+    "Problems",
+    "BufferProblems",
+    "TestDebug",
+    "TestResults",
+    "RunProject",
+    "DebugProject",
+    "Terminal",
+  }) do
     assert(vim.fn.exists(":" .. command) == 2, command)
   end
   for _, state in ipairs({ false, true }) do
@@ -38,27 +61,54 @@ local function check_interface()
   end
   -- Inspect the entries without launching a terminal UI or contacting Codex.
   local fzf, rows = package.loaded["fzf-lua"]
-  package.loaded["fzf-lua"] = { fzf_exec = function(items) rows = table.concat(items, "\n") end }
+  package.loaded["fzf-lua"] = {
+    fzf_exec = function(items)
+      rows = table.concat(items, "\n")
+    end,
+  }
   vim.keymap.set("n", "<leader>zz", "<cmd>echo 1<CR>", { buffer = 0, desc = "Local fixture" })
   vim.cmd.Shortcuts()
   package.loaded["fzf-lua"] = fzf
   assert(rows:find("Local fixture") and rows:find("Copy line") and rows:find("Toggle inline diagnostics"))
   assert(rows:match("DAP%s+<F5>") and rows:match("Diagnostic%s+<Space>td"))
-  for _, term in ipairs({ "Toggle file tree", "Replace in project", "Select configuration", "Stage file", "Next file",
-    "Toggle structure", "Workspace problems", "Toggle results", "Toggle project shell" }) do
+  for _, term in ipairs({
+    "Toggle file tree",
+    "Replace in project",
+    "Select configuration",
+    "Stage file",
+    "Next file",
+    "Toggle structure",
+    "Workspace problems",
+    "Toggle results",
+    "Toggle project shell",
+  }) do
     assert(rows:find(term, 1, true), term)
   end
-  for key, command in pairs({ ["<M-1>"] = "Project", ["<M-3>"] = "FindResults", ["<M-4>"] = "RunPanel",
-    ["<M-6>"] = "Problems", ["<M-7>"] = "Structure", ["<M-9>"] = "GitPanel",
-    ["<S-F9>"] = "DebugProject", ["<S-F10>"] = "RunProject", ["<M-F12>"] = "Terminal" }) do
+  for key, command in pairs({
+    ["<M-1>"] = "Project",
+    ["<M-3>"] = "FindResults",
+    ["<M-4>"] = "RunPanel",
+    ["<M-6>"] = "Problems",
+    ["<M-7>"] = "Structure",
+    ["<M-9>"] = "GitPanel",
+    ["<S-F9>"] = "DebugProject",
+    ["<S-F10>"] = "RunProject",
+    ["<M-F12>"] = "Terminal",
+  }) do
     assert(vim.fn.maparg(key, "n"):find(command, 1, true), key)
   end
   local jobstart, job = vim.fn.jobstart
-  vim.fn.jobstart = function(argv, opts) job = { argv, opts }; return 1 end
+  vim.fn.jobstart = function(argv, opts)
+    job = { argv, opts }
+    return 1
+  end
   local project = vim.fn.tempname()
   vim.fn.mkdir(project .. "/.git", "p")
   vim.fn.mkdir(project .. "/src")
-  vim.fn.writefile({ "root = true", "[*]", "indent_size = 3", "indent_style = space" }, project .. "/.editorconfig")
+  vim.fn.writefile(
+    { "root = true", "[*]", "indent_size = 3", "indent_style = space" },
+    project .. "/.editorconfig"
+  )
   local file = project .. "/src/test context file"
   vim.fn.writefile({ "one", "two" }, file)
   vim.cmd.edit(file)
@@ -109,7 +159,9 @@ local function check()
   for _, lang in ipairs({ "c", "cpp", "rust", "python" }) do
     local adapter = dap.adapters[dap.configurations[lang][1].type]
     assert(vim.fn.executable(adapter.command) == 1, "Missing adapter for " .. lang)
-    if lang == "c" or lang == "rust" then check_gdb(adapter) end
+    if lang == "c" or lang == "rust" then
+      check_gdb(adapter)
+    end
   end
   for _, sample in ipairs({
     { "test.sh", "bashls", "if true;then echo ok;fi" },
@@ -121,10 +173,13 @@ local function check()
     vim.fn.writefile({ line }, file)
     vim.cmd.edit(file)
     local buf = vim.api.nvim_get_current_buf()
-    assert(vim.wait(20000, function()
-      local client = vim.lsp.get_clients({ bufnr = buf, name = name })[1]
-      return client and client.initialized and client:supports_method("textDocument/formatting", buf)
-    end, 100), "Missing formatter for " .. name)
+    assert(
+      vim.wait(20000, function()
+        local client = vim.lsp.get_clients({ bufnr = buf, name = name })[1]
+        return client and client.initialized and client:supports_method("textDocument/formatting", buf)
+      end, 100),
+      "Missing formatter for " .. name
+    )
     vim.lsp.buf.format({ bufnr = buf, timeout_ms = 10000 })
     assert(vim.bo.modified, "No formatting edits from " .. name)
     vim.cmd("bwipeout!")
@@ -144,4 +199,9 @@ local function check()
   print("Plugins, completion mappings, parsers, adapters and Bash/Lua/Nix formatting OK")
 end
 local ok, failure = pcall(check)
-if not ok then print(failure); vim.cmd("cquit 1") else vim.cmd("qa!") end
+if not ok then
+  print(failure)
+  vim.cmd("cquit 1")
+else
+  vim.cmd("qa!")
+end

@@ -12,7 +12,10 @@ for tool in git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang
   lua-language-server stylua bash-language-server shellcheck shfmt rustc cargo rustfmt \
   cargo-clippy rust-analyzer rust-gdb kitty zellij yazi lazygit lazydocker btop notify-send \
   sway swaymsg swaylock swayidle awww awww-daemon firefox feishin playerctl wofi mako jq grim slurp wpctl brightnessctl; do
-  command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
+  command -v "$tool" >/dev/null || {
+    echo "Missing $tool" >&2
+    exit 1
+  }
 done
 
 export GIT_CONFIG_SYSTEM="$system/etc/gitconfig"
@@ -25,10 +28,10 @@ links=$(grep -o '/nix/store/[^ ]*-devbook-links.bash' "$system/etc/profile")
 (
   export XDG_CONFIG_HOME="$HOME/custom config"
   mkdir -p "$XDG_CONFIG_HOME"/{kitty,mako}
-  printf 'personal\n' > "$XDG_CONFIG_HOME/kitty/kitty.conf"
+  printf 'personal\n' >"$XDG_CONFIG_HOME/kitty/kitty.conf"
   ln -s missing "$XDG_CONFIG_HOME/mako/config"
   for login in first repeat; do
-    bash "$links" 2> "$login.log"
+    bash "$links" 2>"$login.log"
     grep -q 'kitty/kitty.conf' "$login.log"
     grep -q 'mako/config' "$login.log"
     grep -qx personal "$XDG_CONFIG_HOME/kitty/kitty.conf"
@@ -39,17 +42,17 @@ links=$(grep -o '/nix/store/[^ ]*-devbook-links.bash' "$system/etc/profile")
 grep -Fq 'sway --config /etc/sway/config' "$system/etc/profile"
 test ! -e "$system/etc/devbook/nvim"
 echo "Login links and personal overrides OK"
-macchina > readouts
+macchina >readouts
 grep -q Kernel readouts
 mkdir runtime
 export XDG_RUNTIME_DIR="$PWD/runtime" ZELLIJ_SESSION_NAME=dev SWAYSOCK="$PWD/runtime/test.sock"
 shell() {
   __ETC_PROFILE_DONE=1 LC_ALL=C TERM=xterm-256color bash --noprofile --rcfile "$system/etc/bashrc" -ic "$1"
 }
-shell 'true' > first
-shell 'true' > split.log
+shell 'true' >first
+shell 'true' >split.log
 rc=$(grep -o '/nix/store/[^ ]*-interactive.bash' "$system/etc/bashrc")
-shell "source $rc; declare -p PROMPT_COMMAND" > hooks
+shell "source $rc; declare -p PROMPT_COMMAND" >hooks
 test "$(grep -o devbook_prompt hooks | wc -l)" -eq 1
 grep -q Kernel first
 test ! -s split.log

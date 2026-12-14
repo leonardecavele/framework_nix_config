@@ -1,5 +1,12 @@
-{ pkgs ? import <nixpkgs> { } }:
+{
+  pkgs ? import <nixpkgs> { },
+}:
 pkgs.mkShell {
-  nativeBuildInputs = with pkgs; [ cmake gdb gnumake pkg-config ];
+  nativeBuildInputs = with pkgs; [
+    cmake
+    gdb
+    gnumake
+    pkg-config
+  ];
   buildInputs = [ pkgs.zlib ];
 }

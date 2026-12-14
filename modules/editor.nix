@@ -23,16 +23,35 @@ in
         aerial-nvim
         nvim-dap
         nvim-dap-ui
-        (nvim-treesitter.withPlugins (p: with p; [
-          c cpp rust python bash lua nix toml json yaml
-        ]))
+        (nvim-treesitter.withPlugins (
+          p: with p; [
+            c
+            cpp
+            rust
+            python
+            bash
+            lua
+            nix
+            toml
+            json
+            yaml
+          ]
+        ))
       ];
     };
   };
 
   environment.systemPackages = with pkgs; [
     codex
-    clang-tools basedpyright ruff nixd nixfmt lua-language-server stylua
-    bash-language-server shellcheck shfmt
+    clang-tools
+    basedpyright
+    ruff
+    nixd
+    nixfmt
+    lua-language-server
+    stylua
+    bash-language-server
+    shellcheck
+    shfmt
   ];
 }

@@ -28,10 +28,12 @@ let
   '';
 in
 {
-  environment.etc = lib.listToAttrs (map (file: {
-    name = "devbook/${file}";
-    value.source = ../config + "/${file}";
-  }) files);
+  environment.etc = lib.listToAttrs (
+    map (file: {
+      name = "devbook/${file}";
+      value.source = ../config + "/${file}";
+    }) files
+  );
 
   programs.bash.loginShellInit = lib.mkBefore ''
     if [ "$USER" = leona ]; then

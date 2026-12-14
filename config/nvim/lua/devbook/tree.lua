@@ -6,7 +6,9 @@ local function rename(event, before)
   local method = before and "workspace/willRenameFiles" or "workspace/didRenameFiles"
   local old, new = vim.uri_from_fname(event.source), vim.uri_from_fname(event.destination)
   local params = { files = { { oldUri = old, newUri = new } } }
-  if before then edits[old] = {} end
+  if before then
+    edits[old] = {}
+  end
   for _, client in ipairs(vim.lsp.get_clients({ method = method })) do
     if client.root_dir and vim.fs.relpath(client.root_dir, event.source) then
       if before then
@@ -54,34 +56,86 @@ require("neo-tree").setup({
     indent = { with_expanders = true, expander_closed = ">", expander_expanded = "-", with_markers = false },
     name = { trailing_slash = true },
     modified = { symbol = "+" },
-    git_status = { symbols = {
-      added = "A", deleted = "D", modified = "M", renamed = "R", untracked = "?",
-      ignored = "!", unstaged = "", staged = "+", conflict = "U",
-    } },
+    git_status = {
+      symbols = {
+        added = "A",
+        deleted = "D",
+        modified = "M",
+        renamed = "R",
+        untracked = "?",
+        ignored = "!",
+        unstaged = "",
+        staged = "+",
+        conflict = "U",
+      },
+    },
   },
   renderers = {
     directory = { { "indent" }, { "name" }, { "git_status" } },
     file = { { "indent" }, { "name" }, { "modified" }, { "git_status" } },
   },
-  window = { width = 29, position = "left", mappings = {
-    ["<cr>"] = "open", ["<2-LeftMouse>"] = "open", l = "open", h = "close_node",
-    a = "add", A = "add_directory", r = protect("rename"), m = protect("move"),
-    c = "copy", d = protect("delete"), R = "refresh", H = "toggle_hidden",
-    s = "open_vsplit", S = "open_split", q = "close_window", ["?"] = "show_help",
-  } },
-  filesystem = { bind_to_cwd = false, follow_current_file = { enabled = true }, hijack_netrw_behavior = "disabled" },
+  window = {
+    width = 29,
+    position = "left",
+    mappings = {
+      ["<cr>"] = "open",
+      ["<2-LeftMouse>"] = "open",
+      l = "open",
+      h = "close_node",
+      a = "add",
+      A = "add_directory",
+      r = protect("rename"),
+      m = protect("move"),
+      c = "copy",
+      d = protect("delete"),
+      R = "refresh",
+      H = "toggle_hidden",
+      s = "open_vsplit",
+      S = "open_split",
+      q = "close_window",
+      ["?"] = "show_help",
+    },
+  },
+  filesystem = {
+    bind_to_cwd = false,
+    follow_current_file = { enabled = true },
+    hijack_netrw_behavior = "disabled",
+  },
   event_handlers = {
-    { event = "before_file_move", handler = function(e) rename(e, true) end },
-    { event = "before_file_rename", handler = function(e) rename(e, true) end },
-    { event = "file_moved", handler = function(e) rename(e, false) end },
-    { event = "file_renamed", handler = function(e) rename(e, false) end },
+    {
+      event = "before_file_move",
+      handler = function(e)
+        rename(e, true)
+      end,
+    },
+    {
+      event = "before_file_rename",
+      handler = function(e)
+        rename(e, true)
+      end,
+    },
+    {
+      event = "file_moved",
+      handler = function(e)
+        rename(e, false)
+      end,
+    },
+    {
+      event = "file_renamed",
+      handler = function(e)
+        rename(e, false)
+      end,
+    },
   },
 })
 
 function M.toggle(dir)
   require("neo-tree.command").execute({
-    source = "filesystem", position = "left", toggle = not dir,
-    dir = dir or require("devbook.project").root(), reveal = not dir and vim.bo.buftype == "",
+    source = "filesystem",
+    position = "left",
+    toggle = not dir,
+    dir = dir or require("devbook.project").root(),
+    reveal = not dir and vim.bo.buftype == "",
   })
 end
 return M

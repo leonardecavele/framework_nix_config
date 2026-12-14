@@ -8,7 +8,9 @@ local function refresh()
     end
   end
   require("gitsigns").refresh()
-  if package.loaded["neo-tree.sources.manager"] then require("neo-tree.sources.manager").refresh("filesystem") end
+  if package.loaded["neo-tree.sources.manager"] then
+    require("neo-tree.sources.manager").refresh("filesystem")
+  end
 end
 
 -- Only publish a session after the job starts. Capture its owner: the user
@@ -29,7 +31,9 @@ function M.toggle(name, argv, cwd)
         vim.cmd.startinsert()
       else
         api.nvim_win_hide(win)
-        if name == "devbook_git" then refresh() end
+        if name == "devbook_git" then
+          refresh()
+        end
       end
       return
     end
@@ -40,7 +44,8 @@ function M.toggle(name, argv, cwd)
     vim.b[buf].devbook_panel = name
     vim.bo[buf].bufhidden = "hide"
     local ok, job = pcall(vim.fn.jobstart, argv, {
-      term = true, cwd = cwd,
+      term = true,
+      cwd = cwd,
       on_exit = vim.schedule_wrap(function(_, code)
         if api.nvim_tabpage_is_valid(tab) then
           local current = vim.t[tab][name] or {}
@@ -56,23 +61,31 @@ function M.toggle(name, argv, cwd)
             vim.notify(argv[1] .. " exited with status " .. code, vim.log.levels.WARN)
           end
         end
-        if name == "devbook_git" then refresh() end
+        if name == "devbook_git" then
+          refresh()
+        end
       end),
     })
     if not ok or not job or job <= 0 then
-      if not vim.bo[buf].modified then api.nvim_buf_delete(buf, {}) end
+      if not vim.bo[buf].modified then
+        api.nvim_buf_delete(buf, {})
+      end
       return vim.notify("Cannot start " .. argv[1] .. " in " .. cwd, vim.log.levels.WARN)
     end
     sessions[cwd] = buf
     vim.t[tab][name] = sessions
   end
-  if not vertical then api.nvim_win_set_height(0, name == "devbook_git" and math.floor(vim.o.lines * 0.82) or 13) end
+  if not vertical then
+    api.nvim_win_set_height(0, name == "devbook_git" and math.floor(vim.o.lines * 0.82) or 13)
+  end
   vim.cmd.startinsert()
 end
 
 function M.git()
   local dir = project.git_root()
-  if not dir then return vim.notify("No Git repository", vim.log.levels.WARN) end
+  if not dir then
+    return vim.notify("No Git repository", vim.log.levels.WARN)
+  end
   M.toggle("devbook_git", { "lazygit" }, dir)
 end
 return M

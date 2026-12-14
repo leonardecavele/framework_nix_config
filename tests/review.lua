@@ -8,11 +8,18 @@ local function check()
   fn.writefile({ "éclair" }, first)
   fn.writefile({ "fin" }, last)
   local function replace(text)
-    return { { newText = text, range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 1 } } } }
+    return {
+      {
+        newText = text,
+        range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 1 } },
+      },
+    }
   end
   local a, z = vim.uri_from_fname(first), vim.uri_from_fname(last)
   local edit = { changes = { [a] = replace("É"), [z] = replace("F") } }
-  local function prepare() return review.prepare(edit, "utf-16") end
+  local function prepare()
+    return review.prepare(edit, "utf-16")
+  end
   local staged = prepare()
   local left, right = fn.bufnr(first), fn.bufnr(last)
   assert(staged.count == 2 and left > 0 and right > 0)
@@ -31,7 +38,9 @@ local function check()
   api.nvim_buf_set_lines(right, 0, -1, false, { "local" })
   rejected()
   assert(fn.getbufline(right, 1)[1] == "local")
-  api.nvim_buf_call(right, function() vim.cmd("edit!") end)
+  api.nvim_buf_call(right, function()
+    vim.cmd("edit!")
+  end)
   staged = prepare()
   edit.changes[a][1].newText = "unexpected"
   staged.apply()
@@ -40,4 +49,9 @@ local function check()
   print("Review: Unicode, missing, read-only, unsaved and immutable edits OK")
 end
 local ok, failure = xpcall(check, debug.traceback)
-if not ok then print(failure); vim.cmd("cquit 1") else vim.cmd("qa!") end
+if not ok then
+  print(failure)
+  vim.cmd("cquit 1")
+else
+  vim.cmd("qa!")
+end

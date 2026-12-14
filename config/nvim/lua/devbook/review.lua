@@ -5,13 +5,20 @@ local M = {}
 local function snapshot(buf)
   local file = api.nvim_buf_get_name(buf)
   local opts = vim.bo[buf]
-  assert(opts.buftype == "" and opts.modifiable and not opts.readonly and not opts.modified,
-    "Save or review " .. file .. " before refactoring")
+  assert(
+    opts.buftype == "" and opts.modifiable and not opts.readonly and not opts.modified,
+    "Save or review " .. file .. " before refactoring"
+  )
   local stat = vim.uv.fs_stat(file)
-  assert(stat and stat.type == "file" and vim.fn.filewritable(file) == 1, "Missing or read-only file: " .. file)
+  assert(
+    stat and stat.type == "file" and vim.fn.filewritable(file) == 1,
+    "Missing or read-only file: " .. file
+  )
   local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
   local disk = vim.fn.readfile(file)
-  if #disk == 0 then disk = { "" } end
+  if #disk == 0 then
+    disk = { "" }
+  end
   assert(vim.deep_equal(disk, lines), "File changed on disk: " .. file)
   return lines
 end
@@ -42,26 +49,37 @@ function M.prepare(edit, encoding, moved)
     local after = api.nvim_buf_get_lines(tmp, 0, -1, false)
     api.nvim_buf_delete(tmp, { force = true })
     assert(ok, err)
-    if vim.deep_equal(before, after) then return end
+    if vim.deep_equal(before, after) then
+      return
+    end
     local name = vim.fn.fnamemodify(path, ":~:.")
     table.insert(files, { buf = buf, before = before, edits = edits, path = path })
     table.insert(diff, "--- " .. name)
     table.insert(diff, "+++ " .. name)
-    local delta = vim.text.diff(table.concat(before, "\n") .. "\n", table.concat(after, "\n") .. "\n",
-      { result_type = "unified", ctxlen = 3 })
+    local delta = vim.text.diff(
+      table.concat(before, "\n") .. "\n",
+      table.concat(after, "\n") .. "\n",
+      { result_type = "unified", ctxlen = 3 }
+    )
     vim.list_extend(diff, vim.split(delta, "\n", { plain = true }))
   end
   for _, op in ipairs(edit.documentChanges or {}) do
     assert(op.textDocument, "File creation, deletion and renames are excluded from text previews")
     add(op.textDocument.uri, op.edits, op.textDocument.version)
   end
-  for _, uri in ipairs(vim.fn.sort(vim.tbl_keys(edit.changes or {}))) do add(uri, edit.changes[uri]) end
+  for _, uri in ipairs(vim.fn.sort(vim.tbl_keys(edit.changes or {}))) do
+    add(uri, edit.changes[uri])
+  end
   assert(#files > 0, "No changes")
   local function apply()
     -- Check the entire set before changing even one buffer.
     for _, file in ipairs(files) do
-      assert(api.nvim_buf_is_loaded(file.buf) and api.nvim_buf_get_name(file.buf) == file.path
-        and vim.deep_equal(snapshot(file.buf), file.before), "Preview expired: " .. file.path)
+      assert(
+        api.nvim_buf_is_loaded(file.buf)
+          and api.nvim_buf_get_name(file.buf) == file.path
+          and vim.deep_equal(snapshot(file.buf), file.before),
+        "Preview expired: " .. file.path
+      )
     end
     for _, file in ipairs(files) do
       vim.bo[file.buf].buflisted = true
@@ -87,20 +105,34 @@ function M.offer(edit, encoding, done, moved, synchronous)
   api.nvim_win_set_height(win, math.max(6, math.floor(vim.o.lines / 2)))
   vim.wo[win].winbar = ("Review %d file(s)    Enter apply to buffers    q cancel"):format(review.count)
   local function finish(accept)
-    if api.nvim_win_is_valid(win) then api.nvim_win_close(win, true) end
-    if api.nvim_win_is_valid(origin) then api.nvim_set_current_win(origin) end
-    if not accept then return false end
+    if api.nvim_win_is_valid(win) then
+      api.nvim_win_close(win, true)
+    end
+    if api.nvim_win_is_valid(origin) then
+      api.nvim_set_current_win(origin)
+    end
+    if not accept then
+      return false
+    end
     local applied, err = pcall(review.apply)
-    if not applied then vim.notify(tostring(err), vim.log.levels.WARN) end
-    if applied and done then done() end
+    if not applied then
+      vim.notify(tostring(err), vim.log.levels.WARN)
+    end
+    if applied and done then
+      done()
+    end
     return applied
   end
   if synchronous then
     vim.cmd.redraw()
     return finish(vim.fn.confirm("Apply server edits to buffers?", "&Apply\n&Cancel", 2) == 1)
   end
-  vim.keymap.set("n", "<CR>", function() finish(true) end, { buffer = buf, desc = "Review: Apply edits" })
-  vim.keymap.set("n", "q", function() finish(false) end, { buffer = buf, desc = "Review: Cancel" })
+  vim.keymap.set("n", "<CR>", function()
+    finish(true)
+  end, { buffer = buf, desc = "Review: Apply edits" })
+  vim.keymap.set("n", "q", function()
+    finish(false)
+  end, { buffer = buf, desc = "Review: Cancel" })
   vim.keymap.set("n", "<Esc>", "q", { remap = true, buffer = buf, desc = "Review: Cancel" })
   return true
 end

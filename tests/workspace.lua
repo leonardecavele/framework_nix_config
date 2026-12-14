@@ -32,10 +32,16 @@ local function check()
   vim.cmd.tcd(root .. "/a")
   local fzf, seen = package.loaded["fzf-lua"], {}
   package.loaded["fzf-lua"] = {
-    files = function(opts) seen.files = opts.cwd end,
-    live_grep = function(opts) seen.grep = opts.cwd end,
+    files = function(opts)
+      seen.files = opts.cwd
+    end,
+    live_grep = function(opts)
+      seen.grep = opts.cwd
+    end,
   }
-  for _, key in ipairs({ " ff", " fg" }) do fn.maparg(key, "n", false, true).callback() end
+  for _, key in ipairs({ " ff", " fg" }) do
+    fn.maparg(key, "n", false, true).callback()
+  end
   package.loaded["fzf-lua"] = fzf
   assert(seen.files == root and seen.grep == root, "Fzf searched only the current subdirectory")
   vim.cmd.tcd(root)
@@ -47,24 +53,40 @@ local function check()
   assert(api.nvim_get_current_buf() == buf)
   vim.cmd.Project()
   wait("Neo-tree", function()
-    return vim.bo.filetype == "neo-tree" and table.concat(api.nvim_buf_get_lines(0, 0, -1, false)):find("src.txt")
+    return vim.bo.filetype == "neo-tree"
+      and table.concat(api.nvim_buf_get_lines(0, 0, -1, false)):find("src.txt")
   end)
   local fs = require("neo-tree.sources.filesystem.lib.fs_actions")
   local inputs = require("neo-tree.ui.inputs")
   local input, confirm = inputs.input, inputs.confirm
   local created, renamed = root .. "/new.txt", root .. "/renamed.txt"
-  inputs.input = function(_, _, cb) cb(created) end
+  inputs.input = function(_, _, cb)
+    cb(created)
+  end
   fs.create_node(root, nil, "")
-  wait("create", function() return fn.filereadable(created) == 1 end)
-  inputs.input = function(_, _, cb) cb("renamed.txt") end
+  wait("create", function()
+    return fn.filereadable(created) == 1
+  end)
+  inputs.input = function(_, _, cb)
+    cb("renamed.txt")
+  end
   fs.rename_node(created)
-  wait("rename", function() return fn.filereadable(renamed) == 1 end)
+  wait("rename", function()
+    return fn.filereadable(renamed) == 1
+  end)
   fs.copy_node(renamed, created, nil, "")
-  wait("copy", function() return fn.filereadable(created) == 1 end)
+  wait("copy", function()
+    return fn.filereadable(created) == 1
+  end)
   fs.move_node(created, root .. "/a/moved.txt", nil, "")
-  wait("move", function() return fn.filereadable(root .. "/a/moved.txt") == 1 end)
+  wait("move", function()
+    return fn.filereadable(root .. "/a/moved.txt") == 1
+  end)
   local asked
-  inputs.confirm = function(_, cb) asked = true; cb(false) end
+  inputs.confirm = function(_, cb)
+    asked = true
+    cb(false)
+  end
   fs.delete_node(renamed)
   assert(asked and fn.filereadable(renamed) == 1)
   inputs.input, inputs.confirm = input, confirm
@@ -80,24 +102,42 @@ local function check()
   local notify, warning = vim.notify, nil
   fn.writefile({ string.rep("x", 3000) }, root .. "/large.txt")
   vim.notify = function(message)
-    if tostring(message):find("Narrow the search", 1, true) then warning = true else notify(message) end
+    if tostring(message):find("Narrow the search", 1, true) then
+      warning = true
+    else
+      notify(message)
+    end
   end
-  replace.search(root, "x", "y", "txt", ".", function() error("Oversized preview accepted") end)
-  wait("preview size limit", function() return warning end)
+  replace.search(root, "x", "y", "txt", ".", function()
+    error("Oversized preview accepted")
+  end)
+  wait("preview size limit", function()
+    return warning
+  end)
   vim.notify = notify
   fn.delete(root .. "/large.txt")
   local matches
-  replace.search(root, "(?i)id([0-9])", "item$1", "txt", ".", function(list) matches = list end)
-  wait("regex, case and Git ignores", function() return matches and #matches == 3 end)
+  replace.search(root, "(?i)id([0-9])", "item$1", "txt", ".", function(list)
+    matches = list
+  end)
+  wait("regex, case and Git ignores", function()
+    return matches and #matches == 3
+  end)
   assert(not replace.preview(matches, 1, 3) and vim.bo.modified)
   vim.cmd("edit!")
-  local function key(k) fn.maparg(k, "n", false, true).callback() end
+  local function key(k)
+    fn.maparg(k, "n", false, true).callback()
+  end
   local prompt = fn.input
   local replies = { "ID", "test", "txt", "a" }
-  fn.input = function() return table.remove(replies, 1) end
+  fn.input = function()
+    return table.remove(replies, 1)
+  end
   vim.cmd.ProjectReplace()
   fn.input = prompt
-  wait("directory filter", function() return vim.bo.filetype == "qf" and #fn.getqflist() == 2 end)
+  wait("directory filter", function()
+    return vim.bo.filetype == "qf" and #fn.getqflist() == 2
+  end)
   key("r")
   local diff = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
   assert(diff:find("test1 ID2", 1, true), diff)
@@ -119,7 +159,9 @@ local function check()
   key("<CR>")
   assert(fn.getbufline(buf, 1)[1] == "é item1 item2" and fn.getbufline(other, 1)[1] == "item3")
   assert(fn.readfile(a)[1] == "é ID1 ID2")
-  api.nvim_buf_call(buf, function() vim.cmd("edit!") end)
+  api.nvim_buf_call(buf, function()
+    vim.cmd("edit!")
+  end)
 
   local count = #api.nvim_tabpage_list_wins(0)
   require("devbook.terminal").toggle("devbook_shell", { root .. "/missing" }, root)
@@ -138,7 +180,9 @@ local function check()
   vim.cmd.stopinsert()
   assert(api.nvim_get_current_buf() == term and vim.bo.channel == job)
   api.nvim_chan_send(job, "exit\r")
-  wait("shell did not exit", function() return not api.nvim_buf_is_valid(term) end)
+  wait("shell did not exit", function()
+    return not api.nvim_buf_is_valid(term)
+  end)
   assert(not vim.t.devbook_shell[root], "Exited session still cached")
   local lg = fn.tempname()
   fn.writefile({ "disableStartupPopups: true", "git:", "  autoFetch: false" }, lg)
@@ -150,20 +194,37 @@ local function check()
   local function rendered(label)
     return table.concat(api.nvim_buf_get_lines(gitbuf, 0, -1, false)):find(label, 1, true)
   end
-  local function send(keys) api.nvim_chan_send(vim.bo[gitbuf].channel, keys) end
-  wait("Lazygit did not render", function() return rendered("moved.txt") end)
+  local function send(keys)
+    api.nvim_chan_send(vim.bo[gitbuf].channel, keys)
+  end
+  wait("Lazygit did not render", function()
+    return rendered("moved.txt")
+  end)
   send("a")
-  wait("Lazygit failed to stage", function() return git("diff", "--cached", "--name-only"):find("moved.txt") end)
+  wait("Lazygit failed to stage", function()
+    return git("diff", "--cached", "--name-only"):find("moved.txt")
+  end)
   send("c")
-  wait("Missing commit dialog", function() return rendered("summary") or rendered("Summary") end)
+  wait("Missing commit dialog", function()
+    return rendered("summary") or rendered("Summary")
+  end)
   send("Local commit\r")
-  wait("Lazygit did not commit", function() return git("log", "-1", "--format=%s") == "Local commit" end)
+  wait("Lazygit did not commit", function()
+    return git("log", "-1", "--format=%s") == "Local commit"
+  end)
   fn.writefile({ "updated outside editor" }, a)
   send("q")
-  wait("Git refresh", function() return fn.getbufline(buf, 1)[1] == "updated outside editor" end)
+  wait("Git refresh", function()
+    return fn.getbufline(buf, 1)[1] == "updated outside editor"
+  end)
   assert(vim.bo[other].modified and fn.getbufline(other, 1)[1] == "item3")
   assert(vim.v.errmsg == "", vim.v.errmsg)
   print("Workspace: tabs, tree, Git, replace, dirty buffers and terminal OK")
 end
 local ok, failure = xpcall(check, debug.traceback)
-if not ok then print(failure); vim.cmd("cquit 1") else vim.cmd("qa!") end
+if not ok then
+  print(failure)
+  vim.cmd("cquit 1")
+else
+  vim.cmd("qa!")
+end

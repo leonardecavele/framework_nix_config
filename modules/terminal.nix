@@ -1,7 +1,17 @@
 { pkgs, lib, ... }:
 {
   environment.systemPackages = with pkgs; [
-    kitty zellij yazi lazygit lazydocker btop fzf fd ripgrep bat macchina
+    kitty
+    zellij
+    yazi
+    lazygit
+    lazydocker
+    btop
+    fzf
+    fd
+    ripgrep
+    bat
+    macchina
   ];
   environment.sessionVariables = {
     # Kitty is the desktop terminal. Keep Zellij from offering to replace it.

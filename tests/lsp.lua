@@ -3,8 +3,10 @@ local function check()
   assert(vim.v.errmsg == "", vim.v.errmsg)
   local buf = vim.api.nvim_get_current_buf()
   local samples = {
-    c = { "clangd", "answer" }, cpp = { "clangd", "doubled" },
-    python = { "basedpyright", "doubled" }, rust = { "rust_analyzer", "doubled" },
+    c = { "clangd", "answer" },
+    cpp = { "clangd", "doubled" },
+    python = { "basedpyright", "doubled" },
+    rust = { "rust_analyzer", "doubled" },
   }
   local server, symbol = unpack(assert(samples[vim.bo.filetype]))
   local function await(message, predicate)
@@ -29,7 +31,9 @@ local function check()
       local result = request(client, "textDocument/definition", pos)
       for _, location in ipairs(type(result) == "table" and result or {}) do
         local uri = location.targetUri or location.uri
-        if uri and vim.startswith(vim.uri_to_fname(uri), src .. "/") then return true end
+        if uri and vim.startswith(vim.uri_to_fname(uri), src .. "/") then
+          return true
+        end
       end
     end)
   elseif server == "basedpyright" then
@@ -56,7 +60,9 @@ local function check()
     local result = request(client, "textDocument/definition", params)
     for _, location in ipairs(type(result) == "table" and result or {}) do
       local path = vim.uri_to_fname(location.targetUri or location.uri)
-      if vim.fs.basename(path):match("^answer%.") then return true end
+      if vim.fs.basename(path):match("^answer%.") then
+        return true
+      end
     end
   end)
   local references = vim.tbl_extend("force", params, { context = { includeDeclaration = false } })
@@ -73,7 +79,9 @@ local function check()
   preview()
   local function has_preview()
     for _, win in ipairs(vim.api.nvim_list_wins()) do
-      if vim.api.nvim_win_get_config(win).relative ~= "" then return true end
+      if vim.api.nvim_win_get_config(win).relative ~= "" then
+        return true
+      end
     end
   end
   await("No floating definition", has_preview)
@@ -85,16 +93,24 @@ local function check()
   local touched
   await("Rename missed a project file", function()
     local edit = request(client, "textDocument/rename", rename)
-    if type(edit) ~= "table" then return false end
+    if type(edit) ~= "table" then
+      return false
+    end
     touched = {}
     local function record(uri, edits)
       for _, change in ipairs(edits) do
-        if change.newText == rename.newName then touched[vim.fs.basename(vim.uri_to_fname(uri))] = true end
+        if change.newText == rename.newName then
+          touched[vim.fs.basename(vim.uri_to_fname(uri))] = true
+        end
       end
     end
-    for uri, edits in pairs(edit.changes or {}) do record(uri, edits) end
+    for uri, edits in pairs(edit.changes or {}) do
+      record(uri, edits)
+    end
     for _, change in ipairs(edit.documentChanges or {}) do
-      if change.textDocument then record(change.textDocument.uri, change.edits) end
+      if change.textDocument then
+        record(change.textDocument.uri, change.edits)
+      end
     end
     local ext = vim.fn.expand("%:e")
     local header = ({ c = "answer.h", cpp = "answer.hpp" })[ext]
@@ -104,9 +120,13 @@ local function check()
   local source_lines = api.nvim_buf_get_lines(buf, 0, -1, false)
   local function review()
     vim.lsp.buf.rename(rename.newName, { name = server })
-    await("Rename did not open a diff", function() return vim.b.devbook_panel == "review" end)
+    await("Rename did not open a diff", function()
+      return vim.b.devbook_panel == "review"
+    end)
     local diff = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-    for filename in pairs(touched) do assert(diff:find(filename, 1, true), diff) end
+    for filename in pairs(touched) do
+      assert(diff:find(filename, 1, true), diff)
+    end
     assert(diff:find("+", 1, true) and diff:find(rename.newName, 1, true), diff)
   end
   review()
@@ -122,21 +142,28 @@ local function check()
     assert(table.concat(lines, "\n"):find(rename.newName, 1, true), name)
     assert(not table.concat(vim.fn.readfile(info.name), "\n"):find(rename.newName, 1, true))
     if info.bufnr == buf and table.concat(source_lines, "\n"):find("unrelated", 1, true) then
-      assert(lines[#lines] == source_lines[#source_lines] and lines[#lines]:find(symbol, 1, true),
-        "Shadowed name changed")
+      assert(
+        lines[#lines] == source_lines[#source_lines] and lines[#lines]:find(symbol, 1, true),
+        "Shadowed name changed"
+      )
     end
     edited[name] = true
-    api.nvim_buf_call(info.bufnr, function() vim.cmd("edit!") end)
+    api.nvim_buf_call(info.bufnr, function()
+      vim.cmd("edit!")
+    end)
   end
   assert(vim.deep_equal(edited, touched), vim.inspect(edited))
   api.nvim_win_set_cursor(window, { params.position.line + 1, params.position.character })
   local formatter = vim.bo.filetype == "python" and "ruff" or server
-  await("Formatter missing", function() return client_for(formatter) and client_for(formatter).initialized end)
+  await("Formatter missing", function()
+    return client_for(formatter) and client_for(formatter).initialized
+  end)
   local line = vim.api.nvim_get_current_line()
   vim.api.nvim_set_current_line(line .. "   ")
   await("Formatter returned no edits for trailing whitespace", function()
     local edits = request(client_for(formatter), "textDocument/formatting", {
-      textDocument = params.textDocument, options = { tabSize = 4, insertSpaces = true },
+      textDocument = params.textDocument,
+      options = { tabSize = 4, insertSpaces = true },
     })
     return type(edits) == "table" and #edits > 0
   end)
@@ -147,9 +174,13 @@ local function check()
   params.position.character = col + #prefix
   await("Completion missing: " .. symbol, function()
     local items = request(client, "textDocument/completion", params)
-    if type(items) ~= "table" then return false end
+    if type(items) ~= "table" then
+      return false
+    end
     for _, item in ipairs(items.items or items) do
-      if item.label:find(symbol, 1, true) then return true end
+      if item.label:find(symbol, 1, true) then
+        return true
+      end
     end
   end)
   vim.api.nvim_set_current_line(line)
@@ -160,10 +191,14 @@ local function check()
         if diag.code == "F401" then
           local original = diag.user_data.lsp
           local actions = request(client_for("ruff"), "textDocument/codeAction", {
-            textDocument = params.textDocument, range = original.range, context = { diagnostics = { original } },
+            textDocument = params.textDocument,
+            range = original.range,
+            context = { diagnostics = { original } },
           })
           for _, action in ipairs(type(actions) == "table" and actions or {}) do
-            if action.kind == "quickfix" then return true end
+            if action.kind == "quickfix" then
+              return true
+            end
           end
         end
       end
@@ -172,14 +207,18 @@ local function check()
   vim.api.nvim_buf_set_lines(buf, 0, 0, false, { "!!! illegal syntax !!!" })
   await("Syntax diagnostic missing", function()
     for _, diagnostic in ipairs(vim.diagnostic.get(buf, { lnum = 0 })) do
-      if diagnostic.severity == vim.diagnostic.severity.ERROR then return true end
+      if diagnostic.severity == vim.diagnostic.severity.ERROR then
+        return true
+      end
     end
   end)
   local function jump(panel, row)
     api.nvim_set_current_win(panel)
     api.nvim_win_set_cursor(panel, { row, 0 })
     api.nvim_feedkeys(vim.keycode("<CR>"), "x", false)
-    await("Source jump failed", function() return api.nvim_get_current_buf() == buf end)
+    await("Source jump failed", function()
+      return api.nvim_get_current_buf() == buf
+    end)
   end
   local panel, line_nr
   vim.cmd.Problems()
@@ -214,7 +253,17 @@ local function check()
   jump(panel, line_nr)
   assert(api.nvim_get_current_line():find("main"), "Symbol jump missed main")
   vim.cmd.FocusCode()
-  print(server .. ": definition, rename (" .. vim.tbl_count(touched) .. " files), format, completion, diagnostics OK")
+  print(
+    server
+      .. ": definition, rename ("
+      .. vim.tbl_count(touched)
+      .. " files), format, completion, diagnostics OK"
+  )
 end
 local ok, failure = pcall(check)
-if not ok then print(failure); vim.cmd("cquit 1") else vim.cmd("qa!") end
+if not ok then
+  print(failure)
+  vim.cmd("cquit 1")
+else
+  vim.cmd("qa!")
+end

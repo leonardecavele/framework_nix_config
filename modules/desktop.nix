@@ -19,8 +19,21 @@ in
       enable = true;
       wrapperFeatures.gtk = true;
       extraPackages = with pkgs; [
-        jq brightnessctl grim slurp swayidle swaylock awww wl-clipboard wofi mako
-        wireplumber libnotify soteria feishin playerctl
+        jq
+        brightnessctl
+        grim
+        slurp
+        swayidle
+        swaylock
+        awww
+        wl-clipboard
+        wofi
+        mako
+        wireplumber
+        libnotify
+        soteria
+        feishin
+        playerctl
       ];
     };
     bash.loginShellInit = ''
@@ -36,12 +49,14 @@ in
           ;;
       esac
     '';
-    dconf.profiles.user.databases = [ {
-      settings."org/gnome/desktop/interface" = {
-        color-scheme = "prefer-light";
-        gtk-theme = "Adwaita";
-      };
-    } ];
+    dconf.profiles.user.databases = [
+      {
+        settings."org/gnome/desktop/interface" = {
+          color-scheme = "prefer-light";
+          gtk-theme = "Adwaita";
+        };
+      }
+    ];
     firefox = {
       enable = true;
       preferencesStatus = "default";
@@ -94,6 +109,12 @@ in
     logind.settings.Login.HandleLidSwitch = "suspend";
   };
 
-  fonts.packages = with pkgs; [ cascadia-code noto-fonts-cjk-sans ];
-  fonts.fontconfig.defaultFonts.monospace = [ "Cascadia Mono" "Noto Sans Mono CJK JP" ];
+  fonts.packages = with pkgs; [
+    cascadia-code
+    noto-fonts-cjk-sans
+  ];
+  fonts.fontconfig.defaultFonts.monospace = [
+    "Cascadia Mono"
+    "Noto Sans Mono CJK JP"
+  ];
 }

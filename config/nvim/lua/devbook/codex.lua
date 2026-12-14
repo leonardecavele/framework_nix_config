@@ -20,7 +20,6 @@ local function launch(task, args)
       vim.json.encode(path),
       range
     )
-
   end
   require("devbook.terminal").toggle("codex", argv, cwd)
 end
@@ -41,7 +40,12 @@ local function command(name, key, description, task)
 end
 command("Codex", "c", "Open Codex")
 command("CodexExplain", "e", "Codex explain code", "Explain the code")
-command("CodexFix", "f", "Codex suggest corrections", "Suggest corrections and include the exact replacement in a code block for the requested lines")
+command(
+  "CodexFix",
+  "f",
+  "Codex suggest corrections",
+  "Suggest corrections and include the exact replacement in a code block for the requested lines"
+)
 command("CodexDoc", "d", "Codex suggest docstrings", "Propose docstrings or documentation comments")
 command("CodexReview", "r", "Codex review code", "Review correctness, risks and missing tests")
 
@@ -52,7 +56,9 @@ vim.api.nvim_create_user_command("CodexPreview", function(args)
     return vim.notify("Select lines and use :'<,'>CodexPreview a (register a-z, 0 or +)", vim.log.levels.WARN)
   end
   local lines = vim.fn.getreg(args.args, 1, true)
-  if #lines == 0 then return vim.notify("Empty register", vim.log.levels.WARN) end
+  if #lines == 0 then
+    return vim.notify("Empty register", vim.log.levels.WARN)
+  end
   local change = {
     range = {
       start = { line = args.line1 - 1, character = 0 },

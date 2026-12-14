@@ -11,7 +11,11 @@ cmp.setup({
   sources = { default = { "lsp", "path", "snippets", "buffer" } },
   fuzzy = { implementation = "lua", prebuilt_binaries = { download = false } },
   completion = {
-    menu = { auto_show = function() return automatic end },
+    menu = {
+      auto_show = function()
+        return automatic
+      end,
+    },
     documentation = { auto_show = true },
   },
   signature = { enabled = true },
@@ -23,27 +27,41 @@ vim.lsp.config("*", {
   capabilities = capabilities,
   handlers = {
     ["textDocument/rename"] = function(err, edit, ctx)
-      if err or not edit then return vim.notify(err and err.message or "No rename edits", vim.log.levels.WARN) end
+      if err or not edit then
+        return vim.notify(err and err.message or "No rename edits", vim.log.levels.WARN)
+      end
       local client = vim.lsp.get_client_by_id(ctx.client_id)
-      if client then require("devbook.review").offer(edit, client.offset_encoding) end
+      if client then
+        require("devbook.review").offer(edit, client.offset_encoding)
+      end
     end,
     ["workspace/applyEdit"] = function(_, params, ctx)
       local client = vim.lsp.get_client_by_id(ctx.client_id)
-      local ok = client and require("devbook.review").offer(params.edit, client.offset_encoding, nil, nil, true)
+      local ok = client
+        and require("devbook.review").offer(params.edit, client.offset_encoding, nil, nil, true)
       return { applied = ok or false }
     end,
   },
 })
 vim.lsp.config("clangd", { cmd = { "clangd", "--background-index" } })
-vim.lsp.config("rust_analyzer", { settings = { ["rust-analyzer"] = {
-  cargo = { sysrootSrc = vim.env.RUST_SRC_PATH },
-  check = { command = "clippy" },
-} } })
+vim.lsp.config("rust_analyzer", {
+  settings = {
+    ["rust-analyzer"] = {
+      cargo = { sysrootSrc = vim.env.RUST_SRC_PATH },
+      check = { command = "clippy" },
+    },
+  },
+})
 vim.lsp.config("nixd", { settings = { nixd = { formatting = { command = { "nixfmt" } } } } })
-vim.lsp.config("lua_ls", { settings = { Lua = {
-  runtime = { version = "LuaJIT" }, diagnostics = { globals = { "vim" } },
-  workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME } },
-} } })
+vim.lsp.config("lua_ls", {
+  settings = {
+    Lua = {
+      runtime = { version = "LuaJIT" },
+      diagnostics = { globals = { "vim" } },
+      workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME } },
+    },
+  },
+})
 vim.lsp.config("basedpyright", {
   before_init = function(_, config)
     -- Neovim already holds a reference to this settings table.
@@ -56,7 +74,9 @@ vim.lsp.enable({ "clangd", "rust_analyzer", "basedpyright", "ruff", "nixd", "lua
 local map = vim.keymap.set
 vim.api.nvim_create_user_command("CompletionToggle", function()
   automatic = not automatic
-  if not automatic then cmp.hide() end
+  if not automatic then
+    cmp.hide()
+  end
   vim.notify("Auto completion " .. (automatic and "on" or "off"))
 end, {})
 map("n", "<leader>tc", "<cmd>CompletionToggle<CR>", { desc = "blink.cmp: Toggle auto completion" })
@@ -96,8 +116,12 @@ local function preview_definition()
   local position = vim.api.nvim_win_get_cursor(win)
   vim.lsp.buf.definition({
     on_list = function(list)
-      if vim.api.nvim_get_current_win() ~= win or vim.api.nvim_get_current_buf() ~= buf then return end
-      if not vim.deep_equal(position, vim.api.nvim_win_get_cursor(win)) or not list.items[1] then return end
+      if vim.api.nvim_get_current_win() ~= win or vim.api.nvim_get_current_buf() ~= buf then
+        return
+      end
+      if not vim.deep_equal(position, vim.api.nvim_win_get_cursor(win)) or not list.items[1] then
+        return
+      end
       local _, float = vim.lsp.util.preview_location(list.items[1].user_data, { max_height = 18 })
       preview = float
     end,
@@ -121,17 +145,23 @@ vim.api.nvim_create_autocmd("LspAttach", {
       bind("<F55>", vim.lsp.buf.references, "Find usages (Alt+F7)")
     end
     for _, key in ipairs({ "<leader>ca", "<M-CR>", "gra" }) do
-      map({ "n", "x" }, key, function() require("devbook.actions").select() end,
-        { buffer = event.buf, desc = "LSP: Code actions and quick fixes" })
+      map({ "n", "x" }, key, function()
+        require("devbook.actions").select()
+      end, { buffer = event.buf, desc = "LSP: Code actions and quick fixes" })
     end
-    map({ "n", "x" }, "<leader>cr", function() require("devbook.actions").select({ "refactor" }) end,
-      { buffer = event.buf, desc = "LSP: Refactor selection" })
-    bind("<leader>ci", function() require("devbook.actions").select({ "source.organizeImports", "source.fixAll" }) end,
-      "Organize imports or fix all")
+    map({ "n", "x" }, "<leader>cr", function()
+      require("devbook.actions").select({ "refactor" })
+    end, { buffer = event.buf, desc = "LSP: Refactor selection" })
+    bind("<leader>ci", function()
+      require("devbook.actions").select({ "source.organizeImports", "source.fixAll" })
+    end, "Organize imports or fix all")
     bind("<leader>fm", function()
-      vim.lsp.buf.format({ timeout_ms = 5000, filter = function(client)
-        return vim.bo.filetype ~= "python" or client.name == "ruff"
-      end })
+      vim.lsp.buf.format({
+        timeout_ms = 5000,
+        filter = function(client)
+          return vim.bo.filetype ~= "python" or client.name == "ruff"
+        end,
+      })
     end, "Format buffer")
   end,
 })

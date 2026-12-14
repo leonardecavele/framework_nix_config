@@ -24,7 +24,10 @@
 
   users.users.leona = {
     isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" ];
+    extraGroups = [
+      "wheel"
+      "networkmanager"
+    ];
   };
 
   system.stateVersion = "26.11";
