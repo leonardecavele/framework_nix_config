@@ -83,6 +83,7 @@ La barre compacte présente les onglets. Pour l'heure, utiliser `date +%R`. Pour
 | Inspecter une expression / panneaux / pause / terminer | `Espace de` / `Espace du` / `Espace dp` / `Espace dq` |
 | Codex / expliquer / proposer une correction | `Espace ac` / `Espace ae` / `Espace af` |
 | Proposer la documentation / relire | `Espace ad` / `Espace ar` |
+| [Prévisualiser une proposition Codex](development.md#codex-dans-neovim) | Copier le code avec `"ay`, sélectionner la cible avec `V`, saisir `:CodexPreview a`. `Entrée` applique en mémoire, `q` annule |
 | Quitter le mode terminal de Neovim sans arrêter le processus | `Ctrl+\` puis `Ctrl+n`. Revenir avec `i` |
 
 ### Panneaux et fichiers

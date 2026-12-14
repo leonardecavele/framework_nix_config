@@ -1,5 +1,13 @@
 # Vérification et dépannage
 
+## Relire le code
+
+Depuis la racine du dépôt Git, lancer `bash tests/quality.sh`. Le script compare le Nixpkgs du shell à `nixpkgs-channel` puis utilise un `nix-shell --pure` temporaire. Pour tester une autre copie de la publication, passer `NIX_PATH=nixpkgs=/chemin/vers/nixpkgs` devant la commande. Le premier passage peut télécharger des outils. Le profil installé reste inchangé.
+
+Les fichiers Nix suivis sont contrôlés par Statix, Deadnix et nixfmt. Ajouter les nouveaux fichiers à l’index pour les inclure. ShellCheck et shfmt couvrent les scripts Bash et POSIX. Luacheck et StyLua couvrent la configuration Neovim et ses tests. Les commandes et paramètres de formatage figurent dans [le script](../tests/quality.sh). Relire les corrections avant de les commiter séparément.
+
+Le [rapport du 14 décembre](engineering-audit.md) précise les révisions et le matériel simulé. Les essais datés ci-dessous conservent leurs résultats historiques.
+
 ## Vérifier une génération avec un compte vierge simulé
 
 Depuis la racine du dépôt, choisir l’une de ces commandes, sans sudo.
@@ -11,7 +19,7 @@ Depuis la racine du dépôt, choisir l’une de ces commandes, sans sudo.
 
 Le script lance Bash avec un environnement vide et un dossier personnel temporaire. Il charge les variables de la génération et limite le `PATH` à son profil système. Il copie les sources des exemples sans les caches, les binaires ni les venv du compte. Il utilise Cargo hors ligne, vérifie Compose sans démarrer le démon et supprime ses fichiers temporaires à la sortie. Un succès se termine par `Fresh profile checks passed`.
 
-Le test vérifie les outils installés indépendamment des shells de projet. Il contrôle aussi le lien de `wallpaper.service` dans la cible Sway, le chemin du fond dans les deux configurations et les déclencheurs du verrouillage. Il ne verrouille pas la session. Chaque invocation de Neovim est limitée à 240 secondes. Le test vérifie les emplacements des points d’arrêt natifs sans exécuter ces programmes sous GDB. Les arrêts réels se testent séparément ci-dessous.
+Le test rejoue deux fois la création des liens XDG avec une copie personnelle et un lien cassé dans un répertoire temporaire. Il vérifie les outils installés indépendamment des shells de projet. Il contrôle aussi le lien de `wallpaper.service` dans la cible Sway, le chemin du fond dans les deux configurations et les déclencheurs du verrouillage. Il ne verrouille pas la session. Après 240 secondes, le script demande l’arrêt de Neovim et lui laisse cinq secondes pour quitter. Le test vérifie les emplacements des points d’arrêt natifs sans exécuter ces programmes sous GDB. Les arrêts réels se testent séparément ci-dessous.
 
 Le même script teste les valeurs Git de la génération, les états de l’invite Bash (succès, erreur, branche, révision détachée, hors dépôt) et deux shells d’une même session simulée. Il vérifie le thème et les options de Neovim, les bascules de diagnostic et de complétion, la restauration du curseur, la priorité d’EditorConfig, les aperçus de définition et la détection Python. Les tests de découverte interceptent les entrées de fzf-lua. Ceux de Codex interceptent les arguments de lancement, sans compte ni réseau, et vérifient le refus des modifications non enregistrées et des changements externes.
 
@@ -135,12 +143,16 @@ Utiliser des données de test sans secret. Conserver un shell hors Zellij avec `
 
 Le test de profil vierge vérifie les deux exécutables, le module PAM du trousseau, les raccourcis et l’absence de lancement automatique dans Sway. En VM QEMU sans carte son, Feishin 1.17.0 a démarré avec le thème clair via `Super+m`. Depuis un autre bureau, le même raccourci a redonné le focus à la fenêtre initiale. Le profil de test `~/.config/feishin` était en mode `0700`. Sur cette première ouverture, Feishin a demandé un redémarrage de l’application pour synchroniser le style de la barre de titre (`window_window_bar_style`).
 
-Les quatre touches ont produit les commandes `playerctl` attendues dans les événements Sway. Lors de l’essai dans Feishin, le titre est resté identique. Le passage effectif à la piste précédente ou suivante reste à confirmer avec une file de plusieurs titres. La sortie virtuelle de PipeWire 1.6.12 a restitué un FLAC local de 440 Hz, mesuré sur 144 000 échantillons à 48 kHz avec le moniteur de sortie. Ce contrôle indépendant ne valide ni une connexion au serveur personnel ni les haut-parleurs du Framework. Le trousseau de la VM a été déverrouillé avec le mot de passe du compte de test.
+Lors du premier banc, les quatre touches ont produit les commandes `playerctl` attendues dans les événements Sway. Lors de l’essai dans Feishin, le titre est resté identique. La file ne permettait pas alors de confirmer le passage d’une piste à l’autre. La sortie virtuelle de PipeWire 1.6.12 a restitué un FLAC local de 440 Hz, mesuré sur 144 000 échantillons à 48 kHz avec le moniteur de sortie. Ce contrôle indépendant ne valide ni une connexion au serveur personnel ni les haut-parleurs du Framework. Le trousseau de la VM a été déverrouillé avec le mot de passe du compte de test.
 
-**Essai Navidrome de bout en bout.** Un serveur de test lié à la boucle locale de la VM a fourni trois FLAC synthétiques et un compte jetable. Feishin a chargé la bibliothèque. Avec **Save Password**, le profil contenait une entrée chiffrée et la recherche du mot de passe de test en clair est restée négative. Le répertoire du profil était en mode `0700` et le trousseau déverrouillé. Aucune connexion au NAS personnel.
+**Premier essai Navidrome de bout en bout.** Un serveur de test lié à la boucle locale de la VM a fourni trois FLAC synthétiques et un compte jetable. Feishin a chargé la bibliothèque. Avec **Save Password**, le profil contenait une entrée chiffrée et la recherche du mot de passe de test en clair est restée négative. Le répertoire du profil était en mode `0700` et le trousseau déverrouillé. Aucune connexion au NAS personnel.
 
 - Avec le moteur **Web**, le temps de lecture avançait et MPRIS indiquait `Playing`, mais les captures du moniteur virtuel restaient silencieuses, même en stéréo. La cause n’a pas été établie.
 - Après une pause, **Settings → Playback → Audio player → MPV** a lancé le lecteur fourni par Nixpkgs. PipeWire a reçu le flux de ce processus sur `auto_null`. La capture à 48 kHz a retrouvé la tonalité de 440 Hz sur 720 000 échantillons, avec un pic de 996 en PCM signé 16 bits. Le test utilisait le réglage normal de l’horloge PipeWire. Le moteur reste un choix du profil. Le résultat sous émulation ne prédit pas celui de la carte son physique.
+
+**Nouvel essai du 14 décembre.** Sur trois FLAC synthétiques servis par Navidrome dans une VM isolée, le moniteur PipeWire a mesuré 440 Hz sur les deux canaux avec Web puis avec MPV. Avec deux pistes dans la file, les touches suivante et précédente ont fait passer MPRIS de Tone 1 à Tone 2 puis à Tone 1. Le silence initial n’a pas été reproduit. Web reste le réglage de départ.
+
+Dans Feishin, **Edit Metadata** utilise un fichier local accessible en écriture. Avec Navidrome, un chemin serveur seul ne suffit pas. Si nécessaire, définir la correspondance avec un montage local dans les réglages privés du serveur. Aucun montage ni accès en écriture au NAS n’est configuré ici.
 
 Pour contrôler la lecture sur la machine cible, utiliser un terminal de la session Sway sans `sudo`.
 
@@ -148,6 +160,10 @@ Pour contrôler la lecture sur la machine cible, utiliser un terminal de la sess
 - Ajouter [le serveur dans Feishin](../README.md#musique-avec-feishin), lancer un album et exécuter `playerctl -l` pour identifier les lecteurs MPRIS disponibles. `playerctl --player=Feishin status` doit passer de `Playing` à `Paused` avec la touche lecture/pause. Tester les deux changements de piste, y compris depuis Firefox.
 - Pendant la lecture, `wpctl status` doit afficher un flux audio et une sortie. Comparer les haut-parleurs et le casque. Si le clavier de l’hôte intercepte une touche, essayer directement `playerctl --player=Feishin play-pause`, `previous` ou `next` pour isoler le problème.
 - Quitter complètement Feishin puis le rouvrir. Vérifier que le serveur est toujours proposé. Si le mot de passe n’est pas conservé, vérifier **Save Password**, le déverrouillage du trousseau de connexion et la présence de `org.freedesktop.secrets` dans `busctl --user list`. Ne pas publier les fichiers de profil ni les journaux contenant des informations de connexion.
+
+## Vérifier une suggestion sans connexion à Codex
+
+Dans un fichier jetable enregistré, copier une ligne avec `"ayy`, sélectionner une autre ligne avec `V` puis saisir `:CodexPreview a`. Vérifier le diff et annuler avec `q`. Recommencer puis valider avec `Entrée`. Seul le buffer doit changer. Répéter en modifiant le fichier sur disque après ouverture du diff. La proposition doit être refusée.
 
 ## Fond et verrouillage
 
@@ -161,8 +177,9 @@ systemd-inhibit --list | grep swayidle
 awww query
 ```
 
-L’empreinte doit correspondre à celle de `modules/desktop.nix`. Les trois unités doivent être actives. Vérifier la présence de l’inhibiteur de type `delay` pour la veille. L’unité `swaylock.service` ne tourne que pendant le verrouillage. Passer sur un bureau vide avec `Super+8` pour voir le fond sans fenêtre devant. `Super+Tab` ramène au bureau précédent.
+L’empreinte doit correspondre à celle de `modules/session.nix`. Les trois unités doivent être actives. Vérifier la présence de l’inhibiteur de type `delay` pour la veille. L’unité `swaylock.service` ne tourne que pendant le verrouillage. Passer sur un bureau vide avec `Super+8` pour voir le fond sans fenêtre devant. `Super+Tab` ramène au bureau précédent.
 
+- Connecter un écran puis changer sa résolution. Vérifier avec `awww query` que chaque sortie active indique le même JPEG. Vérifier aussi qu’un `swaymsg reload` ne multiplie pas les abonnements aux sorties.
 - Verrouiller depuis un bureau occupé avec `Super+Échap`. L’image doit remplir l’écran et rester fixe, sans texte ni cercle pendant la saisie. Taper le mot de passe puis `Entrée` pour retrouver les fenêtres.
 - Laisser la session inactive dix minutes et vérifier le même comportement. Un média ou une application qui inhibe la veille peut fausser l’essai.
 - Après avoir sauvegardé son travail, lancer `systemctl suspend`. Au réveil, seule l’image doit être visible jusqu’au déverrouillage.
@@ -184,7 +201,7 @@ L’empreinte doit correspondre à celle de `modules/desktop.nix`. Les trois uni
 
 - **Écran noir après le mot de passe.** Aller sur TTY2 et lire `journalctl -b -p warning`. Si Sway a quitté, essayer depuis TTY1 `sway -d > ~/sway.log 2>&1`, qui conserve ses diagnostics. Après sa sortie, lire `nvim ~/sway.log`. Vérifier le contrôleur VirtualBox VMSVGA et l'accélération 3D VM arrêtée. À titre d'essai ponctuel sur la VM, `WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 sway` teste le rendu logiciel. Si Kitty seule échoue, essayer dans un shell de la session Wayland `LIBGL_ALWAYS_SOFTWARE=1 kitty`. Ne conserver les réglages d'invité que sur la VM.
 - **Résolution ou presse-papiers hôte/invité.** `swaymsg -t get_outputs` liste sorties et modes réels. Tester le redimensionnement de la fenêtre VirtualBox et le réglage de presse-papiers bidirectionnel. Comparer au test intra-invité `wl-copy` / `wl-paste`. Le partage VirtualBox dépend de sa version, de la session et des Guest Additions. Conserver la configuration d'invité déjà validée dans la VM. Si elle en a besoin, évaluer localement `virtualisation.virtualbox.guest.enable = true;`. Tester le changement dans une nouvelle génération.
-- **Fond absent.** Lire `journalctl --user -b -u wallpaper.service`. Le service vérifie que Sway répond avant de lancer awww. Tester `swaymsg -t get_version` puis comparer `systemctl --user show-environment | grep -E '^(SWAYSOCK|WAYLAND_DISPLAY)='` avec les variables du terminal. Si la cible est inactive, vérifier qu'un éventuel `~/.config/sway/config` inclut `/etc/sway/config.d/nixos.conf`. Après activation d'une nouvelle génération, se reconnecter. Pour réappliquer le fond à tous les écrans, lancer `systemctl --user restart wallpaper.service` puis `awww query`.
+- **Fond absent.** Lire `journalctl --user -b -u wallpaper.service`. Le service vérifie que Sway répond avant de lancer awww. Tester `swaymsg -t get_version` puis comparer `systemctl --user show-environment | grep -E '^(SWAYSOCK|WAYLAND_DISPLAY)='` avec les variables du terminal. La session automatique de TTY1 utilise `/etc/sway/config`. En lancement manuel avec un profil personnel, vérifier son inclusion de `/etc/sway/config.d/nixos.conf`. Après activation d'une nouvelle génération, se reconnecter. Pour réappliquer le fond à tous les écrans, lancer `systemctl --user reload wallpaper.service` puis `awww query`.
 - **Verrouillage automatique absent.** Utiliser `Super+Échap` avant de quitter l’écran. Consulter `journalctl --user -b -u swayidle.service -u swaylock.service`. Si le raccourci échoue, rester devant la machine et essayer `swaylock --config /etc/devbook/swaylock/config` directement depuis un terminal Sway. Un verrou réussi doit cacher les fenêtres et demander le mot de passe à la reprise.
 - **Dialogue Polkit absent.** Vérifier `pgrep -af '^soteria$'` et `journalctl -b -u polkit.service`. Une nouvelle connexion doit démarrer un seul agent depuis Sway. Un rechargement de la configuration ne relance pas les commandes `exec`.
 - **Partage d'écran ou sélecteur absent.** `echo "$XDG_CURRENT_DESKTOP"` doit inclure `sway`. Dans la session, `systemctl --user status pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk` contrôle les services après une demande de partage ou de fichier. Vérifier qu'une configuration personnelle Sway inclut `/etc/sway/config.d/nixos.conf`.

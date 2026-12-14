@@ -10,7 +10,8 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 | Écouter sa bibliothèque Navidrome | [Feishin](#musique-avec-feishin) |
 | Passer de JetBrains à Neovim, travailler et déboguer | [Développement](docs/development.md) |
 | Savoir ce qui a été testé et vérifier la VM | [Vérification et dépannage](docs/verification.md) |
-| Consulter les mesures, corrections et limites du banc | [Audit technique](docs/audit.md) |
+| Comprendre les modules et modifier la configuration | [Architecture](docs/architecture.md) |
+| Examiner les défauts, mesures et tests du 14 décembre | [Audit de maintenance](docs/engineering-audit.md) et [historique](docs/audit.md) |
 | Préparer le Framework, le dual boot et le NAS | [Migration matérielle](docs/migration.md) |
 
 ## Dès la première connexion
@@ -99,7 +100,7 @@ Ce lien protège l'ancien système de la collecte. S'il existe déjà, vérifier
 
 ### Fond Mars Express et écran de verrouillage
 
-Nix récupère le [photogramme de Mars Express publié par Polygon](https://www.polygon.com/24147524/mars-express-movie-review-sci-fi-french-animation/) (2360 × 1336) pendant la construction et vérifie son SHA-256 dans `modules/desktop.nix`. Le bureau et le verrouillage utilisent la même image du store, accessible via `/etc/wallpapers/mars-express.jpg`. La session fonctionne hors ligne. Une ancienne copie dans `assets/wallpapers` est ignorée.
+Nix récupère le [photogramme de Mars Express publié par Polygon](https://www.polygon.com/24147524/mars-express-movie-review-sci-fi-french-animation/) (2360 × 1336) pendant la construction et vérifie son SHA-256 dans `modules/session.nix`. Le bureau et le verrouillage utilisent la même image du store, accessible via `/etc/wallpapers/mars-express.jpg`. La session fonctionne hors ligne. Une ancienne copie dans `assets/wallpapers` est ignorée.
 
 À l'ouverture de Sway, `wallpaper.service` attend que le démon [awww](https://codeberg.org/LGFae/awww) soit prêt puis applique le fond sans transition. La cible Sway lance aussi `swayidle.service`. Le verrou actif a sa propre unité `swaylock.service`, ce qui lui permet de rester en place si le processus de surveillance redémarre. Sway lance Soteria dans la session de connexion pour les demandes Polkit. Après une mise à jour à chaud, enregistrer son travail et fermer puis rouvrir la session pour remplacer les anciens processus.
 
@@ -134,7 +135,7 @@ Si `/etc/nixos/configuration.nix` est un fichier ordinaire, en faire une sauvega
 
 ```bash
 sudo cp -n /etc/nixos/configuration.nix /etc/nixos/configuration.before-sway.nix
-sudo nvim /etc/nixos/configuration.nix
+SUDO_EDITOR=nvim sudoedit /etc/nixos/configuration.nix
 ```
 
 `cp -n` préserve une sauvegarde déjà présente. Dans Vim, utiliser la valeur exacte fournie par `realpath` dans l'import suivant. Préserver les éventuels réglages matériels locaux indispensables dans ce point d'entrée. Enregistrer avec `:wq`.
@@ -165,13 +166,15 @@ Le chemin du résultat doit être identique à celui du build explicite si les i
 | Chemin | Ce qu'on y change |
 |---|---|
 | `configuration.nix`, `modules/boot.nix` | Identité, clavier US, imports, GRUB EFI |
-| `modules/desktop.nix`, `config/sway/`, `config/swaylock/` | Session, fond, verrouillage, audio, Feishin, Firefox, polkit et raccourcis du bureau |
+| `modules/desktop.nix`, `config/sway/` | Sway, audio, Feishin, Firefox, polkit et raccourcis |
+| `modules/session.nix`, `config/swaylock/` | Fond, sorties vidéo et verrouillage |
+| `modules/config-files.nix` | Déploiement des fichiers XDG et liens du compte |
 | `modules/terminal.nix`, `config/{kitty,zellij,bash,macchina,…}/` | Terminal, panneaux et outils en ligne de commande |
 | `modules/editor.nix`, `config/nvim/lua/devbook/` | Plugins empaquetés par Nix et comportement de l'éditeur |
 | `modules/development.nix`, `examples/`, `tests/` | Git, compilateurs, dépendances par projet et tests exécutables |
 | `modules/maintenance.nix`, `nixpkgs-channel` | Collecte hebdomadaire, déduplication et révision Nixpkgs |
 
-Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, Macchina, swaylock, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/devbook`. Un fichier personnel ou un lien déjà présent garde la priorité. Les commandes de verrouillage du dépôt désignent explicitement `/etc/devbook/swaylock/config`. Vérifier par exemple `ls -l ~/.config/kitty/kitty.conf` avant de chercher une différence visuelle. Un ancien `~/.config/sway/config` a également priorité sur `/etc/sway/config`. Pour adopter la version du dépôt, renommer volontairement son fichier en sauvegarde et se reconnecter. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
+Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquants de Kitty, Zellij, Macchina, swaylock, Wofi, Mako, Yazi, btop et Lazygit sont reliés individuellement à `/etc/devbook`. Les fichiers personnels et les liens existants sont conservés. Une cible différente est signalée à la connexion, y compris si le lien est cassé. Examiner par exemple `ls -l ~/.config/kitty/kitty.conf` avant de décider de déplacer sa copie. La session automatique de TTY1 lit explicitement `/etc/sway/config` pour garantir le lancement du verrouillage. Une session lancée manuellement avec `sway` peut encore utiliser le profil personnel. L'éditeur Nix charge sa configuration Lua via le wrapper Neovim. Sauvegarder tout ancien init ou plugin personnel avant de choisir de le réutiliser.
 
 Modifier les sources avec Neovim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La taille et l'opacité se règlent dans `config/kitty/kitty.conf`, les couleurs de Neovim dans `config/nvim/lua/devbook/init.lua`. Kitty utilise Cascadia Mono et une opacité de 0,92 sur le blanc et le fond par défaut. Neovim utilise Catppuccin Latte avec un fond transparent. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
 

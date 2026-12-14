@@ -1,0 +1,49 @@
+# Architecture du poste
+
+Un poste, un point d’entrée et une version stable de NixOS. Depuis [configuration.nix](../configuration.nix), suivre les imports jusqu’au réglage voulu. Le matériel reste dans `hardware-configuration.nix`, généré sur la machine et exclu de Git. Les [instructions de migration](migration.md) décrivent son emplacement et le raccordement à `/etc/nixos`.
+
+## Qui définit quoi ?
+
+| Chemin | Responsabilité et dépendances |
+|---|---|
+| `configuration.nix` | Imports, compte, groupes, réseau, pare-feu, locale, clavier console et version initiale du système. |
+| `modules/boot.nix` | GRUB UEFI, Minegrub figé, entrée Windows conditionnelle sur la même partition EFI et menu des générations produit par NixOS. Dépend du montage EFI de la machine. |
+| `modules/maintenance.nix` | Lit `nixpkgs-channel`, initialise le canal, compare la version évaluée et programme la collecte. Une mise à jour du fichier ne change pas les canaux existants. |
+| `modules/desktop.nix` | Démarrage de Sway sur TTY1, programmes graphiques, polkit, trousseau, PipeWire, énergie, polices, Firefox et valeur initiale du thème Feishin. |
+| `modules/session.nix` | Image Mars Express, démon awww, surveillance des sorties, inactivité et verrouillage. Utilise le paquet Sway et la cible de session fournis par NixOS. |
+| `modules/config-files.nix` | Liste des fichiers natifs XDG et création des liens manquants avant Sway. Une entrée désigne à la fois la source et sa destination relative. |
+| `modules/terminal.nix` | Outils en ligne de commande et Bash. Nix substitue les chemins de Git et fzf dans `config/bash/interactive.bash`. |
+| `modules/development.nix` | Git, compilateurs, outils Rust, sources de la bibliothèque standard et Docker à la demande. Les dépendances propres au projet restent dans son shell. |
+| `modules/editor.nix` | Wrapper Neovim, plugins, parseurs, serveurs, formateurs, Codex et Python privé de debugpy. Dépend des outils de développement et du presse-papiers Wayland. |
+| `examples/`, `tests/`, `docs/` | Projets minimaux et leurs shells, contrôles sur des copies jetables, guides et [résultats d’audit](engineering-audit.md). |
+
+## De Git à la session
+
+Nix copie les sources déclarées de `config/` dans le store. La génération expose Sway dans `/etc/sway`, le JPEG dans `/etc/wallpapers` et les fichiers natifs dans `/etc/devbook`. Le wrapper de Neovim ajoute directement `config/nvim` à son chemin de chargement. Modifier le dépôt ne modifie pas une session en cours.
+
+À la connexion, Bash crée les liens absents sous `$XDG_CONFIG_HOME` ou `~/.config`. Il signale chaque cible différente et conserve les fichiers personnels, y compris les liens cassés. Un lien normal pointe vers `/etc/devbook` et suit donc la génération active. Après retrait d’une application, vérifier les anciens liens avant toute suppression manuelle. La session automatique de TTY1 impose le profil Sway système pour conserver son intégration à systemd.
+
+Sway inclut `/etc/sway/config.d/nixos.conf`, qui transmet l’environnement au gestionnaire utilisateur. La cible `sway-session.target` démarre le fond et `swayidle`. Le signal de disponibilité d’awww précède l’application du fond. Le script `watch-outputs.sh` écoute les changements d’écran jusqu’à la déconnexion et demande le même chargement. Le verrou manuel, le délai de dix minutes et la veille utilisent tous `swaylock.service`. Le verrou reste indépendant du processus qui observe l’inactivité. Pour diagnostiquer une panne, comparer `systemctl --user status` et `journalctl --user -b -u nom.service` avec les [contrôles de session](verification.md#fond-et-verrouillage).
+
+## Neovim
+
+Les noms suivants se trouvent dans `config/nvim/lua/devbook/`. Le chargement commence dans `init.lua`.
+
+| Point d’entrée | Flux et durée de vie |
+|---|---|
+| `init.lua`, `workspace.lua` | Apparence, recherches fzf-lua, commandes et raccourcis des panneaux. Les panneaux coûteux se chargent à l’ouverture. `shortcuts.lua` interroge les mappings actifs et complète les commandes natives et locales aux plugins. |
+| `project.lua`, `buffers.lua` | La dernière fenêtre source et le dernier fichier appartiennent à l’onglet Vim. Les panneaux utilisent ce contexte. La barre représente les buffers de fichiers, indépendamment des onglets. |
+| `tree.lua`, `terminal.lua` | Neo-tree délègue les opérations au plugin et les références aux serveurs compatibles. Le shell, Lazygit et Codex ont chacun un terminal par onglet et racine. Masquer conserve le processus. Sa sortie libère la référence. |
+| `lsp.lua`, `actions.lua`, `review.lua` | Les serveurs proposent les transformations. Les éditions locales passent par un diff sur copie puis une nouvelle validation de tout le lot. La confirmation modifie les buffers. L’écriture reste explicite. |
+| `replace.lua`, `codex.lua` | ripgrep alimente la liste quickfix. Codex lit le contexte enregistré. Les remplacements et le texte du registre choisi utilisent le même aperçu. Aucun accès en écriture supplémentaire pour le CLI. |
+| `run.lua`, `debug.lua`, `python.lua` | Le premier traite les configurations de lancement et le processus Run. Le second configure DAP et ses panneaux. Tests, analyse et exécution Python utilisent le même choix d’interpréteur. |
+| `tests.lua`, `ctest.lua` | Un lancement et un panneau de résultats par processus Neovim. Cargo et pytest utilisent les conventions du projet. CTest fournit le catalogue, les cibles et les positions CMake. Une demande refusée conserve les résultats précédents. |
+
+Le compte conserve ses profils, son trousseau, ses identités Git et Codex, ses sessions Zellij, son historique et ses caches. Le store est lisible par les utilisateurs locaux. Garder les secrets hors des sources et des expressions Nix. Les buffers, aperçus et processus cachés vivent jusqu’à leur fermeture. Le marqueur de bienvenue Macchina reste dans `$XDG_RUNTIME_DIR`. Revenir à une génération antérieure ne restaure aucune donnée personnelle.
+
+## Modifier le poste
+
+- **Langage** — Déclarer les outils communs dans `development.nix`, les composants d’édition dans `editor.nix` et activer le serveur dans `lsp.lua`. Ajouter un exemple uniquement si une intégration mérite un test. Utiliser le shell du projet pour ses bibliothèques. [Matrice des capacités](development.md#refactoriser-et-remplacer).
+- **Commande ou plugin** — Partir de `:verbose nmap`, `:Shortcuts` ou de la commande concernée. Modifier le propriétaire du mapping. Pour retirer un panneau, supprimer son point d’entrée, son module dédié le cas échéant et son paquet si aucun autre usage ne subsiste. Contrôler les raccourcis de secours et [leur guide](shortcuts.md).
+- **Application ou bureau** — Chercher son nom dans `modules/` et `config/`. Vérifier les associations, les raccourcis, les chemins XDG et la cible de session. Préserver la protection avant veille en remplaçant le compositeur.
+- **Régression ou mise à jour** — Reproduire sur une copie minimale, ajouter une assertion qui échoue avant correction, exécuter `bash tests/quality.sh`, construire puis lancer `bash tests/fresh-install.sh ./result`. Comparer les versions du canal avant de changer Nixpkgs. Voir la [procédure](verification.md) avant de décider du déploiement.
