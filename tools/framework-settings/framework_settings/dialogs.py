@@ -5,6 +5,7 @@ from typing import Any, ClassVar
 
 from textual import events
 from textual.app import ComposeResult
+from textual.binding import BindingType
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import (
@@ -25,23 +26,23 @@ from .operations import Operations
 
 
 class List(OptionList):
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         ("j", "cursor_down", "Down"),
         ("k", "cursor_up", "Up"),
     ]
 
 
 class Menu(ModalScreen[str]):
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [("escape", "dismiss", "Cancel")]
+    BINDINGS: ClassVar[list[BindingType]] = [("escape", "dismiss", "Cancel")]
 
     def __init__(self, title: str, items: dict[str, str]):
         super().__init__()
-        self.title = title
+        self.heading = title
         self.items = items
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
-            yield Label(self.title, classes="heading", markup=False)
+            yield Label(self.heading, classes="heading", markup=False)
             yield List(*(Option(v, id=k) for k, v in self.items.items()), markup=False)
             yield Button("Cancel", id="cancel", compact=True)
 
@@ -53,17 +54,22 @@ class Menu(ModalScreen[str]):
 
 
 class Review(ModalScreen[str]):
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [("escape", "dismiss", "Cancel")]
+    BINDINGS: ClassVar[list[BindingType]] = [("escape", "dismiss", "Cancel")]
 
     def __init__(
         self, title: str, body: str, confirm: str = "", prompt: str | None = None
     ):
         super().__init__()
-        self.title, self.body, self.confirm, self.prompt = title, body, confirm, prompt
+        self.heading, self.body, self.confirm, self.prompt = (
+            title,
+            body,
+            confirm,
+            prompt,
+        )
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
-            yield Label(self.title, classes="heading", markup=False)
+            yield Label(self.heading, classes="heading", markup=False)
             with VerticalScroll(id="review"):
                 yield Static(self.body, markup=False)
             if self.prompt is not None:
@@ -85,16 +91,16 @@ class Review(ModalScreen[str]):
 
 
 class Picker(ModalScreen[Path]):
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [("escape", "dismiss", "Cancel")]
+    BINDINGS: ClassVar[list[BindingType]] = [("escape", "dismiss", "Cancel")]
 
     def __init__(self, title: str, directory: bool = False):
         super().__init__()
-        self.title = title
+        self.heading = title
         self.directory = directory
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
-            yield Label(self.title, classes="heading", markup=False)
+            yield Label(self.heading, classes="heading", markup=False)
             yield DirectoryTree(Path.home())
             yield Input(str(Path.home()) + "/", placeholder="Absolute local path")
             with Horizontal(classes="buttons"):
@@ -155,7 +161,7 @@ class Record(ModalScreen[str]):
 
 
 class Edit(ModalScreen[Any]):
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [("escape", "dismiss", "Cancel")]
+    BINDINGS: ClassVar[list[BindingType]] = [("escape", "dismiss", "Cancel")]
 
     def __init__(self, schema: Schema, key: str, current: Any):
         super().__init__()
@@ -220,7 +226,7 @@ class Edit(ModalScreen[Any]):
                 yield Button("Set", id="set", variant="primary", compact=True)
 
     def on_select_changed(self, event: Select.Changed) -> None:
-        if self.kind == "theme":
+        if self.kind == "theme" and isinstance(event.value, str):
             theme = self.schema.themes.get(event.value)
             self.query_one("#themeinfo", Static).update(
                 f"{theme['author']} · {theme['license']} · {theme['version']}\n{theme['notes']}\n{theme['source']}"

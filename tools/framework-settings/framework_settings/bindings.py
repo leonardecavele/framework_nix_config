@@ -101,6 +101,8 @@ def recorded(app: str, event: str) -> str:
     key = chord(event)
     if app == "neovim":
         *mods, base = key.split("+")
+        if "Super" in mods:
+            raise ValueError("Super is handled outside the terminal")
         if not mods and len(base) == 1:
             return base
         if mods == ["Shift"] and base.isalpha() and len(base) == 1:

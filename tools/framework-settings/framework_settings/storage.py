@@ -11,6 +11,7 @@ from .resources import regular
 
 PREFERENCES = "settings/preferences.json"
 ACTIVE = Path("/run/current-system/etc/framework/settings.json")
+PROFILE = Path("/nix/var/nix/profiles/system")
 LIMIT = 131072
 
 
@@ -70,7 +71,13 @@ def atomic(path: Path, data: bytes, expected: bytes | None = None) -> None:
 
 
 class Session:
-    def __init__(self, repo: Path, readonly: bool = False, active: Path = ACTIVE):
+    def __init__(
+        self,
+        repo: Path,
+        readonly: bool = False,
+        active: Path = ACTIVE,
+        profile: Path = PROFILE,
+    ) -> None:
         self.repo = repository(repo)
         self.readonly = readonly
         self.schema = Schema(self.repo / "settings")
@@ -81,6 +88,9 @@ class Session:
         self.saved = self.schema.load(self.raw)
         self.values = self.saved.copy()
         self.active_path = active
+        self.profile = profile
+        self.profile_target: Path | None = None
+        self.scheduled: Values | None = None
         self.active: Values | None = None
         self.refresh_active()
         state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
@@ -91,11 +101,23 @@ class Session:
         )
         self.draft = self.state / f"draft-{os.getpid()}-{os.urandom(4).hex()}.json"
 
-    def refresh_active(self) -> None:
+    def snapshot(self, path: Path) -> Values | None:
         try:
-            self.active = self.schema.load(regular(self.active_path.resolve(), LIMIT))
-        except (OSError, ValueError):
-            self.active = None
+            return self.schema.load(regular(path.resolve(), LIMIT))
+        except (OSError, ValueError, RuntimeError):
+            return None
+
+    def refresh_active(self) -> None:
+        self.active = self.snapshot(self.active_path)
+        self.profile_target = self.scheduled = None
+        try:
+            profile = self.profile.resolve(strict=True)
+            running = self.active_path.parent.parent.parent.resolve(strict=True)
+        except (OSError, RuntimeError):
+            return
+        if profile != running:
+            self.profile_target = profile
+            self.scheduled = self.snapshot(profile / "etc/framework/settings.json")
 
     def writable(self) -> None:
         if self.readonly:

@@ -8,6 +8,7 @@ from typing import ClassVar
 from rich.text import Text
 from textual import events, work
 from textual.app import App, ComposeResult
+from textual.binding import BindingType
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, Input, Label, OptionList, Static
 from textual.widgets.option_list import Option
@@ -50,14 +51,14 @@ def summary(old: Values, new: Values) -> str:
 class Settings(App[None]):
     TITLE = "Framework Settings"
     ENABLE_COMMAND_PALETTE = False
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         ("ctrl+f,slash", "search", "Search"),
         ("f2", "execute('save')", "Save"),
         ("f3", "execute('menu')", "Actions"),
         ("f4", "execute('filter')", "Filter"),
         ("f6", "execute('preview')", "Preview"),
         ("f8", "execute('build')", "Build"),
-        ("escape", "back", "Back"),
+        ("escape", "leave_search", "Back"),
         ("q", "quit", "Quit"),
     ]
     CSS = """
@@ -91,7 +92,9 @@ class Settings(App[None]):
     .compact #nav {width: 15; padding: 0;}
     .compact #top {height: 1; padding: 0 1;}
     .compact #content {padding: 0;}
-    .compact #detail {height: 3;}
+    .compact #detail {height: 4; overflow-y: auto;}
+    .tiny #bar #preview, .tiny #bar #reset {display: none;}
+    .tiny #status {height: auto; max-height: 2;}
     .compact #bar Button {min-width: 5; margin: 0;}
     """
 
@@ -161,6 +164,7 @@ class Settings(App[None]):
             )
 
     def on_resize(self, event: events.Resize) -> None:
+        self.set_class(event.size.width < 70, "tiny")
         self.set_class(event.size.width < 78 or event.size.height < 22, "compact")
         if self.is_mounted and self.query("#rows"):
             self.call_after_refresh(self.populate)
@@ -188,8 +192,10 @@ class Settings(App[None]):
             f"{len(pending)} pending" if s.active is not None else "active unknown"
         )
         self.query_one("#top", Static).update(
-            f"Framework Settings    ·    {len(unsaved)} unsaved    ·    {applied}"
-            + ("    ·    Read only" if s.readonly else "")
+            ("Settings" if self.has_class("compact") else "Framework Settings")
+            + f" · {len(unsaved)} unsaved · {applied}"
+            + (" · Profile differs" if s.profile_target else "")
+            + (" · Read only" if s.readonly else "")
         )
         crumbs = [
             "Search" if query else self.section.title(),
@@ -274,11 +280,16 @@ class Settings(App[None]):
             elif "min" in spec:
                 context += f" ({spec['min']}–{spec['max']})"
             active = display(self.s.active[key]) if self.s.active else "unknown"
+            profile = ""
+            if self.s.profile_target:
+                profile = "    Profile  " + (
+                    display(self.s.scheduled[key]) if self.s.scheduled else "unknown"
+                )
             details = [
                 str(i) for i in self.issues if i.key == key or key + " " in i.message
             ]
             body = (
-                f"{key}   ·   {display(value)}\nDefault  {display(spec['default'])}    Saved  {display(self.s.saved[key])}    Active  {active}\n"
+                f"{key}   ·   {display(value)}\nDefault  {display(spec['default'])}    Saved  {display(self.s.saved[key])}    Active  {active}{profile}\n"
                 + ("\n".join(details) or context)
             )
         self.query_one("#detail", Static).update(body)
@@ -316,7 +327,7 @@ class Settings(App[None]):
             self.query_one("#search", Input).focus()
             self.populate()
 
-    def action_back(self) -> None:
+    def action_leave_search(self) -> None:
         field = self.query_one("#search", Input)
         if field.value or field.has_focus:
             field.value = ""
@@ -324,7 +335,7 @@ class Settings(App[None]):
         else:
             self.query_one("#nav").focus()
 
-    def action_quit(self) -> None:
+    async def action_quit(self) -> None:
         if not self.busy and len(self.screen_stack) == 1:
             self.action_execute("quit")
 
@@ -423,9 +434,16 @@ class Settings(App[None]):
         pending = (
             summary(s.active, s.values)
             if s.active
-            else "Active snapshot unavailable. All saved overrides follow.\n"
+            else "Active snapshot unavailable. Draft overrides follow.\n"
             + summary(self.schema.defaults, s.values)
         )
+        if s.profile_target:
+            pending += f"\n\nNext system profile (boot selection may differ)\n{s.profile_target}\n"
+            pending += (
+                summary(s.scheduled, s.values)
+                if s.scheduled
+                else "Profile settings unknown"
+            )
         return (
             f"{s.repo}\n\nUnsaved\n{summary(s.saved, s.values)}\n\nCompared with running system\n{pending}\n\nValidation\n"
             + ("\n".join(map(str, self.issues)) or "Valid")
@@ -447,10 +465,14 @@ class Settings(App[None]):
         except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as exc:
             await self.review("Operation stopped", str(exc))
         finally:
-            self.busy = False
-            if self.is_running:
-                self.issues = self.schema.issues(self.s.values)
-                self.populate()
+            try:
+                if self.is_running:
+                    self.issues = await asyncio.to_thread(
+                        self.schema.issues, self.s.values
+                    )
+                    self.populate()
+            finally:
+                self.busy = False
 
     async def dispatch(self, action: str) -> None:
         key = self.selected()
@@ -481,14 +503,18 @@ class Settings(App[None]):
                 "System information", await asyncio.to_thread(info, s.repo)
             )
         elif action == "changes":
+            s.refresh_active()
             await self.review("Preferences", self.report())
         elif action in ("reset", "section", "all", "discard"):
             if (not key or key.startswith(":")) and action == "reset":
                 return
+            section = (
+                key.split(".", 1)[0] if key in self.schema.fields else self.section
+            )
             updates = (
                 s.saved
                 if action == "discard"
-                else s.reset({"reset": key, "section": self.section, "all": ""}[action])
+                else s.reset({"reset": key, "section": section, "all": ""}[action])
             )
             await self.replace(self.menu()[action], updates)
         elif action == "history":
@@ -594,7 +620,9 @@ class Settings(App[None]):
                 file = Path("/etc/wallpapers/mars-express.jpg")
             else:
                 folder = self.schema.local / value
-                data = resources.verify(folder, value, self.schema.fields[key]["type"])
+                data = await asyncio.to_thread(
+                    resources.verify, folder, value, self.schema.fields[key]["type"]
+                )
                 images = [n for n in data if n.endswith((".png", ".jpg", ".jpeg"))]
                 if not images:
                     await self.review("Local theme", data["theme.txt"].decode())
@@ -620,7 +648,8 @@ class Settings(App[None]):
         s.writable()
         validate = action not in ("rollback", "update")
         if validate:
-            self.issues = self.schema.issues(s.values)
+            s.refresh_active()
+            self.issues = await asyncio.to_thread(self.schema.issues, s.values)
             s.current()
         body = WARNINGS[action] + "\n\n"
         if validate:
@@ -637,7 +666,7 @@ class Settings(App[None]):
         if not await self.review(OPERATIONS[action], body, OPERATIONS[action]):
             return
         if action == "save":
-            s.save()
+            await asyncio.to_thread(s.save)
             self.notice("Preferences saved. No rebuild requested.")
             return
         progress = Progress(self.ops)

@@ -216,3 +216,9 @@ def test_theme_rejects_bad_statements_and_collisions() -> None:
         resources.check_theme(
             {"theme.txt": b"+ boot_menu {}", "Name.png": b"x", "name.png": b"x"}
         )
+
+
+def test_recording_preserves_modifiers() -> None:
+    with pytest.raises(ValueError, match="Super"):
+        bindings.recorded("neovim", "super+f6")
+    assert bindings.recorded("neovim", "shift+f6") == "<S-F6>"
