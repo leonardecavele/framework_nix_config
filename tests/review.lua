@@ -46,6 +46,13 @@ local function check()
   staged.apply()
   assert(fn.getbufline(left, 1)[1] == "Éclair" and fn.getbufline(right, 1)[1] == "Fin")
   assert(fn.readfile(first)[1] == "éclair" and fn.readfile(last)[1] == "fin")
+  -- Servers may capitalize percent escapes in the old path after a move.
+  local old, new = vim.uri_from_fname(dir .. "/old.txt"), vim.uri_from_fname(dir .. "/new.txt")
+  fn.writefile({ "abc" }, vim.uri_to_fname(new))
+  local escaped = old:gsub("%%%x%x", string.upper)
+  local moved = review.prepare({ changes = { [escaped] = replace("X") } }, "utf-8", { old = old, new = new })
+  moved.apply()
+  assert(fn.getbufline(vim.uri_to_bufnr(new), 1)[1] == "Xbc")
   print("Review: Unicode, missing, read-only, unsaved and immutable edits OK")
 end
 local ok, failure = xpcall(check, debug.traceback)

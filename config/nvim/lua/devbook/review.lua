@@ -27,8 +27,12 @@ function M.prepare(edit, encoding, moved)
   local files, seen, diff = {}, {}, {}
   local function add(uri, changes, version)
     assert(vim.startswith(uri, "file:"), "Only local file edits can be reviewed")
-    if moved and (uri == moved.old or vim.startswith(uri, moved.old .. "/")) then
-      uri = moved.new .. uri:sub(#moved.old + 1)
+    if moved then
+      -- Match Neovim's spelling of percent escapes in the source and destination.
+      uri = vim.uri_from_fname(vim.uri_to_fname(uri))
+      if uri == moved.old or vim.startswith(uri, moved.old .. "/") then
+        uri = moved.new .. uri:sub(#moved.old + 1)
+      end
     end
     local buf = vim.uri_to_bufnr(uri)
     assert(not seen[buf], "Sequential edits to one file require separate reviews")

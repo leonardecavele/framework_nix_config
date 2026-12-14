@@ -66,13 +66,14 @@ local function check()
     end
   end)
   local references = vim.tbl_extend("force", params, { context = { includeDeclaration = true } })
+  local source = vim.uri_to_fname(params.textDocument.uri)
   local found = false
   assert(client:request("textDocument/references", references, function(err, result)
     if err then
       return
     end
     for _, location in ipairs(type(result) == "table" and result or {}) do
-      if location.uri == params.textDocument.uri and location.range.start.line == params.position.line then
+      if vim.uri_to_fname(location.uri) == source and location.range.start.line == params.position.line then
         found = true
       end
     end
