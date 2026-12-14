@@ -73,12 +73,15 @@ end
 
 local function status(text)
   M.status = text
+  if not M.buf or not api.nvim_buf_is_valid(M.buf) then return end
   for _, win in ipairs(vim.fn.win_findbuf(M.buf)) do vim.wo[win].winbar = "Run | " .. text end
 end
 
 local function start(argv, opts, stage, next_step)
   if M.job then return vim.notify("Stop the current program first", vim.log.levels.WARN) end
-  if M.buf and api.nvim_buf_is_valid(M.buf) then api.nvim_buf_delete(M.buf, { force = true }) end
+  if M.buf and api.nvim_buf_is_valid(M.buf) and vim.bo[M.buf].buftype == "terminal" then
+    api.nvim_buf_delete(M.buf, {})
+  end
   vim.cmd("botright 12new")
   M.buf = api.nvim_get_current_buf()
   vim.b.devbook_panel, vim.bo.bufhidden = "run", "hide"
@@ -101,7 +104,10 @@ local function start(argv, opts, stage, next_step)
   if ok and id > 0 then
     M.job = id
   else
-    status("launch failed")
+    local failed = M.buf
+    M.buf = nil
+    M.status = "launch failed"
+    if not vim.bo[failed].modified then api.nvim_buf_delete(failed, {}) end
     vim.notify("Cannot start " .. argv[1] .. " in " .. opts.cwd, vim.log.levels.WARN)
   end
 end
