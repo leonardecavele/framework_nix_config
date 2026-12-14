@@ -31,6 +31,7 @@ local function check_interface()
   end
   for _, command in ipairs({
     "Shortcuts",
+    "Settings",
     "Actions",
     "PythonInfo",
     "Codex",

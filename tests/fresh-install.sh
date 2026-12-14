@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 system=$(realpath "${1:-/run/current-system}")
+repo=$PWD
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp"/{home,c,python,rust/src}
@@ -15,3 +16,7 @@ script=$PWD/tests/check-profile.sh
 cd "$tmp"
 
 env -i HOME="$tmp/home" USER="$USER" system="$system" "$system/sw/bin/bash" -e "$script"
+if [[ $EUID -ne 0 ]]; then
+  env -i HOME="$tmp/home" USER="$USER" TERM=xterm-256color FRAMEWORK_SETTINGS_REPO="$repo" PATH="$system/sw/bin" \
+    "$system/sw/bin/timeout" 45 nvim --headless '+lua vim.cmd.luafile(vim.env.FRAMEWORK_SETTINGS_REPO .. "/tests/settings/editor.lua")' +cquit
+fi

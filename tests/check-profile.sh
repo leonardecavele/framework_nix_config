@@ -7,7 +7,7 @@ source "$system/etc/set-environment"
 set -uo pipefail
 export PATH="$system/sw/bin" CARGO_NET_OFFLINE=true
 export LOCALE_ARCHIVE="$system/sw/lib/locale/locale-archive"
-for tool in git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake ctest bear pkg-config \
+for tool in framework-settings git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake ctest bear pkg-config \
   clangd clang-format gdb python3 basedpyright basedpyright-langserver ruff nixd nixfmt \
   lua-language-server stylua bash-language-server shellcheck shfmt rustc cargo rustfmt \
   cargo-clippy rust-analyzer rust-gdb kitty zellij yazi lazygit lazydocker btop notify-send \

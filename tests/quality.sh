@@ -8,7 +8,7 @@ if [[ ${1-} != --inside ]]; then
     echo "Expected $channel, found $version. Check NIX_PATH." >&2
     exit 1
   fi
-  exec nix-shell --pure -p gitMinimal nixfmt statix deadnix shellcheck shfmt luajitPackages.luacheck stylua \
+  exec nix-shell --pure -p gitMinimal ruff nixfmt statix deadnix shellcheck shfmt luajitPackages.luacheck stylua \
     --run 'bash tests/quality.sh --inside'
 fi
 
@@ -30,5 +30,7 @@ luacheck config/nvim tests --std luajit --globals vim
 nixfmt --check "${nix_files[@]}"
 shfmt -d -i 2 -ci "${bash_files[@]}" "${sh_files[@]}"
 stylua --check --indent-type Spaces --indent-width 2 --column-width 110 config/nvim tests
+ruff check tools tests/settings
+ruff format --check tools tests/settings
 git diff --check
 echo "Quality checks passed"
