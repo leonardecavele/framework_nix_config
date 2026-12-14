@@ -34,14 +34,19 @@ assert(api.nvim_get_current_buf() == source)
 vim.cmd("Settings! keybindings")
 local panel = api.nvim_get_current_buf()
 assert(panel ~= writable, "Consultation reused a writable terminal")
-local function shows(text)
+local function shows(pattern)
   return vim.wait(12000, function()
-    return table.concat(api.nvim_buf_get_lines(panel, 0, -1, false), "\n"):find(text, 1, true) ~= nil
+    return table.concat(api.nvim_buf_get_lines(panel, 0, -1, false), "\n"):find(pattern) ~= nil
   end)
 end
 assert(shows("Read only") and shows("Toggle file tree"))
-api.nvim_chan_send(vim.bo[panel].channel, "/rename\r")
-assert(shows("keybindings.neovim.rename") and shows("Default") and shows("Saved"))
+-- Textual dispatches focus changes between input events.
+api.nvim_chan_send(vim.bo[panel].channel, "/")
+assert(shows("Keybindings%s+/%s+%d"))
+api.nvim_chan_send(vim.bo[panel].channel, "rename")
+assert(shows("keybindings%.neovim%.rename") and shows("Default") and shows("Saved"))
+api.nvim_chan_send(vim.bo[panel].channel, "\027")
+assert(shows("Keybindings%s+/%s+%d"))
 for _, buf in ipairs({ panel, writable }) do
   api.nvim_chan_send(vim.bo[buf].channel, "q")
   assert(vim.wait(10000, function()
