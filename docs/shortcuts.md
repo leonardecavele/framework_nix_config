@@ -53,7 +53,7 @@ La barre compacte présente les onglets. Pour l'heure, utiliser `date +%R`. Pour
 
 ## Neovim
 
-`Espace` est le Leader en mode normal. `Échap` quitte le mode insertion. La souris et les flèches sont désactivées en mode normal, insertion et visuel. Utiliser `h j k l` en mode normal. Les flèches des applications dans un terminal intégré restent disponibles.
+`Espace` est le Leader en mode normal. `Échap` quitte le mode insertion. La souris est active pour le clic, le défilement, la sélection et le redimensionnement. Les flèches restent désactivées en mode normal, insertion et visuel. Utiliser `h j k l` en mode normal. Les flèches des applications dans un terminal intégré restent disponibles.
 
 `Espace ?` ou `:Shortcuts` filtre les touches par mode, catégorie, touche ou description. Essayer `LSP rename` dans un fichier dont le serveur est attaché. Les modes sont normal (`n`), insertion (`i`), visuel (`x`), terminal (`t`), attente d’opérateur (`o`) et ligne de commande (`c`). Les raccourcis locaux priment sur les globaux. Les mappings de Blink apparaissent après la première insertion. Une sélection de commandes Vim natives complète les raccourcis détectés. Le sélecteur est consultatif.
 
@@ -85,6 +85,39 @@ La barre compacte présente les onglets. Pour l'heure, utiliser `date +%R`. Pour
 | Proposer la documentation / relire | `Espace ad` / `Espace ar` |
 | Quitter le mode terminal de Neovim sans arrêter le processus | `Ctrl+\` puis `Ctrl+n`. Revenir avec `i` |
 
+### Panneaux et fichiers
+
+| Action | Touche dans Kitty | Autre accès |
+|---|---|---|
+| Projet, à gauche | `Alt+1` | `Espace op` ou `:Project` |
+| Résultats quickfix, usages et remplacements | `Alt+3` | `Espace of` ou `:FindResults` |
+| Sortie Run | `Alt+4` | `Espace ro` ou `:RunPanel` |
+| Débogueur | `Alt+5` | `Espace du` |
+| Problèmes reçus / buffer seulement | `Alt+6` / `Espace ob` | `Espace ow` ou `:Problems` / `:BufferProblems` |
+| Structure, à droite | `Alt+7` | `Espace os` ou `:Structure` |
+| Git, index et commit | `Alt+9` | `Espace gg` ou `:GitPanel` |
+| Shell du projet | `Alt+F12` | `Espace ot` ou `:Terminal` |
+| Masquer les outils en gardant les séparations du code | `Espace oz` | `:FocusCode` |
+| Fichier précédent / suivant / fermer si enregistré | `[b` / `]b` / `Espace bd` | Clic gauche pour choisir, clic milieu pour fermer |
+| Exécuter / déboguer une configuration | `Shift+F10` / `Shift+F9` | `Espace rr` / `Espace rd` ou `:RunProject` / `:DebugProject` |
+| Arrêter / relancer Run | `Espace rq` / `Espace rR` | `:RunStop` / `:RunRestart` |
+| Relancer le débogueur | `Espace dR` | `:DebugRestart` |
+| Test proche / fichier / suite | `Espace tn` / `Espace tf` / `Espace ta` | `:TestNearest` / `:TestFile` / `:TestSuite` |
+| Résultats des tests / déboguer le test proche | `Espace tr` / `Espace tD` | `:TestResults` / `:TestDebug` |
+| Remplacer dans le projet | `Espace fr` | `:ProjectReplace` |
+| Actions de refactoring / imports et corrections globales | `Espace cr` / `Espace ci` | `Espace ca` pour toutes les actions au curseur ou sur la sélection |
+
+Répéter la commande d’un panneau pour le masquer. Dans un terminal, `Ctrl+\` puis `Ctrl+n` rend la main au mode normal. Le shell et Lazygit continuent pendant que leur panneau est masqué. Quitter avec `exit` et `q` respectivement.
+
+| Contexte | Touches locales |
+|---|---|
+| Neo-tree | `Entrée`, `l` ou double clic pour ouvrir, `h` pour replier, `s/S` pour séparer verticalement/horizontalement. `a/A` crée fichier/dossier, `r/m/c/d` renomme, déplace, copie ou demande confirmation avant suppression. `H` révèle les fichiers cachés, `R` actualise, `?` affiche l’aide. |
+| Trouble et Aerial | `Entrée` ou double clic sur un diagnostic ou un symbole pour sauter au code. |
+| Résultats du remplacement | `Entrée` visite la source. `r` propose la correspondance courante ou les lignes sélectionnées en visuel. `R` propose la liste entière. |
+| Aperçu du diff | `Entrée` applique aux buffers. `q` ou `Échap` annule. Relire les fichiers avant de les enregistrer. |
+| Tests | `Entrée` suit un emplacement dans la sortie, `]e` passe au prochain, `q` masque les résultats. |
+| Lazygit | `Espace` indexe le fichier, `Entrée` ouvre le diff, `a` y active la sélection ligne par ligne, `Espace` indexe la sélection, `c` prépare un commit, `?` donne les commandes du panneau actif. |
+
 ### Quelle application reçoit la touche ?
 
 | Combinaison | Comportement et raison du choix |
@@ -95,6 +128,8 @@ La barre compacte présente les onglets. Pour l'heure, utiliser `date +%R`. Pour
 | `Ctrl+q` | Conserve le mode bloc de Vim quand la touche lui parvient. Le contrôle de flux du terminal peut aussi l’intercepter. Utiliser `K` pour la documentation et `Ctrl+w q` pour fermer. |
 | `Ctrl+Shift+n/f/a`, `Ctrl+Alt+b/l` | Les variantes avec Shift peuvent être absorbées par Kitty ou revenir comme un simple Ctrl selon le terminal. Les combinaisons Alt dépendent aussi du clavier. Garder `Espace ff/fg/fa`, `gri` et `Espace fm`. Dans Firefox, les raccourcis du navigateur restent indépendants. |
 | `Shift+F2`, `Shift+F6`, `Alt+F7` | La chaîne Kitty → Zellij 0.46 → Neovim a transmis `F14`, `F18` et `F55`. Ces trois équivalents sont reconnus sous Zellij. En cas d’interception par l’hôte, garder les commandes Vim du tableau. |
+| `Alt+1/3/4/5/6/7/9`, `Shift+F9/F10`, `Alt+F12` | En mode normal. Zellij verrouillé transmet les chiffres avec Alt. Les trois touches de fonction arrivent aussi sous les formes `F21`, `F22` et `F60`. Laisser à Vim le temps de recevoir la séquence Échap sous charge. En cas d’interception par l’hôte, utiliser les variantes avec Espace. |
+| `Ctrl+k`, `Ctrl+Tab`, `Ctrl+Shift+r`, `Ctrl+Shift+a` | Aucun nouveau raccourci ici. Préserver la navigation verticale, `Tab` / `Ctrl+i`, le rétablissement `Ctrl+r` et l’incrémentation `Ctrl+a` quand le terminal ne distingue pas Shift. Utiliser `Espace gg`, `]b`, `Espace fr`, `Espace fa`. Les commandes Codex restent sous `Espace a`. |
 | `F5`, `F10` à `F12` | Le débogueur les reçoit en mode normal. En mode terminal, l’application intégrée garde le clavier. Dans Firefox, Vimium ou la barre d’adresse, les touches ne traversent pas Kitty. |
 
 ## Autres applications

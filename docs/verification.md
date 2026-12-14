@@ -19,7 +19,7 @@ Pour contrôler les bibliothèques des shells de projet, lancer `nix-shell --pur
 
 ## Résultats obtenus sur la configuration du dépôt
 
-L’[audit technique](audit.md) distingue les contrôles de la révision actuelle, les mesures comparatives et les limites du banc. Les essais à deux écrans et le changement de résolution ci-dessous proviennent de la mise en place initiale du fond.
+L’[audit technique](audit.md) distingue les contrôles de la révision actuelle, les mesures comparatives et les limites du banc. La double construction standard du tableau concerne l’audit initial. Les essais à deux écrans et le changement de résolution ci-dessous proviennent de la mise en place initiale du fond.
 
 | Essai exécuté | Résultat et portée |
 |---|---|
@@ -36,6 +36,51 @@ L’[audit technique](audit.md) distingue les contrôles de la révision actuell
 | Session graphique | VM NixOS sous QEMU hors ligne, Sway en mode headless avec rendu Pixman. Kitty, Zellij, Soteria et Firefox démarrent. Un profil Firefox vierge active Vimium 2.4.2 hors ligne. La connexion TTY réelle, les portails et les périphériques restent à vérifier sur la cible. |
 | Fond Mars Express | Démarrage automatique sur deux sorties, passage de 1280 × 720 à 1440 × 960, reprise après arrêt forcé du démon. Les captures avant et après redémarrage du service sont identiques. |
 | Verrouillage | Dans la VM, image immobile pendant la saisie et après un mot de passe erroné. Le redémarrage du surveillant conserve le verrou en cours. Session encore ouverte à 590 s, premier relevé verrouillé à 601 s pour le délai de 600 s. Le test du noyau (`pm_test=freezer`) a confirmé la présence du verrou avant le gel et au retour. |
+
+## Vérification de l’IDE
+
+La campagne ci-dessous complète l’[audit initial](audit.md). Les mesures portent sur le profil NixOS x86-64 du banc, avec le même canal épinglé et la même racine temporaire. La configuration active et les générations installées sont restées intactes.
+
+### Ce que les essais couvrent
+
+| Banc | Contrôles effectués |
+|---|---|
+| Construction Nix | Évaluation de la configuration standard sur matériel de test. L’étape parallèle du manuel échoue sur les sockets Unix du banc. Construction complète avec le générateur du manuel en mode séquentiel dans le seul fichier matériel de test. Un second appel à `nix-build` a retrouvé le même chemin système. |
+| Profil vierge, sans interface | `bash tests/fresh-install.sh ./result` a terminé par `Fresh profile checks passed`. Les sélecteurs et dialogues reçoivent des réponses automatisées. Les programmes, serveurs LSP et dépôts temporaires sont réels. |
+| Exploration et Git | Création, copie, renommage, déplacement et refus de suppression dans Neo-tree. Indexation puis commit local depuis Lazygit dans son pseudo-terminal. Actualisation d’un fichier modifié sur disque en conservant un autre buffer non enregistré. Retrait et réouverture du même shell de projet. |
+| Recherche et refactoring | Remplacements avec captures, casse, UTF-8, type, dossier et exclusions Git. Aperçu d’une correspondance et d’un lot, annulation, blocage sur modification locale ou externe, application en mémoire. Les renommages LSP ont touché trois fichiers en C, C++ et Python, deux en Rust. Un paramètre homonyme est resté intact dans chaque langage. |
+| Navigation | Sauts depuis un diagnostic réel dans Trouble et un symbole dans Aerial pour les quatre langages. Vérification des raccourcis, des homonymes dans la barre des fichiers, de la protection à la fermeture et de la conservation des séparations. |
+| Lancements et tests | Sélection d’un `launch.json`, arguments, environnement, dossier, tâche préalable, échec de compilation simulé par une commande en erreur, arrêt et relance. Les quatre exemples ont affiché `42`. CTest, Cargo et pytest ont exécuté les trois portées. Un échec volontaire dans chaque cas vérifie le retour à la source ou à la déclaration CTest. |
+| Python | Les contrôles pytest séparés utilisent le `nix-shell` du projet avec SQLite. debugpy a arrêté le programme avec et sans venv. Sur le test isolé, un avertissement de fin de l’adaptateur est apparu une fois. Trois répétitions avec contrôle du code de sortie du programme ont atteint la ligne 5, repris et terminé avec le code 0 sans cet avertissement. |
+| Débogage natif | Les restrictions de traçage du banc interdisent d’y lancer les programmes sous GDB. Une VM NixOS isolée a atteint les points d’arrêt conditionnels en C, C++ et Rust, inspecté la valeur `42` puis repris les programmes. Les délais ont été allongés sous émulation. |
+| Débogage de tests | Dans la VM, `:TestDebug` a atteint la ligne 11 en Rust, puis la ligne 7 en C et C++ après correction de l’environnement GDB. Les trois sessions ont repris et se sont terminées. La première découverte CTest à froid a échoué sous émulation. Le second essai a utilisé `ctest --test-dir build --show-only=json-v1` avant d’ouvrir Neovim. |
+
+**Régression GDB.** Un environnement vide pouvait être transmis comme un tableau JSON que GDB refusait. Neovim omet désormais ce champ quand CTest ou le profil de lancement ne fournit aucune variable. Les assertions de `tests/projects.lua` et `tests/launch.lua` échouent sur la version précédente et passent sur la version corrigée. Elles contrôlent les paramètres de lancement sans exiger de droits de traçage.
+
+**Git dans un dépôt jetable.** Des essais complémentaires avec deux copies et un dépôt nu local ont vérifié le diff de deux blocs, l’indexation d’une seule ligne parmi deux ajouts voisins, le commit de cette ligne, le push, le stash du reste et le pull d’un commit de la seconde copie. Dans un autre dépôt jetable, deux éditions divergentes de la même ligne ont produit un conflit. Le choix du bloc dans Lazygit puis la poursuite de la fusion ont produit un commit à deux parents. Le fichier ouvert dans Neovim a bien été rechargé.
+
+Deux essais supplémentaires ont utilisé des copies des exemples. Le renommage du fichier Rust `answer.rs` en `other.rs` dans Neo-tree a proposé la déclaration de module et l’appel corrigés. Accepter le diff a actualisé le buffer. L’action F401 de Ruff a proposé puis supprimé un import inutilisé.
+
+**Analyse statique.** ShellCheck sur `tests/fresh-install.sh`, Statix sur `modules/editor.nix`, Deadnix sur les deux expressions Nix modifiées et Luacheck sur les 22 fichiers de configuration et de test ont terminé sans erreur. Les deux contrôles de formatage restent en écart avec les [commandes de l’audit](audit.md). `nixfmt --check` signale les deux fichiers Nix et `stylua --check --indent-type Spaces --indent-width 2 config/nvim tests` propose des changements dans 19 fichiers. Le style compact du dépôt a été conservé.
+
+### Terminal et souris
+
+- **Pseudo-terminal sans multiplexeur.** Les séquences SGR envoyées à l’interface de Neovim ont changé le fichier actif, défilé de douze lignes, ouvert un fichier par double clic et redimensionné une séparation. L’arbre est passé de 29 à 38 colonnes après retour au code. Si le premier déplacement reste sans effet, cliquer dans le code avant de saisir la bordure. Le double clic sur un diagnostic injecté dans Trouble a ouvert la ligne 7. Le filtre du buffer a écarté le diagnostic du second fichier et la vue globale a affiché les deux. Le double clic sur la fonction `main` dans Aerial a ouvert la ligne 4. Quatre bascules du terminal ont conservé un seul shell.
+- **Sway, Kitty et Zellij dans QEMU.** Un clavier et un pointeur Wayland virtuels ont servi à vérifier l’ouverture de `nvim .`, la bascule de l’arbre, le clic sur un fichier dans la barre et les copies entre Neovim et Wayland dans les deux sens. Les touches Alt avec 1, 3, 4, 5, 6, 7 et 9 ont été distinguées. Les touches de fonction modifiées peuvent arriver sous un autre numéro, voir les [équivalences](shortcuts.md#panneaux-et-fichiers). Sous forte charge, la réponse du terminal à la détection du fond a parfois expiré et des séquences ont été perdues.
+- **À vérifier sur la cible.** Tester les touches physiques, les sélections et redimensionnements au pavé tactile, le double clic dans Trouble et Aerial et le presse-papiers avec les autres applications. Les essais de Lazygit ont utilisé le transport Git local. L’authentification auprès d’un hébergeur dépend du compte.
+
+### Mesures au démarrage
+
+Les deux versions ont été mesurées en alternance, en dehors de QEMU, après deux démarrages de chauffe chacune. Pour chaque génération, 21 exécutions de `nvim --headless +qa!` dans un dépôt vide avec un dossier personnel temporaire distinct et le seul profil système dans le `PATH`. Durée de création à la fin du processus avec une horloge monotone, pic RSS relevé avec `wait4`. La taille de fermeture Nix inclut les dépendances du paquet enveloppé de Neovim.
+
+| Mesure | Avant, avec Feishin | Avec l’IDE |
+|---|---:|---:|
+| Durée médiane | 50,86 ms | 55,96 ms |
+| 95e centile | 78,51 ms | 67,56 ms |
+| Pic RSS médian | 17 396 Kio | 17 696 Kio |
+| Fermeture de Neovim | 573,35 Mio | 576,49 Mio |
+
+L’écart médian est de 5,10 ms et 300 Kio. Cet échantillon ne permet pas de conclure à une amélioration du 95e centile. Ces mesures excluent l’indexation d’un projet, l’ouverture des panneaux et le rendu sur le Framework.
 
 ## Rejouer les tests de l'éditeur
 
@@ -59,6 +104,22 @@ Pour les sessions DAP natives, compiler d’abord en mode Debug selon le guide (
 
 `--headless` exécute le vrai Neovim sans terminal interactif. `+luafile` lance les contrôles. Chaque script quitte Neovim après le test. Si Lua ne se charge pas, `+cquit` force une sortie en erreur. Pour vérifier visuellement la liste des références et le sélecteur fzf-lua, suivre le premier exercice du guide puis chercher `doubled` avec `Espace fg`. Pour GDB, reprendre le tableau du guide dans chaque langage et contrôler `Scopes`, `Watches` et la ligne courante.
 
+Pour tester la commande `:TestDebug` sur un cas individuel, réutiliser les répertoires et compilations ci-dessus. En Python, entrer dans le `nix-shell` de l’exemple pour disposer de pytest. Les points d’arrêt correspondent aux lignes des exemples de ce dépôt.
+
+| Répertoire | Commande |
+|---|---|
+| `examples/c` | `nvim --headless main.c '+luafile ../../tests/debug-test.lua' +cquit` |
+| `examples/c` | `nvim --headless main.cpp '+luafile ../../tests/debug-test.lua' +cquit` |
+| `examples/rust` | `nvim --headless src/answer.rs '+luafile ../../tests/debug-test.lua' +cquit` |
+| `examples/python` | `nvim --headless test_answer.py '+luafile ../../tests/debug-test.lua' +cquit` |
+
+Pour rejouer les essais Run et pytest en conservant les environnements du projet, lancer les commandes suivantes depuis la racine du dépôt. Le script crée le cas volontairement en échec dans un dossier temporaire.
+
+```bash
+cd examples/python
+nix-shell --run 'python3 -m pytest -q && nvim --headless main.py "+luafile ../../tests/projects.lua" +cquit'
+```
+
 ## Contrôles dans la session graphique
 
 Utiliser des données de test sans secret. Conserver un shell hors Zellij avec `kitty bash` pour isoler un éventuel conflit de raccourcis.
@@ -74,7 +135,12 @@ Utiliser des données de test sans secret. Conserver un shell hors Zellij avec `
 
 Le test de profil vierge vérifie les deux exécutables, le module PAM du trousseau, les raccourcis et l’absence de lancement automatique dans Sway. En VM QEMU sans carte son, Feishin 1.17.0 a démarré avec le thème clair via `Super+m`. Depuis un autre bureau, le même raccourci a redonné le focus à la fenêtre initiale. Le profil de test `~/.config/feishin` était en mode `0700`. Sur cette première ouverture, Feishin a demandé un redémarrage de l’application pour synchroniser le style de la barre de titre (`window_window_bar_style`).
 
-Les quatre touches ont produit les commandes `playerctl` attendues dans les événements Sway. La sortie virtuelle de PipeWire 1.6.12 a restitué un FLAC local de 440 Hz, mesuré sur 144 000 échantillons à 48 kHz avec le moniteur de sortie. Ce contrôle indépendant ne valide ni une connexion au serveur personnel ni les haut-parleurs du Framework. Le trousseau de la VM a été déverrouillé avec le mot de passe du compte de test.
+Les quatre touches ont produit les commandes `playerctl` attendues dans les événements Sway. Lors de l’essai dans Feishin, le titre est resté identique. Le passage effectif à la piste précédente ou suivante reste à confirmer avec une file de plusieurs titres. La sortie virtuelle de PipeWire 1.6.12 a restitué un FLAC local de 440 Hz, mesuré sur 144 000 échantillons à 48 kHz avec le moniteur de sortie. Ce contrôle indépendant ne valide ni une connexion au serveur personnel ni les haut-parleurs du Framework. Le trousseau de la VM a été déverrouillé avec le mot de passe du compte de test.
+
+**Essai Navidrome de bout en bout.** Un serveur de test lié à la boucle locale de la VM a fourni trois FLAC synthétiques et un compte jetable. Feishin a chargé la bibliothèque. Avec **Save Password**, le profil contenait une entrée chiffrée et la recherche du mot de passe de test en clair est restée négative. Le répertoire du profil était en mode `0700` et le trousseau déverrouillé. Aucune connexion au NAS personnel.
+
+- Avec le moteur **Web**, le temps de lecture avançait et MPRIS indiquait `Playing`, mais les captures du moniteur virtuel restaient silencieuses, même en stéréo. La cause n’a pas été établie.
+- Après une pause, **Settings → Playback → Audio player → MPV** a lancé le lecteur fourni par Nixpkgs. PipeWire a reçu le flux de ce processus sur `auto_null`. La capture à 48 kHz a retrouvé la tonalité de 440 Hz sur 720 000 échantillons, avec un pic de 996 en PCM signé 16 bits. Le test utilisait le réglage normal de l’horloge PipeWire. Le moteur reste un choix du profil. Le résultat sous émulation ne prédit pas celui de la carte son physique.
 
 Pour contrôler la lecture sur la machine cible, utiliser un terminal de la session Sway sans `sudo`.
 

@@ -19,6 +19,8 @@ Le système fournit GCC, Clang, Make, CMake, Bear, pkg-config, Python et la cha�
 
 Le premier shell de la session de travail affiche un résumé Macchina. Dans un dépôt, l’invite ressemble à `0 leona@devbook project (main) $ `. Utiliser `bat fichier` pour lire du code en couleur, `cat` pour la sortie ordinaire et `nvim` pour éditer. Aucun alias `vim` n’est créé.
 
+Lancer `nvim .` depuis le shell du projet. `Alt+1` ouvre l’arbre, `Alt+6` les problèmes, `Alt+7` la structure et `Alt+9` Lazygit. `Espace oz` masque les outils. Voir le [guide des projets, tests et configurations de lancement](docs/development.md#travailler-dans-un-projet) et les [raccourcis](docs/shortcuts.md#panneaux-et-fichiers).
+
 Dans Neovim, `Espace ?` cherche un raccourci et `Espace fa` une commande. [Codex](docs/development.md#codex-dans-neovim) est installé avec le système. Seule son utilisation nécessite une authentification personnelle.
 
 Depuis la racine du dépôt, ces commandes permettent de vérifier Rust sans accès au registre Cargo. Le programme affiche `42`. Dans Neovim, placer le curseur sur `println!` puis taper `gd` pour ouvrir les sources de la bibliothèque standard.
@@ -44,6 +46,8 @@ Pour vérifier l’ensemble sans utiliser les caches du compte, lancer `bash tes
 Au premier lancement, fermer les notes de version et garder **Navidrome**, déjà sélectionné. Saisir le nom, l’adresse complète du serveur et les identifiants dans Feishin. Cocher **Save Password** pour permettre la reconnexion après expiration de la session. Feishin chiffre alors le mot de passe avec une clé protégée par le trousseau de connexion via libsecret. L’adresse et les jetons restent dans le profil privé `~/.config/feishin`, hors du dépôt et du store Nix. Ne pas partager ce dossier.
 
 Les nouveaux profils utilisent **Default Light**. Un profil existant conserve ses choix. Pour changer le thème, ouvrir **Settings → General → Theme**. Le paquet Nixpkgs est reconstruit avec cette valeur initiale, car `FS_GENERAL_THEME` ne s’applique qu’au client web de cette version. [Vérifier la lecture et les touches](docs/verification.md#feishin-et-pipewire)
+
+Si le compteur avance sans son, mettre la lecture en pause et essayer **Settings → Playback → Audio player → MPV**. Le paquet Feishin inclut déjà MPV. Ce moteur a permis de mesurer le signal d’un flux Navidrome sur la sortie virtuelle PipeWire.
 
 ## Migrer la VM VirtualBox existante
 

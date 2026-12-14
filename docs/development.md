@@ -8,7 +8,7 @@ Ouvrir Neovim à la racine du projet. Les quatre exemples se lancent dès la pre
 |---|---|
 | Ouvrir un projet, chercher une classe, chercher partout | `nvim .`, `Espace ff` pour les fichiers, `Espace fs` pour les symboles LSP, `Espace fg` pour le texte avec ripgrep |
 | Aller à la définition ou trouver les usages | Curseur sur l'identifiant, `gd` ou `grr`, puis `Ctrl+o` pour revenir |
-| Renommer un symbole dans le projet | `Espace rn`, saisir le nom. Le serveur calcule les références selon leur portée. Enregistrer les buffers changés avec `:wall` puis vérifier `git diff` |
+| Renommer un symbole dans le projet | `Espace rn`, saisir le nom. Le serveur calcule les références selon leur portée. Examiner le diff, accepter avec `Entrée` ou annuler avec `q`. Enregistrer les fichiers voulus, puis vérifier `git diff` |
 | Assistance à la saisie et imports | Commencer un nom, sélectionner avec `Ctrl+n/p`, accepter avec `Ctrl+y`. blink.cmp apporte la fenêtre de complétion et les signatures. Les imports et refactorings disponibles dépendent du serveur |
 | Voir et corriger une erreur | `]d`, `[d`, `K` pour la documentation, `Espace ca` pour les corrections à cet endroit |
 | Formater / lancer une compilation | `Espace fm` pour le fichier, `:!cmake --build build` ou `:!cargo build` pour compiler depuis le projet. Un panneau Zellij peut garder la sortie |
@@ -25,7 +25,87 @@ Neovim garde une présentation claire avec Catppuccin Latte, le fond du terminal
 - `Espace td` affiche ou masque uniquement les messages de fin de ligne. Les signes, soulignements, sauts `[d` et `]d` et le détail avec `Ctrl+p` restent disponibles.
 - `Espace tc` suspend l’ouverture automatique du menu Blink. `Alt+/` appelle encore les suggestions en insertion. Les deux réglages sont propres au processus Neovim et repartent activés au prochain lancement.
 
+## Travailler dans un projet
+
+`nvim .` ouvre le dossier à gauche. Ouvrir directement un fichier conserve l’éditeur seul. `Alt+1` révèle le fichier courant et les lettres de statut Git. La recherche de racine remonte au premier marqueur de projet (`.git`, `Cargo.toml`, `pyproject.toml`, `CMakeLists.txt` ou `Makefile`). Sans marqueur, le répertoire du fichier sert de point de départ. Le panneau Git utilise toujours le dépôt englobant. Les serveurs gardent leurs propres règles de racine.
+
+- Dans l’arbre, double cliquer ou appuyer sur `Entrée`. Utiliser `?` pour retrouver les opérations. Enregistrer les fichiers concernés avant de les déplacer. Neo-tree demande confirmation avant suppression. Pour les serveurs compatibles, Neovim demande les changements de références avant le déplacement et signale le nouveau chemin ensuite. L’aperçu porte sur les références. Annuler cet aperçu laisse le nouveau chemin en place. Vérifier les imports si le serveur ne répond pas ou ne sait pas les adapter.
+- La barre supérieure montre les fichiers ouverts, le chemin des homonymes et `+` pour les modifications. `[b` et `]b` changent de fichier. Les numéros représentent les vraies pages Vim, toujours accessibles avec `gt` et `gT`. `Espace bd` ne ferme ni un fichier modifié ni sa séparation. Les panneaux, terminaux et buffers internes sont exclus.
+- `Alt+6` regroupe par fichier et gravité les diagnostics reçus par Neovim. `Espace ob` limite le panneau au buffer. La couverture dépend du serveur et des fichiers chargés. Pour vérifier tout le projet, utiliser aussi ses commandes de compilation, de lint ou de test. `Alt+7` suit les symboles du fichier via le LSP puis Tree-sitter. `Alt+3` rouvre la liste quickfix, par exemple après `grr` avec plusieurs références.
+- `Alt+F12` bascule le shell natif ouvert à la racine. Il hérite de l’environnement de Neovim. Sa sortie et son état restent disponibles dans la même page Vim, par projet, sans second Zellij. `Espace oz` masque les outils en gardant les fenêtres de code.
+
+## Refactoriser et remplacer
+
+Pour renommer une déclaration, employer `Shift+F6` ou `Espace rn`. Pour transformer une expression, la sélectionner puis demander `Espace cr`. `Espace ca` inclut les corrections rapides, `Espace ci` demande les actions sur les imports et les corrections globales. La liste vient du serveur, selon la position, la sélection, la version, les diagnostics et l’index.
+
+| Langage | Navigation et renommage | Actions et limites | Formatage | Tests et débogage |
+|---|---|---|---|---|
+| C | clangd, usages et renommage avec en-têtes | Extraction de sous-expression en variable observée. Corrections d’inclusions selon les diagnostics. Aucune garantie d’extraction de fonction ou d’inlining. | clangd, règles clang-format | CTest et GDB |
+| C++ | clangd avec base de compilation | Extraction de variable et de fonction observée, actions `using` contextuelles. Aucune garantie d’inlining. | clangd, règles clang-format | CTest et GDB |
+| Rust | rust-analyzer, navigation dans les sources de la bibliothèque standard | Extraction de variable et de fonction, conversion de chemin en `use`. Inlining de variable et imports selon les propositions de l’analyseur. | rustfmt via le serveur | Cargo, libtest et rust-gdb |
+| Python | BasedPyright avec l’interpréteur du projet | Ruff propose le tri, la correction globale et la suppression d’imports inutilisés (F401). Pas d’extraction ou d’inlining garantis avec ces serveurs. | Ruff | pytest et debugpy |
+| Lua, Nix, Bash | lua-language-server, nixd, bash-language-server | Utiliser les actions et capacités annoncées dans le buffer. Aucun adaptateur de test dédié. | Serveur Lua, nixfmt, shfmt | Shell du projet |
+
+**Aperçu.** Les renommages et les actions qui renvoient des éditions de texte locales affichent les fichiers et les lignes avant/après. `q` annule, `Entrée` applique en mémoire. Les fichiers non enregistrés, obsolètes, en lecture seule ou différents du disque bloquent le lot. Une deuxième vérification précède l’application. Examiner les buffers modifiés avec `:ls`, puis enregistrer ceux voulus avec `:w`. `:wall` enregistre aussi les modifications sans rapport. La complétion, le formatage du buffer et les actions internes des serveurs n’offrent pas ce diff. Une commande opaque demande confirmation. Une requête serveur `workspace/applyEdit` affiche le diff avec confirmation immédiate. Les opérations de création, suppression ou renommage de ressources LSP et les éditions séquentielles du même fichier ne passent pas dans cet aperçu.
+
+**Remplacement textuel.** Utiliser `Espace fr` pour une expression régulière ripgrep. La casse est significative, `(?i)` l’ignore. Exemple pour inverser deux mots, chercher `(alpha) (beta)` et proposer `$2 $1`. Filtrer par type ripgrep (`rust`, `py`, `cpp`…) et sous-dossier. Les règles d’exclusion Git sont respectées par défaut. La recherche est limitée aux fichiers de 2 Mio au plus, aux résultats UTF-8 et à 5 000 correspondances. La liste quickfix montre chaque proposition. Choisir `r` sur une ligne ou une sélection visuelle, `R` pour l’ensemble, puis vérifier le diff avant confirmation. Relancer la recherche après une modification. `Espace fg` reste la recherche ordinaire de fzf-lua.
+
+## Exécuter et déboguer
+
+`Shift+F10` exécute sans débogueur. `Shift+F9` envoie la même configuration à nvim-dap. Choisir le script courant en Python ou un exécutable déjà compilé en C, C++ ou Rust. Pour conserver plusieurs choix par projet, utiliser `.vscode/launch.json`. Le sélecteur remonte depuis le fichier jusqu’à la racine Git. Exemple pour `examples/c`, après la configuration CMake décrite plus bas.
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [{
+    "name": "C demo",
+    "type": "gdb",
+    "request": "launch",
+    "program": "${workspaceFolder}/build/c-demo",
+    "cwd": "${workspaceFolder}",
+    "args": [],
+    "env": { "DEMO_MODE": "local" },
+    "preLaunchTask": "Build demo"
+  }]
+}
+```
+
+La tâche facultative correspondante se place dans `.vscode/tasks.json`.
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [{
+    "label": "Build demo",
+    "type": "process",
+    "command": "cmake",
+    "args": ["--build", "build"]
+  }]
+}
+```
+
+- Types pris en charge par le sélecteur, `gdb`, `rust-gdb`, `python` et `debugpy`, en mode `launch`. Python accepte aussi `module`. Les variables reconnues sont `${workspaceFolder}`, `${file}`, `${fileDirname}`, `${fileBasename}`, `${fileBasenameNoExtension}` et `${env:NOM}`. Passer les arguments dans un tableau. Seules les tâches autonomes de type `process` sont prises en charge, avec `options.cwd` et `options.env` facultatifs. Pas de chaînes de tâches, d’expansion shell ou d’extensions VS Code.
+- Pour hériter du shell de développement, omettre `env`. En mode Run, les valeurs ajoutées complètent l’environnement du projet. En mode Debug avec GDB, un objet `env` non vide remplace l’environnement du programme. Inclure alors les variables nécessaires, par exemple `"PATH": "${env:PATH}"`. Cette limite vaut aussi pour les variables définies par CTest lors du débogage direct.
+- N’exécuter que les configurations de projets de confiance. Lire aussi la tâche de compilation. Laisser les secrets dans l’environnement local hérité, hors du dépôt, des arguments et du magasin Nix. Les exemples n’ont besoin d’aucun secret.
+- `Alt+4` affiche la sortie du dernier lancement et son code de fin. Un échec de compilation bloque l’exécution. `Espace rq` arrête le travail, `Espace rR` le relance. Un seul Run actif à la fois. `Alt+5` affiche les panneaux de débogage. `F5` garde le démarrage classique et la reprise, `Espace dq` arrête la session, `Espace dR` la relance.
+
+## Tester le projet
+
+Ouvrir Neovim dans l’environnement du projet et enregistrer les sources. `Espace tn` vise le test proche, `tf` le fichier, `ta` la suite et `tD` le débogage, toujours après Espace. `Espace tr` bascule la sortie et le code de fin. `Entrée` suit une localisation, `]e` passe à la suivante. Si la sortie ne donne aucun emplacement exploitable, lire le message du test.
+
+- **Rust**. `cargo test` utilise le paquet courant. Pour un fichier ou un test, Tree-sitter repère les fonctions annotées et leurs modules. Le filtre exact vise les chemins usuels sous `src/` et les cibles `tests/nom.rs`. Pour le débogage, Cargo construit les exécutables de test et propose un choix si nécessaire. Pour des macros génératrices de tests, un agencement atypique ou un workspace entier, vérifier le nombre de tests exécutés et utiliser au besoin la commande du projet, par exemple `cargo test --workspace`.
+- **Python**. L’interpréteur actif lance `-m pytest`. pytest est fourni dans le `shell.nix` de l’exemple, sans dépendance système. Les tests proches suivent les noms usuels `test_…` et les méthodes de classe. Les paramétrisations d’une même fonction sont lancées ensemble. Pour un projet utilisant un autre outil, conserver sa commande dans le terminal ou dans Run.
+- **C et C++**. Compiler avant le test. CTest lit les cas déclarés dans `build` ou dans `CMAKE_BUILD_DIR`. Le fichier est relié à la cible via `compile_commands.json`. En présence de plusieurs cas du même exécutable ou d’une cible inconnue, choisir le cas dans la liste. Le mode fichier exécute les cas de la cible identifiée. CTest ne décrit pas forcément les lignes des tests ni les macros internes. À défaut d’emplacement dans la sortie, le saut peut donc viser `add_test`. Le débogage direct de l’exécutable reprend arguments, dossier et environnement simple, sans reproduire les fixtures CTest complexes.
+
+### Choix d’intégration
+
+Neo-tree, Trouble et Aerial proviennent du canal Nixpkgs épinglé. Leurs panneaux sont configurés à la demande. Les buffers, les terminaux, les diffs et quickfix sont natifs. Cette approche garde les pages Vim et réutilise le même contrôle avant application des modifications pour le LSP et ripgrep. Elle évite un second mécanisme d’écriture sur disque avec grug-far, un aperçu limité à la saisie avec inc-rename et les transformations syntaxiques supplémentaires de refactoring.nvim. Le sélecteur de tests utilise les outils du projet directement. L’adaptateur Rust de Neotest examiné dépend de cargo-nextest. Il n’y a ni découverte permanente, ni index global de type JetBrains, ni téléchargement de plugins au démarrage.
+
 ## Git
+
+`Alt+9` ou `Espace gg` ouvre Lazygit à la racine du dépôt. Le panneau Files affiche le diff avant indexation. `Espace` traite le fichier entier. Pour choisir un bloc, ouvrir le diff avec `Entrée`, puis appuyer sur `Espace`. Pour isoler une seule ligne, taper `a` dans le diff avant `Espace`. Revenir avec `Échap` et examiner l’index avant `c`. Utiliser les panneaux Branches, Commits et Stash pour parcourir l’historique, changer de branche et gérer les mises de côté. `p` récupère les modifications et `P` publie. En cas de conflit, `Entrée` ouvre les deux versions. `Espace` choisit le bloc en surbrillance, `b` conserve les deux. Vérifier le résultat avant de poursuivre la fusion dans le menu `m`. `?` décrit les touches du contexte courant.
+
+Avec `q` ou en masquant le panneau, Neovim actualise les fichiers propres, gitsigns et l’arbre. Les modifications non enregistrées restent en mémoire et ne sont pas incluses dans un commit. Avant de changer de branche, les enregistrer ou les mettre à l’abri. En cas de divergence, comparer avec le disque avant d’écrire. Les opérations distantes dépendent de l’authentification Git du compte.
 
 Un nouveau dépôt démarre sur `main`. Git ouvre `nvim` pour `git commit`. Saisir le message puis `:wq`. En cas de conflit, `git mergetool` lance `nvimdiff`. Vérifier le résultat dans le buffer de fusion, enregistrer puis contrôler `git diff --cached` et `git status`. Les sauvegardes éventuelles restent soumises aux réglages de Git. Pour connaître l’origine d’une valeur, utiliser par exemple `git config --show-origin --get core.editor`.
 
