@@ -77,7 +77,8 @@ L’édition fonctionne hors ligne. Une construction peut avoir besoin de télé
 
 | Source et auteur | Version et licence annoncée | Adaptation ou contrainte |
 |---|---|---|
-| [Minegrub](https://github.com/Lxtharia/minegrub-theme) · Lxtharia | `913bb3bb` · MIT | Par défaut, `I use NixOS btw!!`. Deux ou trois entrées, fond recadré. |
+| [Minimal GRUB Theme](https://www.gnome-look.org/p/2353413/) · aspy606 | 2026-03-29 · MIT | **Par défaut.** Fond noir, entrées grises et sélection blanche. |
+| [Minegrub](https://github.com/Lxtharia/minegrub-theme) · Lxtharia | `913bb3bb` · MIT | Texte initial `I use NixOS btw!!`. Deux ou trois entrées, fond recadré. |
 | [GRUB standard](https://www.gnu.org/software/grub/) · GNU | Nixpkgs · GPL-3.0+ | `standard` désactive le thème. Choix de secours. |
 | [Blue Screen of Life](https://www.gnome-look.org/p/2370581/) · harishnkr | 1.1 · GPL-3.0 | Texte de taille fixe, 1080p conseillé. |
 | [CRT TV](https://www.gnome-look.org/p/2327049/) · bulat-ch | v0.25.10.27 · GPL-3.0 | Variantes 1024×768, 1920×1080 et 2560×1440. |
@@ -86,6 +87,8 @@ L’édition fonctionne hors ligne. Une construction peut avoir besoin de télé
 | [OldBIOS](https://www.gnome-look.org/p/2072033/) · blausht | v1.0 · BSD, variante non précisée | Sélecteur de 568 pixels, sans image de fond. Vérifier la licence avant redistribution. |
 | [LainGrubTheme](https://www.gnome-look.org/p/2302085/) · uiriansan | 1.0.1 · GPL-3.0 | Conçu en 1080p. Ancrages relatifs pour les petits écrans. |
 | [BGRT](https://www.gnome-look.org/p/2170197/) · logonoff | 2.0.1 · GPL-3.0 | Menu noir et icônes amont. Le logo ACPI propre à la machine de l’auteur ne fait pas partie des ressources. |
+
+**Minimal GRUB Theme** (`minimal`) utilise directement les fichiers `theme.txt` et `custom.pf2` de l’archive. La fiche ne précise pas de numéro de version. Le catalogue indique sa date de mise à jour et fixe le SHA-256 du téléchargement. Aucun script d’installation du thème n’est exécuté. Le délai reste celui de NixOS. Si un autre thème est enregistré, réinitialiser **Bootloader → GRUB theme** pour retrouver le défaut.
 
 Le [catalogue](../settings/themes.json) précise versions, archives, empreintes et aperçus. Nix ne récupère que la variante nécessaire. Pour les sources OpenDesktop à URL temporaire, il recherche le nom exact du fichier puis impose le SHA-256. Une suppression ou un changement du fichier fait échouer la construction. Le choix de variante suit la résolution demandée. Un mode de repli du firmware peut donc donner une géométrie différente. [UEFI, Windows et générations](migration.md#grub-windows-et-minegrub).
 

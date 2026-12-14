@@ -11,7 +11,7 @@
     "appearance.font": {"title": "Monospace family", "type": "choice", "default": "Cascadia Mono", "choices": ["Cascadia Mono", "Cascadia Code", "Noto Sans Mono CJK JP"], "help": "Shared by Kitty, Sway, Mako and fontconfig."},
     "appearance.size": {"title": "Desktop font size", "type": "integer", "default": 10, "min": 8, "max": 20},
     "appearance.paper": {"title": "Light background", "type": "choice", "default": "white", "choices": ["white", "latte"], "help": "Kitty background and transparent color key."},
-    "bootloader.theme": {"title": "GRUB theme", "type": "theme", "default": "minegrub", "help": "Select standard for the plain recovery menu. Wallpaper and GRUB are independent."},
+    "bootloader.theme": {"title": "GRUB theme", "type": "theme", "default": "minimal", "help": "Select standard for the plain recovery menu. Wallpaper and GRUB are independent."},
     "bootloader.splash": {"title": "Minegrub splash", "type": "text", "default": "I use NixOS btw!!", "help": "Short pixel-font text on the original logo.", "pattern": "[A-Za-z0-9 !?,.'_-]{1,24}", "when": {"bootloader.theme": "minegrub"}},
     "bootloader.timeout": {"title": "Menu timeout (seconds)", "type": "integer", "default": 5, "min": 3, "max": 120, "help": "Keep enough time to select an older generation."},
     "bootloader.resolution": {"title": "Preferred UEFI mode", "type": "choice", "default": "1920x1080", "choices": ["1920x1080", "1600x900", "1280x800", "1280x720", "1024x768", "2560x1440", "2880x1920", "3840x2160", "auto"], "help": "GRUB tries supported fallback modes if the firmware rejects this one."},

@@ -1,4 +1,20 @@
 {
+  "minimal": {
+    "name": "Minimal GRUB Theme",
+    "author": "aspy606",
+    "license": "MIT",
+    "source": "https://www.gnome-look.org/p/2353413/",
+    "version": "2026-03-29",
+    "preview": "https://images.pling.com/img/00/00/84/98/87/2353413/minimal-grub-menu.gif",
+    "notes": "Black background, gray entries and white selection. Uses the bundled GRUB font.",
+    "assets": {
+      "default": {
+        "file": "minimal-grub-theme.tar.gz",
+        "product": "2353413",
+        "hash": "sha256-opxI4NUQs0trcxcw3BQJcfjzxPr4WUlqKCcXE8q9FOQ="
+      }
+    }
+  },
   "minegrub": {
     "name": "Minegrub",
     "author": "Lxtharia",

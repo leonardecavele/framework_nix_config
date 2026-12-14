@@ -16,6 +16,7 @@ def test_defaults_and_migration(session: Session) -> None:
     assert not schema.issues(schema.defaults)
     assert session.values == schema.defaults
     assert session.values["desktop.lock"] == 10
+    assert session.values["bootloader.theme"] == "minimal"
     assert session.values["bootloader.splash"] == "I use NixOS btw!!"
     assert {k.split(".")[0] for k in schema.fields} == set(schema.sections)
     old = b'{"version":0,"values":{"keybindings.sway.browser":"Super+o"}}'
