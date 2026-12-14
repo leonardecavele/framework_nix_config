@@ -184,13 +184,10 @@ class Schema:
             )
         return issues
 
-    def validate(
-        self, values: Values, local: dict[str, Path] | None = None
-    ) -> list[Issue]:
+    def validate(self, values: Values, local: dict[str, Path] | None = None) -> None:
         errors = [i for i in self.issues(values, local) if i.level == "error"]
         if errors:
             raise ValueError("\n".join(map(str, errors)))
-        return errors
 
     def select(
         self,

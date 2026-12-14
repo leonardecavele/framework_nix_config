@@ -75,7 +75,9 @@ function M.toggle(name, argv, cwd)
     sessions[cwd] = buf
     vim.t[tab][name] = sessions
   end
-  if not vertical then
+  if name == "framework_settings" then
+    api.nvim_win_set_height(0, math.floor(vim.o.lines * 0.85))
+  elseif not vertical then
     api.nvim_win_set_height(
       0,
       name == "framework_git" and math.floor(vim.o.lines * vim.g.framework_settings["neovim.gitHeight"] / 100)

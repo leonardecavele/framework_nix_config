@@ -83,6 +83,22 @@ map("n", "symbols", "<cmd>FzfLua lsp_live_workspace_symbols<CR>", { desc = "Sear
 vim.api.nvim_create_user_command("Shortcuts", function()
   require("framework.shortcuts")()
 end, {})
+vim.api.nvim_create_user_command("Settings", function(args)
+  local argv = { "framework-settings", "--embedded", "--section", "neovim" }
+  if args.args == "keybindings" then
+    argv[4] = "keybindings"
+    vim.list_extend(argv, { "--app", "neovim" })
+  elseif args.args ~= "" then
+    return vim.notify("Use :Settings or :Settings keybindings", vim.log.levels.ERROR)
+  end
+  require("framework.terminal").toggle("framework_settings", argv, vim.fn.expand("~"))
+end, {
+  nargs = "?",
+  complete = function()
+    return { "keybindings" }
+  end,
+  desc = "Open Framework Settings",
+})
 vim.api.nvim_create_user_command("Actions", "FzfLua commands", {})
 map("n", "shortcuts", "<cmd>Shortcuts<CR>", { desc = "Search: Search shortcuts" })
 map("n", "actions", "<cmd>Actions<CR>", { desc = "Search: Find action or command" })

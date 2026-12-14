@@ -1,0 +1,168 @@
+"""Repository discovery, optimistic file transactions and private recovery drafts."""
+
+import fcntl
+import hashlib
+import os
+import tempfile
+from pathlib import Path
+
+from .model import Schema, Values, changes, decode
+from .resources import regular
+
+PREFERENCES = "settings/preferences.json"
+ACTIVE = Path("/run/current-system/etc/framework/settings.json")
+LIMIT = 131072
+
+
+def repository(explicit: Path | None = None) -> Path:
+    hint = Path("/etc/framework/repository")
+    configured = os.environ.get("FRAMEWORK_SETTINGS_REPO")
+    path = explicit or (Path(configured) if configured else None)
+    if path is None:
+        path = (
+            Path(hint.read_text().strip())
+            if hint.is_file()
+            else Path.home() / "framework_nix_config"
+        )
+    root = path.expanduser().resolve()
+    if (
+        not (root / "configuration.nix").is_file()
+        or not (root / PREFERENCES).is_file()
+        or (root / "settings").is_symlink()
+    ):
+        raise ValueError(
+            f"No Framework configuration at {root}. Specify --repo /path/to/clone."
+        )
+    return root
+
+
+def private(path: Path) -> Path:
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if (
+        path.is_symlink()
+        or path.stat().st_uid != os.getuid()
+        or path.stat().st_mode & 0o077
+    ):
+        raise ValueError(f"Expected a private directory owned by you: {path}")
+    return path
+
+
+def atomic(path: Path, data: bytes, expected: bytes | None = None) -> None:
+    """Compare under the same directory lock as every other Settings writer."""
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(parent, fcntl.LOCK_EX)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete_on_close=False) as tmp:
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+            if expected is not None:
+                if regular(path, LIMIT) != expected or path.stat().st_nlink != 1:
+                    raise ValueError(
+                        "File changed externally or is hard-linked. Keep your draft and reopen Settings."
+                    )
+                os.replace(tmp.name, path)
+            else:
+                os.link(tmp.name, path)
+            os.fsync(parent)
+    finally:
+        os.close(parent)
+
+
+class Session:
+    def __init__(self, repo: Path, readonly: bool = False, active: Path = ACTIVE):
+        self.repo = repository(repo)
+        self.readonly = readonly
+        self.schema = Schema(self.repo / "settings")
+        self.path = self.repo / PREFERENCES
+        self.raw = regular(self.path, LIMIT)
+        self.original = self.raw
+        self.saved = self.schema.load(self.raw)
+        self.values = self.saved.copy()
+        self.active_path = active
+        self.active: Values | None = None
+        self.refresh_active()
+        state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+        self.state = (
+            state
+            / "framework-settings"
+            / hashlib.sha256(os.fsencode(self.repo)).hexdigest()[:16]
+        )
+        self.draft = self.state / f"draft-{os.getpid()}-{os.urandom(4).hex()}.json"
+
+    def refresh_active(self) -> None:
+        try:
+            self.active = self.schema.load(regular(self.active_path.resolve(), LIMIT))
+        except (OSError, ValueError):
+            self.active = None
+
+    def writable(self) -> None:
+        if self.readonly:
+            raise ValueError("Read-only consultation")
+        if (self.repo / "settings").is_symlink():
+            raise ValueError("Refusing to follow a settings directory symlink")
+
+    def current(self) -> None:
+        if regular(self.path, LIMIT) != self.raw:
+            raise ValueError(
+                "Preferences changed on disk. Keep your draft and reopen Settings."
+            )
+
+    def edit(self, updates: Values) -> None:
+        self.writable()
+        result = self.values | updates
+        for key, value in updates.items():
+            self.schema.check(key, value)
+        if result != self.saved:
+            private(self.state)
+            previous = regular(self.draft, LIMIT) if self.draft.exists() else None
+            atomic(self.draft, self.schema.encode(result), previous)
+        else:
+            self.draft.unlink(missing_ok=True)
+        self.values = result
+
+    def reset(self, scope: str = "") -> Values:
+        return changes(
+            self.values,
+            {
+                k: v
+                for k, v in self.schema.defaults.items()
+                if not scope or k == scope or k.startswith(scope + ".")
+            },
+        )
+
+    def save(self) -> None:
+        self.writable()
+        self.current()
+        self.schema.validate(self.values)
+        if self.values != self.saved or decode(self.raw)["version"] == 0:
+            raw = self.schema.encode(self.values)
+            atomic(self.path, raw, self.raw)
+            self.saved = self.values.copy()
+            self.raw = raw
+        self.draft.unlink(missing_ok=True)
+
+    def drafts(self) -> list[Path]:
+        return sorted(
+            self.state.glob("draft-*.json"),
+            key=lambda path: path.lstat().st_mtime,
+            reverse=True,
+        )
+
+    def imported(self, raw: bytes) -> Values:
+        result = self.schema.load(raw)
+        self.schema.validate(result)
+        return result
+
+    def export(self, path: Path) -> None:
+        self.writable()
+        self.schema.validate(self.values)
+        portable = {
+            key: (
+                self.schema.defaults[key]
+                if isinstance(value, str) and value.startswith("local-")
+                else value
+            )
+            for key, value in self.values.items()
+        }
+        atomic(path, self.schema.encode(portable))

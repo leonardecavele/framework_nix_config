@@ -19,6 +19,7 @@ local native = {
 
 return function()
   local lines = {
+    "n  Settings    :Settings [keybindings]   Open preferences or Neovim shortcuts",
     "n  Project     Enter/l/h             Open or collapse in tree, double click to open",
     "n  Project     a/A/r/m/c/d           Add file/directory, rename, move, copy, confirm deletion",
     "n  Project     s/S/H/R               Vertical/horizontal split, hidden files, refresh",

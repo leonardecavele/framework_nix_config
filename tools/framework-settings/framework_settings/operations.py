@@ -1,0 +1,194 @@
+"""Explicit NixOS operations. Only the authenticated subcommand gets privileges."""
+
+import datetime
+import re
+import subprocess
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
+from .model import Values
+from .storage import Session, private
+
+STORE = Path("/nix/store")
+CURRENT = Path("/run/current-system")
+PROFILE = Path("/nix/var/nix/profiles/system")
+ENTRY = Path("/etc/nixos/configuration.nix")
+PIN = re.compile(
+    r"https://releases\.nixos\.org/nixos/\d\d\.\d\d/nixos-\d\d\.\d\d\.\d+\.[0-9a-f]{12,40}"
+)
+
+
+def info(repo: Path) -> str:
+    lines = [
+        f"Repository   {repo}",
+        f"Booted   {Path('/run/booted-system').resolve().name}",
+        f"Running   {CURRENT.resolve().name}",
+        f"System profile   {PROFILE.readlink() if PROFILE.is_symlink() else 'unavailable'}",
+        f"Nixpkgs pin   {(repo / 'nixpkgs-channel').read_text().strip()}",
+    ]
+    for cmd in (
+        "nixos-version",
+        "nix",
+        "nvim",
+        "python3",
+        "sway",
+        "kitty",
+        "zellij",
+        "git",
+        "rustc",
+        "gcc",
+    ):
+        try:
+            result = subprocess.run(
+                [cmd] + ([] if cmd == "nixos-version" else ["--version"]),
+                capture_output=True,
+                timeout=3,
+                check=True,
+            )
+            lines.append(result.stdout.decode(errors="replace").splitlines()[0])
+        except (OSError, subprocess.SubprocessError, IndexError):
+            lines.append(cmd + "   unavailable")
+    return "\n".join(lines)
+
+
+def snapshot(system: Path, s: Session) -> Values:
+    return s.schema.load((system / "etc/framework/settings.json").read_bytes())
+
+
+class Operations:
+    def __init__(
+        self, session: Session, authenticate: Callable[[], None], embedded: bool = False
+    ):
+        self.session = session
+        self.authenticate = authenticate
+        self.embedded = embedded
+        self.log: Path | None = None
+        self.verified: bytes | None = None
+        self.status = "Ready"
+
+    def note(self, text: str) -> None:
+        self.status = text
+        if self.log:
+            with self.log.open("a") as out:
+                out.write(text + "\n")
+
+    def command(self, argv: list[str], cwd: Path) -> None:
+        assert self.log
+        self.note(" ".join(argv))
+        # Keep build logs even if the client terminal disconnects.
+        with (
+            self.log.open("ab") as log,
+            subprocess.Popen(
+                argv,
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            ) as process,
+        ):
+            if process.wait():
+                raise ValueError(f"{argv[0]} failed. See {self.log.name}.")
+
+    def entry(self) -> Path:
+        # Keep machine-specific overrides from the system wrapper (e.g. ESP mount).
+        if ENTRY.is_file() and Path("/etc/framework/repository").is_file():
+            installed = Path(
+                Path("/etc/framework/repository").read_text().strip()
+            ).resolve()
+            if installed == self.session.repo:
+                return ENTRY
+        return self.session.repo / "configuration.nix"
+
+    def run(self, action: str) -> str:
+        s = self.session
+        s.writable()
+        if action not in ("build", "switch", "boot", "rollback", "update"):
+            raise ValueError("Unknown operation")
+        if self.embedded and action in ("switch", "rollback"):
+            raise ValueError(
+                "Live changes are disabled in Neovim. Use a standalone TTY."
+            )
+        if action in ("build", "switch", "boot"):
+            s.save()
+        self.verified = None
+        name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        self.log = private(s.state) / f"{name}-{action}.log"
+        self.log.touch(mode=0o600, exist_ok=False)
+        try:
+            with tempfile.TemporaryDirectory() as work:
+                message = self.execute(action, Path(work))
+            self.note(message)
+            return message
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            self.note(f"FAILED · {exc}")
+            raise
+
+    def execute(self, action: str, cwd: Path) -> str:
+        s = self.session
+        sudo = ["sudo", "-n", "--"]
+        if action == "update":
+            url = (s.repo / "nixpkgs-channel").read_text().strip()
+            if not PIN.fullmatch(url):
+                raise ValueError("Unexpected Nixpkgs release URL")
+            self.authenticate()
+            self.command(sudo + ["nix-channel", "--add", url, "nixos"], cwd)
+            self.command(sudo + ["nix-channel", "--update", "nixos"], cwd)
+            return "Root channel synchronized. Build separately to use it."
+        if action == "rollback":
+            previous = PROFILE.readlink()
+            self.authenticate()
+            try:
+                self.command(sudo + ["nixos-rebuild", "switch", "--rollback"], cwd)
+                if (
+                    PROFILE.readlink() == previous
+                    or PROFILE.resolve() != CURRENT.resolve()
+                ):
+                    raise ValueError("Unexpected system generation")
+            except (OSError, ValueError) as exc:
+                raise ValueError(
+                    "Rollback may be partial. Check the system profile and boot menu."
+                ) from exc
+            return "Rolled back the system. Saved preferences are unchanged."
+        s.current()
+        self.command(
+            ["nixos-rebuild", "build", "-I", f"nixos-config={self.entry()}"], cwd
+        )
+        result = (cwd / "result").resolve(strict=True)
+        if (
+            result.parent != STORE
+            or not (result / "bin/switch-to-configuration").is_file()
+        ):
+            raise ValueError("Build did not return a NixOS system")
+        if snapshot(result, s) != s.saved or (
+            result / "etc/framework/repository"
+        ).read_text().strip() != str(s.repo):
+            raise ValueError(
+                "Built profile uses different preferences or repository. Check the system entry point."
+            )
+        s.current()
+        if action == "build":
+            self.verified = s.raw
+            return f"Built {result.name}. No activation."
+        self.authenticate()
+        s.current()
+        self.note(
+            f"Applying {result}. If interrupted, inspect the system profile from a TTY."
+        )
+        try:
+            self.command(
+                sudo + ["nixos-rebuild", action, "--store-path", str(result)], cwd
+            )
+            if PROFILE.resolve() != result or (
+                action == "switch" and CURRENT.resolve() != result
+            ):
+                raise ValueError("Profile verification failed")
+        except (OSError, ValueError) as exc:
+            raise ValueError(
+                "Possible partial activation. Inspect logs and the system profile. Use Rollback or boot a previous generation."
+            ) from exc
+        self.verified = s.raw
+        return ("Running " if action == "switch" else "Selected for next boot: ") + str(
+            PROFILE.readlink()
+        )
