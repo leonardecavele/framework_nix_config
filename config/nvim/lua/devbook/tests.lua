@@ -77,6 +77,16 @@ local function run(ctx, argv, on_success)
     vim.schedule_wrap(function(res)
       M.code, M.job = res.code, nil
       local lines = { "Exit " .. res.code .. " | " .. heading }
+      -- libtest exits zero even if a custom module path filtered out every test.
+      if
+        ctx.exact
+        and res.code == 0
+        and res.stdout:find("running 0 tests")
+        and not res.stdout:match("running [1-9]")
+      then
+        table.insert(lines, 1, "No Rust tests matched. Use :TestSuite to check custom module paths.")
+        vim.notify(lines[1], vim.log.levels.WARN)
+      end
       vim.list_extend(lines, vim.split(res.stdout .. "\n" .. res.stderr, "\n", { plain = true }))
       output(lines)
       if res.code == 0 and on_success then
@@ -178,6 +188,7 @@ local function rust(ctx, scope, file)
     table.insert(args, prefix .. name)
   end
   if scope ~= "Debug" then
+    ctx.exact = true
     table.insert(argv, "--")
     return run(ctx, vim.list_extend(argv, args))
   end

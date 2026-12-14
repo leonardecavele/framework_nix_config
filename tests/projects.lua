@@ -96,12 +96,16 @@ local function check()
       { "[package]", 'name = "failure"', 'version = "0.1.0"', 'edition = "2024"' },
       tmp .. "/Cargo.toml"
     )
-    vim.fn.writefile(
-      { "#[test]", "fn intentional() {", '    panic!("expected failure");', "}" },
-      tmp .. "/src/lib.rs"
-    )
-    path, row = tmp .. "/src/lib.rs", 3
+    vim.fn.writefile({ '#[path="cases.rs"]', "mod renamed;" }, tmp .. "/src/lib.rs")
+    path, row = tmp .. "/src/cases.rs", 3
+    vim.fn.writefile({ "#[test]", "fn intentional() {", '    panic!("expected failure");', "}" }, path)
     vim.cmd.edit(path)
+    vim.cmd.TestNearest()
+    assert(tests.job and vim.wait(40000, function()
+      return not tests.job
+    end))
+    assert(tests.code == 0 and vim.fn.getline(1):find("No Rust tests matched", 1, true))
+    vim.cmd.TestResults()
   elseif ft == "python" then
     vim.fn.writefile({ "[tool.pytest.ini_options]" }, tmp .. "/pyproject.toml")
     path, row = tmp .. "/test_failure.py", 2
