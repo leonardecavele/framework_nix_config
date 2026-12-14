@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ ${1-} != --inside ]]; then
+  channel=$(<nixpkgs-channel)
+  version=$(nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version')
+  if [[ $version != "\"${channel##*/nixos-}\"" ]]; then
+    echo "Expected $channel, found $version. Check NIX_PATH." >&2
+    exit 1
+  fi
+  exec nix-shell --pure -p gitMinimal nixfmt statix deadnix shellcheck shfmt luajitPackages.luacheck stylua \
+    --run 'bash tests/quality.sh --inside'
+fi
+
+git rev-parse --show-toplevel >/dev/null
+mapfile -d '' -t nix_files < <(git ls-files -z '*.nix')
+bash_files=(tests/*.sh config/bash/*.bash)
+sh_files=(config/sway/*.sh)
+
+for file in "${nix_files[@]}"; do statix check "$file"; done
+deadnix --fail "${nix_files[@]}"
+shellcheck -s bash "${bash_files[@]}"
+shellcheck -s sh "${sh_files[@]}"
+luacheck config/nvim tests --std luajit --globals vim
+nixfmt --check "${nix_files[@]}"
+shfmt -d -i 2 -ci "${bash_files[@]}" "${sh_files[@]}"
+stylua --check --indent-type Spaces --indent-width 2 --column-width 110 config/nvim tests
+git diff --check
+echo "Quality checks passed"

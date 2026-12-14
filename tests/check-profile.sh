@@ -47,13 +47,15 @@ shell() {
   __ETC_PROFILE_DONE=1 LC_ALL=C TERM=xterm-256color bash --noprofile --rcfile "$system/etc/bashrc" -ic "$1"
 }
 shell 'true' > first
-shell 'true' > split
+shell 'true' > split.log
 rc=$(grep -o '/nix/store/[^ ]*-interactive.bash' "$system/etc/bashrc")
 shell "source $rc; declare -p PROMPT_COMMAND" > hooks
 test "$(grep -o devbook_prompt hooks | wc -l)" -eq 1
 grep -q Kernel first
-test ! -s split
+test ! -s split.log
 unset ZELLIJ_SESSION_NAME SWAYSOCK XDG_RUNTIME_DIR XDG_CONFIG_HOME
+# Evaluate status and PS1 in the interactive child, not in this driver.
+# shellcheck disable=SC2016
 shell '
   set -e
   mkdir prompt && cd prompt
@@ -92,8 +94,8 @@ grep -Eq "^ExecStart=.*/swayidle -w timeout 600 '(.*/systemctl --user start sway
 echo "Wallpaper and lock configuration OK"
 
 grep -q 'pam_gnome_keyring.so' "$system/etc/pam.d/login"
-test "$(grep -Eic '^bindsym .*\$mod\+m ' "$sway")" -eq 1
-grep -Eq '^bindsym .*\$mod\+m exec .*app_id=.*feishin.* focus.*\|\| feishin --ozone-platform=wayland$' "$sway"
+test "$(grep -Eic '^bindsym .*[$]mod\+m ' "$sway")" -eq 1
+grep -Eq '^bindsym .*[$]mod\+m exec .*app_id=.*feishin.* focus.*\|\| feishin --ozone-platform=wayland$' "$sway"
 if grep -Eiq '^[[:space:]]*exec(_always)? .*feishin' "$sway"; then
   echo "Feishin must only start on request" >&2
   exit 1
