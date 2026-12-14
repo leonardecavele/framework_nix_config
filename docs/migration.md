@@ -73,7 +73,7 @@ sudo nixos-enter --root /mnt --command '/nix/var/nix/profiles/system/sw/bin/pass
 
 Au premier démarrage, se connecter sur TTY1. La commande `bash /etc/nixos/devbook/tests/fresh-install.sh` permet de vérifier les outils sans modifier les exemples. Cette copie est un instantané. Pour les évolutions, utiliser le clone de travail et le lien matériel décrits dans le README.
 
-## GRUB, Windows et thème Minecraft
+## GRUB, Windows et Minegrub
 
 Réutiliser l'ESP appropriée **sans la formater**. Aligner son point de montage avec `boot.loader.efi.efiSysMountPoint`. Une petite ESP Windows peut manquer de place si huit couples noyau/initrd sont copiés sur `/boot`. Avec une racine ext4 lisible par GRUB, étudier un montage de l'ESP sur `/boot/efi` et conserver `/boot` sur Linux. Si la racine est chiffrée, valider une autre disposition lisible avant installation.
 
@@ -89,7 +89,9 @@ Dans Windows, désactiver Fast Startup et faire un arrêt complet avant les acc�
 
 **Avant installation**, vérifier que les deux chargeurs partageront l'ESP. Sur l'installation montée, vérifier le fichier Microsoft sous `/boot/EFI/Microsoft/Boot/` ou `/boot/efi/EFI/Microsoft/Boot/` selon le montage. GRUB utilise son propre chemin UEFI (`cmdpath`), sans `os-prober` ni recherche sur les autres disques. Si l'ESP est distincte ou si le firmware ne fournit pas la partition, l'entrée Windows peut être absente. Dans ce cas, relever l'UUID de l'ESP Windows pour adapter le chaînage avant déploiement. Dans la VM Linux seule, deux entrées sont normales.
 
-Le [thème local](../assets/grub/minecraft/) contient le paysage original avec le titre **DEVBOOK — Framework Edition**, les boutons, les icônes et deux tailles de [Monocraft 4.2.1](https://github.com/IdreesInc/Monocraft/releases/tag/v4.2.1) converties en PF2 (licence SIL OFL incluse). Aucun téléchargement au démarrage. Pour changer le titre, remplacer `background.jpg` par un JPEG non progressif.
+Nix récupère [Minegrub de Lxtharia](https://github.com/Lxtharia/minegrub-theme/tree/913bb3bbcc19f3b302a4db7867f1c98d687a7b97/minegrub) à la construction. La révision et le SHA-256 sont épinglés dans [`modules/boot.nix`](../modules/boot.nix). Les images et les polices sont celles du projet, sans modification. Le texte jaune et le nombre de paquets font partie du thème statique. Aucun script de mise à jour ni téléchargement au démarrage.
+
+Dans `theme.txt`, la position de la barre suit le [réglage pour trois entrées](https://github.com/Lxtharia/minegrub-theme/blob/913bb3bbcc19f3b302a4db7867f1c98d687a7b97/minegrub/theme.txt#L59-L71). Les deux couches du menu défilent ensemble après trois lignes pour laisser la barre visible. Utiliser les flèches ou `Fin` pour atteindre les générations suivantes. Le numéro et la date restent lisibles même si la fin d’une longue révision dépasse du bouton.
 
 Le [générateur NixOS épinglé](https://github.com/NixOS/nixpkgs/blob/c8885d2a398f53541d10ffc942829889bb43c941/nixos/modules/system/boot/loader/grub/install-grub.pl#L565-L606) impose les titres. À chaque installation du menu, `extraInstallCommands` adapte uniquement leurs préfixes dans `/boot/grub/grub.cfg`. Les noyaux, les initrd et l'ordre des générations restent gérés par NixOS. Après une mise à jour de Nixpkgs, vérifier les libellés, le défilement et l'accès à une ancienne génération. Si les titres d'origine changent, les substitutions peuvent rester sans effet.
 
