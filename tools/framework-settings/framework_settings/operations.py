@@ -92,8 +92,10 @@ class Operations:
                 start_new_session=argv[0] != "sudo",
             ) as process,
         ):
-            if process.wait():
-                raise ValueError(f"{argv[0]} failed. See {self.log.name}.")
+            code = process.wait()
+            if code:
+                reason = f"signal {-code}" if code < 0 else f"exit {code}"
+                raise ValueError(f"{argv[0]} failed ({reason}). See {self.log.name}.")
 
     def entry(self) -> Path:
         # Keep machine-specific overrides from the system wrapper (e.g. ESP mount).
@@ -107,7 +109,7 @@ class Operations:
 
     def run(self, action: str) -> str:
         s = self.session
-        s.writable()
+        s.trusted()
         if action not in ("build", "switch", "boot", "rollback", "update"):
             raise ValueError("Unknown operation")
         if self.embedded and action in ("switch", "rollback"):
@@ -126,7 +128,11 @@ class Operations:
             self.note(message)
             return message
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            self.note(f"FAILED · {exc}")
+            # Keep the activation error visible even when the log disk is full.
+            try:
+                self.note(f"FAILED · {exc}")
+            except OSError as log_error:
+                raise ValueError(f"{exc} Could not update log: {log_error}") from exc
             raise
 
     def execute(self, action: str, cwd: Path) -> str:
@@ -137,12 +143,18 @@ class Operations:
             if not PIN.fullmatch(url):
                 raise ValueError("Unexpected Nixpkgs release URL")
             self.authenticate()
+            s.trusted()
             self.command(sudo + ["nix-channel", "--add", url, "nixos"], cwd)
             self.command(sudo + ["nix-channel", "--update", "nixos"], cwd)
             return "Root channel synchronized. Build separately to use it."
         if action == "rollback":
             previous = PROFILE.readlink()
             self.authenticate()
+            s.trusted()
+            if PROFILE.readlink() != previous:
+                raise ValueError(
+                    "System profile changed. Review the rollback target again."
+                )
             try:
                 self.command(
                     sudo + ["nixos-rebuild", "switch", "--rollback", "--no-reexec"], cwd
@@ -178,6 +190,7 @@ class Operations:
             self.verified = s.raw
             return f"Built {result.name}. No activation."
         self.authenticate()
+        s.trusted()
         s.current()
         self.note(
             f"Applying {result}. If interrupted, inspect the system profile from a TTY."

@@ -115,6 +115,16 @@ class Git:
             raise ValueError("Local main changed. Inspect it before publishing.")
         if self.text("diff", "--name-only", head + "^", head) != PREFERENCES:
             raise ValueError("Unexpected changes in the pending commit")
+        # ls-remote consults the fetch URL. A pushurl can redirect the write
+        # or fan it out to additional repositories the user did not review.
+        fetch = self.text("remote", "get-url", "--all", "origin").splitlines()
+        destinations = self.text(
+            "remote", "get-url", "--push", "--all", "origin"
+        ).splitlines()
+        if len(fetch) != 1 or destinations != fetch:
+            raise ValueError(
+                "Unexpected push destination. Check origin's fetch and push URLs before retrying."
+            )
         remote = self.text("ls-remote", "--heads", "origin", "refs/heads/main").split()
         if remote and remote[0] == head:
             self.pending.unlink()

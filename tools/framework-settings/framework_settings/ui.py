@@ -549,7 +549,8 @@ class Settings(App[None]):
             return
         if action == "import":
             await self.replace(
-                "Import preferences", self.s.imported(resources.regular(path, LIMIT))
+                "Import preferences",
+                self.s.imported(resources.regular(path, LIMIT, importing=True)),
             )
         elif await self.review(
             "Copy local asset?",

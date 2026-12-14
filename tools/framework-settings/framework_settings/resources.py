@@ -2,12 +2,14 @@
 
 import hashlib
 import io
+import lzma
 import os
 import re
 import stat
 import tarfile
 import tempfile
 import zipfile
+import zlib
 from collections.abc import Iterator
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
@@ -22,7 +24,7 @@ ASSET = re.compile(r"(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+\.(?:png|jpg|jpeg|pf2)")
 Files = dict[str, bytes]
 
 
-def regular(path: Path, limit: int = MAX_FILE) -> bytes:
+def regular(path: Path, limit: int = MAX_FILE, *, importing: bool = False) -> bytes:
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
         raise ValueError(
@@ -31,6 +33,12 @@ def regular(path: Path, limit: int = MAX_FILE) -> bytes:
     with open(
         path, "rb", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW | os.O_NONBLOCK)
     ) as src:
+        opened = os.fstat(src.fileno())
+        if not os.path.samestat(opened, info):
+            raise ValueError(f"File replaced while opening: {path.name}")
+        # Optimised Nix store files may legitimately be hard-linked.
+        if importing and opened.st_nlink != 1:
+            raise ValueError(f"Refusing a hard-linked import: {path.name}")
         data = src.read(limit + 1)
     if len(data) > limit:
         raise ValueError("File is too large")
@@ -51,7 +59,7 @@ def safe_name(name: str) -> str:
     return str(path)
 
 
-def members(path: Path) -> Iterator[tuple[str, bytes]]:
+def members(path: Path, importing: bool) -> Iterator[tuple[str, bytes]]:
     if path.is_symlink():
         raise ValueError("Refusing a symbolic link")
     if path.is_dir():
@@ -59,9 +67,9 @@ def members(path: Path) -> Iterator[tuple[str, bytes]]:
             name = safe_name(item.relative_to(path).as_posix())
             if item.is_symlink():
                 raise ValueError("Theme links are not allowed")
-            yield name, b"" if item.is_dir() else regular(item)
+            yield name, b"" if item.is_dir() else regular(item, importing=importing)
         return
-    raw = io.BytesIO(regular(path))
+    raw = io.BytesIO(regular(path, importing=importing))
     if zipfile.is_zipfile(raw):
         with zipfile.ZipFile(raw) as z:
             for entry in z.infolist():
@@ -89,11 +97,11 @@ def members(path: Path) -> Iterator[tuple[str, bytes]]:
                     yield name, reader.read(MAX_FILE + 1)
 
 
-def contents(path: Path) -> Files:
+def contents(path: Path, *, importing: bool = False) -> Files:
     data: Files = {}
     total = 0
     try:
-        for name, raw in members(path):
+        for name, raw in members(path, importing):
             total += len(raw)
             if (
                 name in data
@@ -103,7 +111,14 @@ def contents(path: Path) -> Files:
             ):
                 raise ValueError("Duplicate entry or theme size limit exceeded")
             data[name] = raw
-    except (tarfile.TarError, zipfile.BadZipFile, RuntimeError, EOFError) as exc:
+    except (
+        tarfile.TarError,
+        zipfile.BadZipFile,
+        RuntimeError,
+        EOFError,
+        zlib.error,
+        lzma.LZMAError,
+    ) as exc:
         raise ValueError("Invalid theme archive") from exc
     return data
 
@@ -171,7 +186,7 @@ def check_theme(data: Files) -> None:
 
 
 def theme(path: Path) -> Files:
-    files = contents(path)
+    files = contents(path, importing=True)
     roots = [n for n in files if PurePosixPath(n).name == "theme.txt"]
     if len(roots) != 1:
         raise ValueError("Choose a directory or archive with exactly one theme.txt")
@@ -214,7 +229,7 @@ def verify(path: Path, expected: str, kind: str) -> Files:
 
 def install(source: Path, local: Path, kind: str) -> str:
     if kind == "wallpaper":
-        raw = regular(source)
+        raw = regular(source, importing=True)
         data = {"wallpaper." + image(raw, True): raw}
     else:
         data = theme(source)

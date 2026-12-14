@@ -103,11 +103,27 @@ class Session:
         if (self.repo / "settings").is_symlink():
             raise ValueError("Refusing to follow a settings directory symlink")
 
+    def trusted(self) -> None:
+        """Check the checkout boundary before a system operation, including after sudo."""
+        self.writable()
+        for path in (
+            self.repo,
+            self.repo / "settings",
+            self.repo / "configuration.nix",
+            self.path,
+        ):
+            info = path.lstat()
+            if path.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o022:
+                raise ValueError(
+                    f"Use an owned, non-symlink checkout, not writable by group or others: {path}"
+                )
+
     def contract_bytes(self) -> tuple[bytes, bytes]:
         directory = self.repo / "settings"
         return regular(directory / "schema.json"), regular(directory / "themes.json")
 
     def current(self) -> None:
+        self.writable()
         if self.contract_bytes() != self.contract:
             raise ValueError(
                 "Settings definitions changed. Keep your draft and reopen Settings."

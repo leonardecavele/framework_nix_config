@@ -176,3 +176,63 @@ def test_embedded_activation_is_disabled(session: Session) -> None:
         ops.run("switch")
     with pytest.raises(ValueError, match="disabled"):
         ops.run("rollback")
+
+
+def test_push_target_cannot_silently_change(
+    session: Session, remote: Path, tmp_path: Path
+) -> None:
+    other = tmp_path / "second.git"
+    git(tmp_path, "clone", "--bare", str(remote), str(other))
+    origin = git(remote, "rev-parse", "main")
+    git(session.repo, "remote", "set-url", "--push", "origin", str(other))
+    vcs = Git(session)
+    session.edit({"desktop.gaps": 5})
+    session.save()
+    commit = vcs.commit(vcs.review(session.raw), "Adjust gaps")
+    with pytest.raises(ValueError, match="destination"):
+        vcs.push(commit)
+    assert git(other, "rev-parse", "main") == git(remote, "rev-parse", "main") == origin
+    assert vcs.pending.read_text() == commit
+
+
+def test_cancel_auth_and_recheck_after_prompt(
+    session: Session, system: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def authenticate() -> None:
+        raise ValueError("Authentication cancelled")
+
+    ops = Operations(session, authenticate)
+
+    def build(argv: list[str], cwd: Path) -> None:
+        assert argv[0] != "sudo"
+        (cwd / "result").symlink_to(system)
+
+    monkeypatch.setattr(ops, "command", build)
+    with pytest.raises(ValueError, match="cancelled"):
+        ops.run("switch")
+    assert ops.log and "cancelled" in ops.log.read_text() and not ops.verified
+    ops.authenticate = lambda: session.repo.chmod(0o777)
+    with pytest.raises(ValueError, match="writable"):
+        ops.run("boot")
+    assert not ops.verified
+
+
+def test_interrupted_child_retains_output(session: Session, tmp_path: Path) -> None:
+    ops = Operations(session, lambda: pytest.fail("unexpected sudo"))
+    ops.log = tmp_path / "interrupted.log"
+    with pytest.raises(ValueError, match="signal"):
+        ops.command(["sh", "-c", "echo running; kill -TERM $$"], tmp_path)
+    assert "running" in ops.log.read_text()
+
+
+def test_git_branch_and_external_work(session: Session, remote: Path) -> None:
+    repo = session.repo
+    (repo / "new-file").write_text("private\n")
+    (repo / "settings/schema.json").touch()
+    vcs = Git(session)
+    session.edit({"desktop.gaps": 4})
+    session.save()
+    git(repo, "checkout", "--detach", "-q")
+    with pytest.raises(ValueError, match="main"):
+        vcs.review(session.raw)
+    assert (repo / "new-file").read_text() == "private\n"
