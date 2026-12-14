@@ -149,61 +149,32 @@ local function rust(ctx, scope, file)
   end)
 end
 
--- CTest identifies executables, not source-level test macros. Resolve the owning
--- CMake target with compile_commands.json and ask when it has multiple cases.
-local function ctest(ctx, scope, file)
-  local dir = vim.env.CMAKE_BUILD_DIR or "build"
-  if not vim.startswith(dir, "/") then dir = ctx.root .. "/" .. dir end
-  assert(vim.fn.filereadable(dir .. "/CTestTestfile.cmake") == 1,
-    "Configure CMake with CTest and build the tests first")
-  local argv = { "ctest", "--test-dir", dir }
-  local list = vim.system(vim.list_extend(vim.list_slice(argv), { "--show-only=json-v1" }), { text = true }):wait(10000)
-  assert(list.code == 0, "Cannot list CTest tests")
-  local manifest, targets = vim.json.decode(list.stdout), {}
-  local db = dir .. "/compile_commands.json"
-  if vim.fn.filereadable(db) == 1 then
-    for _, entry in ipairs(vim.json.decode(table.concat(vim.fn.readfile(db), "\n"))) do
-      if entry.file == file then
-        local target = (entry.output or entry.command or ""):match("CMakeFiles/([^/]+)%.dir/")
-        if target then targets[target] = true end
-      end
+local function ensure_saved(ctx)
+  for _, info in ipairs(vim.fn.getbufinfo({ bufmodified = 1 })) do
+    if vim.bo[info.bufnr].buftype == "" and info.name ~= "" and vim.fs.relpath(ctx.root, info.name) then
+      error("Save " .. info.name .. " first", 0)
     end
   end
-  local matching, all = {}, {}
-  for _, test in ipairs(manifest.tests) do
-    local bt = manifest.backtraceGraph
-    local node = test.backtrace and bt.nodes[test.backtrace + 1]
-    if node then ctx.ctest[test.name] = { file = bt.files[node.file + 1], line = node.line or 1 } end
-    table.insert(all, test)
-    if test.command and targets[vim.fs.basename(test.command[1])] then table.insert(matching, test) end
-  end
-  assert(#all > 0, "No CTest cases registered")
-  vim.list_extend(argv, { "--output-on-failure", "--no-tests=error" })
-  if scope == "Suite" then return run(ctx, argv) end
-  local function execute(cases)
-    if scope == "Debug" then
-      local test, cwd, env = cases[1], dir, nil
-      if not test.command then return vim.notify("Build the test executable first") end
-      for _, prop in ipairs(test.properties) do
-        if prop.name == "WORKING_DIRECTORY" then cwd = prop.value end
-        if prop.name == "ENVIRONMENT" then
-          for _, setting in ipairs(prop.value) do
-            local key, value = setting:match("^([^=]+)=(.*)$")
-            env = env or {}
-            env[key] = value
-          end
-        end
-      end
-      -- Omit env unless CTest sets it. An empty Lua table encodes as [] and GDB rejects it.
-      return debug("gdb", test.command[1], vim.list_slice(test.command, 2), cwd, { env = env })
+end
+
+local function ctest(ctx, scope)
+  local adapter = require("devbook.ctest")
+  ctx.dir, ctx.root = adapter.directory(ctx.file, ctx.root)
+  ensure_saved(ctx)
+  local function select_case(result)
+    if result.code ~= 0 then error("Cannot list CTest tests: " .. result.stderr, 0) end
+    if api.nvim_get_current_win() ~= ctx.win or api.nvim_buf_get_name(0) ~= ctx.file then
+      return vim.notify("Source changed during CTest discovery. Run again.")
     end
-    local patterns = vim.tbl_map(function(t) return (t.name:gsub("([%.%+%*%?%^%$%(%)%[%]%|\\])", "\\%1")) end, cases)
-    run(ctx, vim.list_extend(argv, { "-R", "^(" .. table.concat(patterns, "|") .. ")$" }))
+    ensure_saved(ctx)
+    adapter.select(ctx, scope, vim.json.decode(result.stdout), function(argv) run(ctx, argv) end, debug)
   end
-  if #matching == 1 or (#matching > 0 and scope == "File") then return execute(matching) end
-  vim.ui.select(#matching > 0 and matching or all, {
-    prompt = "Choose CTest case", format_item = function(test) return test.name end,
-  }, function(t) if t then execute({ t }) end end)
+  M.job = vim.system({ "ctest", "--test-dir", ctx.dir, "--show-only=json-v1" },
+    { text = true, cwd = ctx.root, timeout = 60000 }, vim.schedule_wrap(function(result)
+      M.job = nil
+      local ok, err = pcall(select_case, result)
+      if not ok then vim.notify(tostring(err), vim.log.levels.WARN) end
+    end))
 end
 
 function M.start(scope)
@@ -216,25 +187,14 @@ function M.start(scope)
     rust = "Cargo.toml",
     python = { { "pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini" }, ".git" },
   })[ft]
-  local ctx = { root = project.root(markers or "CMakeLists.txt"), ctest = {} }
-  if ft == "c" or ft == "cpp" then
-    local build = vim.env.CMAKE_BUILD_DIR or "build"
-    if not vim.startswith(build, "/") then
-      for dir in vim.fs.parents(api.nvim_buf_get_name(0)) do
-        if vim.fn.filereadable(dir .. "/" .. build .. "/CTestTestfile.cmake") == 1 then
-          ctx.root = dir
-          break
-        end
-        if vim.uv.fs_stat(dir .. "/.git") then break end
-      end
-    end
-  end
-  for _, info in ipairs(vim.fn.getbufinfo({ bufmodified = 1 })) do
-    if vim.bo[info.bufnr].buftype == "" and info.name ~= "" and vim.fs.relpath(ctx.root, info.name) then
-      return vim.notify("Save " .. info.name .. " first")
-    end
-  end
-  local ok, err = pcall(adapter, ctx, scope, api.nvim_buf_get_name(0))
+  local ctx = {
+    root = project.root(markers or "CMakeLists.txt"), ctest = {},
+    file = api.nvim_buf_get_name(0), win = api.nvim_get_current_win(),
+  }
+  local ok, err = pcall(function()
+    if adapter ~= ctest then ensure_saved(ctx) end
+    adapter(ctx, scope, ctx.file)
+  end)
   if not ok then vim.notify(tostring(err), vim.log.levels.WARN) end
 end
 return M

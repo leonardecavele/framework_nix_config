@@ -34,6 +34,12 @@ local function check()
     local run = dap.run
     dap.run = function(payload) launch = payload end
     vim.cmd.TestDebug()
+    assert(tests.job, "CTest discovery blocked the editor")
+    vim.cmd.enew()
+    assert(vim.wait(40000, function() return not tests.job end))
+    assert(not launch, "Started a debugger after leaving the source file")
+    vim.cmd.edit(root .. "/main." .. ft)
+    vim.cmd.TestDebug()
     assert(vim.wait(40000, function() return launch ~= nil end), "No CTest debug configuration")
     dap.run = run
     assert(launch and launch.type == "gdb" and launch.program == root .. "/" .. program)
