@@ -4,9 +4,9 @@
 
 Depuis la racine du dépôt Git, lancer `bash tests/quality.sh`. Le script compare le Nixpkgs du shell à `nixpkgs-channel` puis utilise un `nix-shell --pure` temporaire. Pour tester une autre copie de la publication, passer `NIX_PATH=nixpkgs=/chemin/vers/nixpkgs` devant la commande. Le premier passage peut télécharger des outils. Le profil installé reste inchangé.
 
-Les fichiers Nix suivis sont contrôlés par Statix, Deadnix et nixfmt. Ajouter les nouveaux fichiers à l’index pour les inclure. ShellCheck et shfmt couvrent les scripts Bash et POSIX, migration comprise. Luacheck et StyLua couvrent la configuration Neovim et ses tests. Ruff contrôle Python et son formatage dans `tools/` et `tests/settings/`. Le contrôle refuse l’ancien nom dans les chemins et le contenu des modules, des configurations actives et des exemples. Les commandes et paramètres de formatage figurent dans [le script](../tests/quality.sh). Relire les corrections avant de les commiter séparément.
+Les fichiers Nix suivis sont contrôlés par Statix, Deadnix et nixfmt. Ajouter les nouveaux fichiers à l’index pour les inclure. ShellCheck et shfmt couvrent les scripts Bash et POSIX, migration comprise. Luacheck et StyLua couvrent la configuration Neovim et ses tests. Ruff contrôle Python et son formatage dans `tools/` et `tests/settings/`. BasedPyright vérifie les erreurs de type de l’application avec l’interpréteur Textual et Pillow du shell temporaire. Le contrôle refuse l’ancien nom dans les chemins et le contenu des modules, des configurations actives et des exemples. Les commandes et paramètres de formatage figurent dans [le script](../tests/quality.sh). Relire les corrections avant de les commiter séparément.
 
-Le [rapport du 14 décembre](engineering-audit.md) précise les révisions et le matériel simulé. Les essais datés ci-dessous conservent leurs résultats historiques.
+L’[audit de Framework Settings](framework-settings-audit.md) distingue les résultats actuels, essais en VM et contrôles sur matériel nécessaires. Le [rapport du 14 décembre](engineering-audit.md) précise les révisions et le matériel simulé. Les essais datés ci-dessous conservent leurs résultats historiques.
 
 ## Framework Settings
 
@@ -21,7 +21,7 @@ bash tests/fresh-install.sh ./result
 ./result/sw/bin/framework-settings --repo "$PWD" --read-only
 ```
 
-`tests/settings.sh` utilise un shell temporaire avec pytest, pytest-asyncio, Textual, Pillow et Git. `tests/settings-generated.sh` construit les modèles natifs sur une copie avec des valeurs différentes puis exige le refus d’un délai invalide et d’un raccourci ambigu. Le test de profil ouvre aussi les deux commandes Neovim dans un vrai pseudo-terminal avec un buffer modifié. Cette dernière étape exige un utilisateur non privilégié.
+`tests/settings.sh` utilise un shell temporaire avec pytest, pytest-asyncio, Textual, Pillow et Git. `tests/settings-generated.sh` construit les modèles natifs sur une copie avec des valeurs différentes puis exige le refus d’un délai invalide, d’un raccourci ambigu et d’un lien à la place du fichier de préférences. Le test de profil ouvre les sections Neovim, masque un terminal modifiable puis recherche `rename` avec `:Settings! keybindings` dans un vrai pseudo-terminal avec un buffer modifié. Cette dernière étape exige un utilisateur non privilégié.
 
 ### Résultats du 14 décembre 2026
 

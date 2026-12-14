@@ -19,7 +19,7 @@ Un poste, un point d’entrée et une version stable de NixOS. Depuis [configura
 | `modules/terminal.nix` | Outils en ligne de commande et Bash. Nix substitue les chemins de Git et fzf dans `config/bash/interactive.bash`. |
 | `modules/development.nix` | Git, compilateurs, outils Rust, sources de la bibliothèque standard et Docker à la demande. Les dépendances propres au projet restent dans son shell. |
 | `modules/editor.nix` | Wrapper Neovim, plugins, parseurs, serveurs, formateurs, Codex et Python privé de debugpy. Dépend des outils de développement et du presse-papiers Wayland. |
-| `examples/`, `tests/`, `docs/` | Projets minimaux et leurs shells, contrôles sur des copies jetables, guides et [résultats d’audit](engineering-audit.md). |
+| `examples/`, `tests/`, `docs/` | Projets minimaux et leurs shells, contrôles sur des copies jetables, guides et [résultats d’audit](framework-settings-audit.md). |
 
 ## Préférences et dépendances
 
@@ -31,11 +31,13 @@ Dans [framework_settings](../tools/framework-settings/framework_settings), les d
 |---|---|
 | `model.py`, `bindings.py`, `resources.py` | Lecture et migration du contrat, contrôle des valeurs et conflits, validation et copie des ressources. |
 | `render.py`, `themes.py` | Construction Nix avec Python et Pillow. Développent les marqueurs explicites des modèles ou sélectionnent les fichiers amont. Aucun accès à la session utilisateur. |
-| `storage.py` | Une session possède l’instantané initial, les données enregistrées, le brouillon et les valeurs actives. Verrou du répertoire, comparaison du fichier et du contrat, écriture temporaire, synchronisation et remplacement atomique. |
+| `storage.py` | Une session possède l’instantané initial, les données enregistrées, le brouillon et deux instantanés distincts, système actif et profil de démarrage. Verrou du répertoire, comparaison du fichier et du contrat, écriture temporaire, synchronisation et remplacement atomique. |
 | `operations.py`, `vcs.py` | Commandes avec listes d’arguments, vérification du profil, journaux privés ou historique et publication Git limitée au fichier vérifié. |
 | `cli.py`, `ui.py`, `dialogs.py` | Entrées CLI, navigation, dialogues et confirmations Textual. Les opérations longues remontent leur résultat à l’interface. |
 
 Les paquets proviennent de Nixpkgs. Le rendu de construction partage la validation Python avec l’éditeur de préférences, sans importer Textual. Ni le bureau, ni la connexion, ni GRUB ne lancent le gestionnaire. Le répertoire XDG d’état garde les brouillons, journaux et la référence d’envoi en attente. Git conserve les anciennes préférences. La génération porte `/etc/framework/settings.json`, et `/etc/framework/repository` désigne le clone.
+
+Un changement de génération ne demande aucune migration des préférences. `Session.refresh_active()` relit les deux cibles au lancement et lors de la comparaison ou d’une opération. Les changements de schéma passent par `Schema.load()` et la vérification Nix dans `preferences.nix`. Le rendu reste utilisable sans lancer l’interface. Les modèles versionnés, la sélection d’assets et les sources de Neovim entrent séparément dans le store.
 
 ### Étendre sans dupliquer les valeurs
 
@@ -43,6 +45,8 @@ Les paquets proviennent de Nixpkgs. Le rendu de construction partage la validati
 - **Section** — Ajouter son identifiant anglais à `sections` et ses champs avec le même préfixe. La barre latérale et `--section` suivent le schéma. Regrouper les actions clavier par `app`, `category` et `mode`. Pour un nouveau type ou une migration, faire évoluer ensemble le lecteur Nix, le modèle, le dialogue et les tests des versions acceptées et refusées.
 - **Application** — Déclarer ses actions et leurs modes. Pour un vocabulaire différent, compléter `normalize`, `recorded`, `render` et les contextes de conflit dans `bindings.py`. Raccorder le modèle à `modules/settings.nix` et à son module de déploiement. Tester les alternatives et la suppression. Les raccourcis purement natifs portent `native`.
 - **Thème GRUB** — Examiner la source et sa licence, vérifier les octets et le SHA-256, renseigner version, auteur, aperçu, notes et archive dans `themes.json`. Réutiliser la variante `default` si possible. Limiter les particularités d’arborescence à `themes.py` et la sélection à `grub-theme.nix`. Tester le menu UEFI à deux et trois entrées, les générations et les modes réduits avant tout déploiement. Aucun script d’installation tiers.
+- **Défaut ou contrainte** — Modifier le schéma et tester valeur omise, valeur explicite, bornes et erreur. Une préférence enregistrée égale à l’ancien défaut peut ne plus figurer dans le JSON. Pour un contrôle transversal, compléter `Schema.issues()` et vérifier le rendu avec `tests/settings-generated.sh`.
+- **Fond** — Pour un usage personnel, importer une image et sauvegarder sa copie locale. Pour modifier le défaut public, contrôler les droits, la source et le hash dans `session.nix`, puis vérifier le rendu de `swaylock` et le chargement par `awww`.
 - **Retrait** — Migrer les clés enregistrées avant de retirer le consommateur et la définition. Une clé inconnue doit échouer explicitement. Les [contrôles](verification.md#framework-settings) couvrent le contrat, le rendu et le profil.
 
 ## De Git à la session
@@ -59,7 +63,7 @@ Les noms suivants se trouvent dans `config/nvim/lua/framework/`. Le chargement c
 
 | Point d’entrée | Flux et durée de vie |
 |---|---|
-| `keys.lua` | Applique les touches du schéma et les alias des touches de fonction transmis par Zellij. `:Settings` ouvre la même commande que le terminal. |
+| `keys.lua` | Applique les touches du schéma et les alias des touches de fonction transmis par Zellij. `:Settings` ouvre la même commande que le terminal. `terminal.lua` distingue les arguments de consultation et d’édition dans chaque onglet. |
 | `init.lua`, `workspace.lua` | Apparence, recherches fzf-lua, commandes et raccourcis des panneaux. Les panneaux coûteux se chargent à l’ouverture. `shortcuts.lua` interroge les mappings actifs et complète les commandes natives et locales aux plugins. |
 | `project.lua`, `buffers.lua` | La dernière fenêtre source et le dernier fichier appartiennent à l’onglet Vim. Les panneaux utilisent ce contexte. La barre représente les buffers de fichiers, indépendamment des onglets. |
 | `tree.lua`, `terminal.lua` | Neo-tree délègue les opérations au plugin et les références aux serveurs compatibles. Le shell, Lazygit et Codex ont chacun un terminal par onglet et racine. Masquer conserve le processus. Sa sortie libère la référence. |

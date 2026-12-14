@@ -1,5 +1,7 @@
 # Audit technique du 14 décembre 2026
 
+Pour la révision avec Framework Settings, voir la [seconde campagne de vérification](framework-settings-audit.md). Les mesures de ce rapport concernent les révisions citées ci-dessous.
+
 Les chemins et identifiants sont donnés sous leur [nom actuel](migration.md#renommage-du-poste). Les commits, mesures et numéros de ligne restent ceux de l’audit.
 
 ## Bilan

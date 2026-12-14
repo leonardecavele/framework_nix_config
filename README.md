@@ -13,12 +13,13 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 | Passer de JetBrains à Neovim, travailler et déboguer | [Développement](docs/development.md) |
 | Savoir ce qui a été testé et vérifier la VM | [Vérification et dépannage](docs/verification.md) |
 | Comprendre les modules et modifier la configuration | [Architecture](docs/architecture.md) |
+| Suivre les exigences, les scénarios A à I et les limites matérielles | [Audit de Framework Settings et du poste](docs/framework-settings-audit.md) |
 | Examiner les défauts, mesures et tests du 14 décembre | [Audit de maintenance](docs/engineering-audit.md) et [historique](docs/audit.md) |
 | Préparer le Framework, le dual boot et le NAS | [Migration matérielle](docs/migration.md) |
 
 ## Dès la première connexion
 
-Lancer `framework-settings` depuis un terminal, ou `framework-settings --read-only` pour consulter les réglages. `F3` ouvre les actions, `F2` enregistre et `F8` construit sans activation. Dans Neovim, `:Settings` ouvre les préférences et `:Settings keybindings` ses raccourcis. Le [guide](docs/settings.md) décrit le déploiement, la publication Git et le secours depuis un TTY. Les exemples ci-dessous utilisent les valeurs par défaut.
+Lancer `framework-settings` depuis un terminal, ou `framework-settings --read-only` pour consulter les réglages. `F3` ouvre les actions, `F2` enregistre et `F8` construit sans activation. Dans Neovim, `:Settings` ouvre les préférences et `:Settings keybindings` ses raccourcis. Pour consulter sans modifier, utiliser `:Settings!` ou `:Settings! keybindings`. Le [guide](docs/settings.md) décrit le déploiement, la publication Git et le secours depuis un TTY. Les exemples ci-dessous utilisent les valeurs par défaut.
 
 Le système fournit GCC, Clang, Make, CMake, Bear, pkg-config, Python et la chaîne Rust complète. Neovim charge les extensions, les parseurs, les serveurs de langage et les adaptateurs de débogage depuis le store Nix. Ouvrir un fichier avec `nvim` suffit. Aucun gestionnaire de plugins, téléchargement de compilateur ou paquet Python global à installer.
 

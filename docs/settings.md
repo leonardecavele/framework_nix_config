@@ -11,7 +11,7 @@ framework-settings --section keybindings --app neovim
 framework-settings --section keybindings --app sway
 ```
 
-Dans Neovim, `:Settings` et `:Settings keybindings` ouvrent les deux pages de l’éditeur dans un terminal temporaire. `:Shortcuts` décrit les touches de la session en cours. L’activation immédiate et le retour arrière sont désactivés dans le terminal intégré.
+Dans Neovim, `:Settings` et `:Settings keybindings` ouvrent les deux pages de l’éditeur dans un terminal temporaire. Pour consulter, utiliser `:Settings!` ou `:Settings! keybindings`. Ces terminaux restent séparés d’une édition masquée. `:Shortcuts` décrit les touches de la session en cours. L’activation immédiate et le retour arrière sont désactivés dans le terminal intégré.
 
 La commande choisit dans l’ordre `--repo /chemin/du/clone`, `FRAMEWORK_SETTINGS_REPO`, le chemin inscrit dans `/etc/framework/repository`, puis `~/framework_nix_config`. Si le clone a déménagé, indiquer son chemin et vérifier aussi l’import dans `/etc/nixos/configuration.nix`. Utiliser uniquement un clone de confiance. La construction évalue tout le code Nix du poste, y compris les changements locaux hors des préférences.
 
@@ -28,7 +28,9 @@ Par exemple, pour espacer les fenêtres, ouvrir **Desktop**, sélectionner **Inn
 
 Le détail compare la valeur choisie et sa valeur par défaut. `*` signale une modification non enregistrée, `+` un écart enregistré avec la génération active, `!` une remarque de validation. Sans instantané compatible, l’état actif est inconnu. Une fenêtre déjà ouverte peut conserver ses anciens réglages après un changement de génération. Les fichiers XDG personnels restent prioritaires sur les liens gérés.
 
-Un avertissement explique le risque et permet de continuer après relecture. Une erreur bloque l’enregistrement et le déploiement. **Reset one setting**, **Reset section** et **Reset all** présentent les différences avant de restaurer les défauts dans le brouillon. **Discard unsaved changes** revient aux préférences enregistrées. Aucun de ces choix ne lance une construction.
+**Profile differs** signale que le profil système pointe ailleurs que `/run/current-system`. **Profile** indique sa valeur pour le réglage choisi. Ouvrir **F3 → Changes and validation** pour actualiser les instantanés, vérifier la cible et comparer le brouillon. Une autre génération peut avoir les mêmes préférences. La sélection faite dans GRUB ou le firmware reste déterminante. L’absence de l’indication ne garantit rien si les liens sont indisponibles.
+
+Un avertissement explique le risque et permet de continuer après relecture. Une erreur bloque l’enregistrement et le déploiement. **Reset one setting**, **Reset section** et **Reset all** présentent les différences avant de restaurer les défauts dans le brouillon. Dans les résultats de recherche, **Reset section** cible la section du réglage sélectionné. **Discard unsaved changes** revient aux préférences enregistrées. Aucun de ces choix ne lance une construction.
 
 ## Périmètre
 
@@ -61,7 +63,11 @@ Les comptes, secrets, connexions Navidrome, profils du navigateur, partitions, r
 
 Le point d’entrée habituel est `/etc/nixos/configuration.nix` quand il correspond au dépôt installé. Pour un autre clone, l’outil utilise son `configuration.nix` et son fichier matériel. Relire le chemin affiché avant confirmation. La demande sudo arrive après la construction, pour la seule opération privilégiée. Une action combinée effectue une construction. Une nouvelle demande séparée réévalue le dépôt et bénéficie du cache Nix.
 
+Travailler avec un clone personnel. L’application vérifie le propriétaire, le type et les droits en écriture du répertoire, de `settings/`, de `configuration.nix` et de `settings/preferences.json`, y compris après authentification. Éviter les droits en écriture pour le groupe ou les autres. Ce contrôle ne certifie ni les modules importés ni les hooks Git. Relire le code Nix du dépôt et de son point d’entrée avant de lui accorder les privilèges du système. Ne jamais lancer l’interface avec sudo.
+
 Après succès, relire le diff, corriger si besoin le titre de commit en anglais et confirmer **Commit and push**. Seul le fichier de préférences vérifié est accepté sur `main`. Le fichier doit avoir été propre à l’ouverture et ne pas avoir de changement déjà indexé. Les autres fichiers, même indexés, restent en place. Git utilise l’identité et les accès déjà configurés. Si le fichier était déjà modifié, le traiter séparément après examen.
+
+Avant publication, vérifier les URL de `origin` en local. L’outil exige une adresse unique identique pour la lecture et l’envoi. Une adresse d’envoi distincte ou multiple nécessite de publier manuellement après vérification. Garder les identifiants hors des URL.
 
 L’édition fonctionne hors ligne. Une construction peut avoir besoin de téléchargements. Un échec de publication conserve le commit local. **Retry pending push** vérifie que le commit est encore en tête et que `origin/main` correspond à son parent, ou reconnaît un envoi déjà reçu. Une divergence requiert une réconciliation manuelle. L’application n’effectue ni fusion, ni rebase, ni envoi forcé.
 
@@ -85,7 +91,7 @@ Le [catalogue](../settings/themes.json) précise versions, archives, empreintes 
 
 Dans **Actions**, importer un PNG ou JPEG non animé (320×200 minimum, 24 mégapixels maximum), un dossier de thème, un ZIP ou un TAR pris en charge. Le sélecteur accepte un chemin local. Limites de 24 Mio par fichier ou archive, 48 Mio décompressés et 512 entrées. Un thème doit contenir un unique `theme.txt` de 64 Kio au plus, un `boot_menu` et ses ressources locales PNG, JPEG ou PF2. Les liens, chemins sortants et fichiers spéciaux sont refusés. Aucun installateur importé n’est lancé. Le contrôle structurel ne garantit pas la compatibilité avec tous les parseurs GRUB.
 
-Utiliser des sources de confiance et des images sans données privées, métadonnées comprises. Les ressources sélectionnées seront lisibles dans le store. La copie gérée dans `settings/local/local-<SHA256>/` reste hors Git, même après réinitialisation. Seul son identifiant peut apparaître dans les préférences publiées. **Sauvegarder cette copie séparément** et la restaurer sur chaque machine avant de construire, ou revenir à une ressource intégrée. L’export portable remplace les références locales par les défauts. Il ne remplace jamais un fichier existant. Avant toute redistribution manuelle, examiner licence, taille et contenu.
+Les imports refusent notamment les liens symboliques, les liens physiques multiples et les fichiers spéciaux. Nix peut dédupliquer les fichiers déjà validés dans son store. Utiliser des sources de confiance et des images sans données privées, métadonnées comprises. Les ressources sélectionnées seront lisibles dans le store. La copie gérée dans `settings/local/local-<SHA256>/` reste hors Git, même après réinitialisation. Seul son identifiant peut apparaître dans les préférences publiées. **Sauvegarder cette copie séparément** et la restaurer sur chaque machine avant de construire, ou revenir à une ressource intégrée. L’export portable remplace les références locales par les défauts. Il ne remplace jamais un fichier existant. Avant toute redistribution manuelle, examiner licence, taille et contenu.
 
 ## Édition manuelle et secours
 

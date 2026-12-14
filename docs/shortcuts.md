@@ -6,7 +6,9 @@
 
 Les tableaux de ce guide indiquent les défauts. `framework-settings --section keybindings` affiche les raccourcis enregistrés, les valeurs de la génération active et leurs éventuelles différences. Ajouter `--app sway` ou `--app neovim` pour cibler une application. `--read-only` limite à la consultation. Dans Neovim, `:Settings` ouvre la section de l’éditeur, `:Settings keybindings` édite ses touches et `:Shortcuts` interroge les mappings effectivement chargés, y compris ceux du buffer.
 
-Utiliser `/` pour chercher un nom ou une combinaison, `F4` pour filtrer et `Entrée` pour ouvrir une action. **Record** remplace la combinaison, **Add key** ajoute une alternative. La saisie accepte jusqu’à six touches ou séquences séparées par des virgules. Vider une action facultative la désactive. `F3` → **Reset one setting** rétablit la valeur déclarée. Pour enregistrer, construire et appliquer, suivre [le guide](settings.md).
+Pour consulter dans Neovim, taper `:Settings! keybindings`. Avec `:Settings!`, la consultation s’ouvre sur les préférences de l’éditeur. `Échap` ferme un dialogue ou quitte la recherche, `q` ferme le panneau depuis la liste. Une consultation ne demande aucune construction.
+
+Utiliser `/` ou `Ctrl+f` pour chercher un nom ou une combinaison, `F4` pour filtrer et `Entrée` pour ouvrir une action. **Record** remplace la combinaison, **Add key** ajoute une alternative. Le terminal peut intercepter une combinaison avant l’enregistrement. Vérifier la casse, en particulier `g` et `G` dans Vim. Saisir les combinaisons avec `Super` dans la section Sway. La saisie accepte jusqu’à six touches ou séquences séparées par des virgules. Vider une action facultative la désactive. `F3` → **Reset one setting** rétablit la valeur déclarée. Pour enregistrer, construire et appliquer, suivre [le guide](settings.md).
 
 | Application | Exemple de saisie |
 |---|---|

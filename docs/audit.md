@@ -1,5 +1,7 @@
 # Audit technique
 
+Voir aussi l’[audit de Framework Settings et du poste](framework-settings-audit.md) pour les résultats récents et les limites des essais matériels.
+
 Les chemins et identifiants ci-dessous suivent le [renommage du poste](migration.md#renommage-du-poste) pour faciliter la reproduction. Les mesures restent celles des révisions indiquées.
 
 [Complément du 13 décembre 2026 sur le terminal, Neovim et Codex](#environnement-de-développement-du-13-décembre-2026)

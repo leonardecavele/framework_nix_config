@@ -12,6 +12,12 @@ Vérifier `hostname` et `readlink "${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty
 
 **Retour à une génération antérieure au renommage.** Son script de connexion ne connaît pas les nouveaux liens. Après son démarrage, depuis le clone à jour et sous le compte `leona`, lancer `bash migrations/rename-links.bash --rollback` sans sudo. Rouvrir la session. Le script vérifie la présence de l’ancien thème système avant de rétablir les liens. Un prochain démarrage sur la nouvelle génération réappliquera la migration.
 
+## Retrouver les préférences après un transfert
+
+Utiliser un clone personnel sous le compte qui lancera les constructions. Examiner les propriétaires et modes de `configuration.nix`, de `settings/` et de ses trois JSON. Garder de vrais fichiers JSON dans le clone. Les liens XDG gérés dans le répertoire personnel sont distincts et se recréent à la connexion. Copier séparément les dossiers `settings/local/local-…` utilisés, ou rétablir les ressources publiques dans le fichier de préférences avant de construire. Les fonds privés ne voyagent pas avec Git.
+
+Si un profil a été préparé par `boot`, comparer `readlink -f /run/current-system` et `readlink -f /nix/var/nix/profiles/system` avant tout retour arrière. Consulter [la procédure de secours](settings.md#édition-manuelle-et-secours). Une différence entre ces liens ne signifie pas que le système actif a changé.
+
 ## Avant de toucher au SSD
 
 Sur le Framework, relever le modèle exact, l'architecture du processeur, le GPU et la version du firmware. Depuis Windows, ouvrir Informations système (`msinfo32`) pour le modèle, le mode BIOS et l'état de Secure Boot. Dans PowerShell administrateur, ces lectures donnent l'inventaire à examiner ensemble avant tout changement.
