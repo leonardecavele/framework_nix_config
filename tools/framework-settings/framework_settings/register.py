@@ -41,7 +41,7 @@ CATEGORIES = {
         "Toolchains, language servers and Docker",
         "development.lsp",
     ),
-    "system": ("System", "Maintenance, logs and recovery", "system.gc"),
+    "system": ("Maintenance", "Maintenance, logs and recovery", "system.gc"),
 }
 
 

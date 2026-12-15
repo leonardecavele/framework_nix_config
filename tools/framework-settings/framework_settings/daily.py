@@ -33,6 +33,7 @@ PAGES = {
         "accounts": "Accounts & Connections",
         "usb": "Removable USB drives",
         "backups": "Backups",
+        "maintenance": "Maintenance",
         "projects": "Projects",
         "media": "Clipboard & capture",
         "config": "Framework Config",
@@ -50,6 +51,13 @@ PAGES = {
         "usb": "Removable USB drives",
         "accounts": "Accounts & Connections",
         "config": "Desktop preferences",
+    },
+    "maintenance": {
+        "report": "System, services & free space",
+        "generations": "Protected generations & cleanup preview",
+        "caches": "Measure caches",
+        "updates": "Check stable updates",
+        "config": "Maintenance policies, build & rollback",
     },
     "backups": {
         "coverage": "Status & covered folders",
@@ -78,6 +86,7 @@ PAGES = {
     },
 }
 TITLES = {
+    "maintenance": "Maintenance",
     "backups": "Backups",
     "media": "Clipboard & capture",
     "home": "Framework Settings",
@@ -85,6 +94,7 @@ TITLES = {
     "accounts": "Accounts & Connections",
 }
 LINKS = {
+    "maintenance": "system",
     "backups": "system",
     "media": "applications",
     "home": "overview",
@@ -276,7 +286,12 @@ class Panel(Controls):
                 self.status()
 
     async def perform(self, key: str) -> None:
-        if self.page == "backups" or key in ("smb", "test", "forget"):
+        if self.page == "maintenance":
+            from .maintenance import details
+
+            result = await asyncio.to_thread(details, key)
+            await self.review(PAGES["maintenance"][key], result)
+        elif self.page == "backups" or key in ("smb", "test", "forget"):
             from .backup_ui import handle
 
             await handle(self, key)

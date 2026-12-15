@@ -136,6 +136,34 @@ class DeploymentApp(App[None]):
             elif action == "update":
                 body += (s.repo / "nixpkgs-channel").read_text()
         if action in ("switch", "boot", "build"):
+            if (
+                action != "build"
+                and s.values["system.retention"]
+                and (
+                    not s.active
+                    or any(
+                        s.values[k] != s.active.get(k)
+                        for k in ("system.retention", "system.keep", "system.rescue")
+                    )
+                )
+            ):
+                from .maintenance import preview
+
+                try:
+                    candidates = await asyncio.to_thread(preview, s.values)
+                except (ValueError, OSError):
+                    if not await self.review(
+                        "Check protected generations",
+                        "Reading GRUB requires administrator access. This preview cannot delete generations.",
+                        "Read menu",
+                    ):
+                        return
+                    self.authenticate()
+                    candidates = await asyncio.to_thread(preview, s.values, True)
+                body += (
+                    "\n\nWeekly retention   /   current profile before rebuild\n"
+                    + candidates
+                )
             body += f"\n\nFull NixOS configuration   {self.ops.entry()}\nReview other changes in this trusted checkout before authenticating."
         primary = (
             "Save & Apply" if automatic and action != "save" else OPERATIONS[action]
