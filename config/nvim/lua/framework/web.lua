@@ -37,16 +37,13 @@ function M.scripts(file)
   local configs = {}
   for _, name in ipairs(vim.fn.sort(vim.tbl_keys(manifest.scripts))) do
     if name:match("^[%w_][%w_.:-]*$") then
-      table.insert(
-        configs,
-        {
-          name = manager .. " run " .. name,
-          type = "script",
-          program = vim.fn.exepath(manager),
-          args = { "run", name },
-          cwd = root,
-        }
-      )
+      table.insert(configs, {
+        name = manager .. " run " .. name,
+        type = "script",
+        program = vim.fn.exepath(manager),
+        args = { "run", name },
+        cwd = root,
+      })
     end
   end
   return configs
