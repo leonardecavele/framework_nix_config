@@ -7,227 +7,192 @@ from typing import ClassVar
 
 from rich.text import Text
 from textual import events, work
-from textual.app import App, ComposeResult
+from textual.app import ComposeResult
 from textual.binding import BindingType
-from textual.containers import Horizontal, Vertical
-from textual.widgets import Button, Input, Label, OptionList, Static
+from textual.containers import Horizontal, HorizontalScroll
+from textual.widgets import Button, Input, OptionList, Static
 from textual.widgets.option_list import Option
 
-from . import resources
-from .dialogs import Edit, List, Menu, Picker, Progress, Review
+from . import register, resources
+from .deployment import OPERATIONS, WARNINGS, DeploymentApp, summary
+from .dialogs import Edit, List, Menu, Picker
 from .model import Values, changes, display
-from .operations import Operations, info
+from .operations import info
 from .storage import LIMIT, Session
-from .vcs import Git
-
-OPERATIONS = {
-    "save": "Save",
-    "build": "Build only",
-    "switch": "Build & Apply",
-    "boot": "Apply on next boot",
-    "rollback": "Roll back the system",
-    "update": "Sync pinned Nixpkgs channel",
-}
-WARNINGS = {
-    "switch": "Live activation can end Sway, Kitty, Zellij and Neovim. Prefer next boot for desktop changes.",
-    "boot": "Updates the boot menu and system profile. Leaves the running session in place.",
-    "build": "Save and build in a temporary directory. No activation.",
-    "save": "Save preferences to the clone without building.",
-    "rollback": "Switch to the previous system profile now. The session may close. Preferences on disk stay unchanged.",
-    "update": "Replace the root nixos channel subscription with the exact repository pin and refresh it. No upgrade or activation.",
-}
+from .themes_ui import THEME, ThemePicker
 
 
-def summary(old: Values, new: Values) -> str:
-    return (
-        "\n".join(
-            f"{key}    {display(old.get(key, '?'))}  →  {display(v)}"
-            for key, v in changes(old, new).items()
-        )
-        or "No differences"
-    )
-
-
-class Settings(App[None]):
+class Settings(DeploymentApp):
     TITLE = "Framework Settings"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[BindingType]] = [
         ("ctrl+f,slash", "search", "Search"),
-        ("f2", "execute('save')", "Save"),
+        ("f2", "execute('apply')", "Save & Apply"),
         ("f3", "execute('menu')", "Actions"),
         ("f4", "execute('filter')", "Filter"),
         ("f6", "execute('preview')", "Preview"),
         ("f8", "execute('build')", "Build"),
-        ("escape", "leave_search", "Back"),
+        ("escape,h,left", "go_back", "Back"),
+        ("space", "toggle_value", "Toggle"),
+        ("question_mark", "execute('help')", "Help"),
         ("q", "quit", "Quit"),
     ]
-    CSS = """
-    Screen {background: #f5f6fa; color: #233347;}
-    #top {height: 2; padding: 0 2; background: #e5eaf2; color: #18395d; text-style: bold; content-align: left middle;}
-    #main {height: 1fr;}
-    #nav {width: 21; background: #eef1f6; padding: 0 1;}
-    #content {padding: 0 1; background: white;}
-    #search {height: 3; margin: 0; background: #f5f7fb;}
-    #crumb {height: 1; margin: 0 1; color: #254977; text-style: bold;}
-    #rows {height: 1fr; background: white; padding: 0 1;}
-    OptionList {border: none; color: #25364a; background: white; padding: 0;}
-    OptionList:focus {border: none;}
-    OptionList > .option-list--option-highlighted {background: #d7e5f6; color: #17345a; text-style: bold;}
-    OptionList:focus > .option-list--option-highlighted {background: #25578e; color: #ffffff;}
-    OptionList > .option-list--option-hover {background: #e3edf8; color: #18395d;}
-    #detail {height: 5; padding: 0 1; background: #edf2f9; color: #243f60;}
-    #status {height: 1; padding-left: 1; color: #6a3b15; background: #fff3dc;}
-    #bar, .buttons {height: 1; background: #e4e9f2;}
-    Button {min-width: 7; margin-right: 1; color: #17375e;}
-    Button.-primary {background: #25578e; color: white;}
-    Button:focus {text-style: bold underline;}
-    ModalScreen {align: center middle; background: #102847 35%;}
-    .dialog {width: 82; max-width: 96%; height: auto; max-height: 96%; padding: 1 2; background: white; border: solid #6686af; overflow-y: auto;}
-    .heading {height: auto; color: #194879; text-style: bold; margin-bottom: 1;}
-    .buttons {margin-top: 1; background: white; height: auto;}
-    Menu .dialog, Picker .dialog, Review .dialog {height: 86%;}
-    #review {height: 1fr;}
-    #themeinfo {height: auto; margin: 1 0; color: #254977;}
-    #problem {color: #972e29; height: auto;}
-    .compact #nav {width: 15; padding: 0;}
-    .compact #top {height: 1; padding: 0 1;}
-    .compact #content {padding: 0;}
-    .compact #detail {height: 4; overflow-y: auto;}
-    .tiny #bar #preview, .tiny #bar #reset {display: none;}
-    .tiny #status {height: auto; max-height: 2;}
-    .compact #bar Button {min-width: 5; margin: 0;}
-    """
+    CSS_PATH = "settings.tcss"
 
     def __init__(
         self,
         session: Session,
-        section: str = "general",
+        section: str = "overview",
         app: str = "",
         embedded: bool = False,
     ):
-        super().__init__()
+        super().__init__(session, embedded)
         self.theme = "textual-light"
         self.animation_level = "none"
-        self.s = session
-        self.schema = session.schema
         self.section = section
         self.app_filter = app
         self.category = ""
         self.modified = False
         self.advanced = False
-        self.git = Git(session)
-        self.ops = Operations(
-            session, lambda: self.call_from_thread(self.authenticate), embedded
-        )
         self.busy = False
         self.rows: list[str] = []
-        self.issues = self.schema.issues(session.values)
-        self.banner = (
-            "Read only"
-            if session.readonly
-            else "Enter to edit    / Search    F4 Filters    F6 Preview    q Quit"
-        )
+        self.sections = [
+            k
+            for k in dict.fromkeys([*register.CATEGORIES, *self.schema.sections])
+            if k in self.schema.sections
+        ]
 
     def compose(self) -> ComposeResult:
         yield Static("Framework Settings", id="top", markup=False)
-        with Horizontal(id="main"):
-            yield List(
-                *(Option(x.title(), id=x) for x in self.schema.sections), id="nav"
-            )
-            with Vertical(id="content"):
-                yield Input(
-                    placeholder="Search all settings and shortcuts   /", id="search"
+        with HorizontalScroll(id="nav", can_focus=False):
+            for section in ["overview", *self.sections[:6], "more"]:
+                yield Button(register.name(section), id="tab-" + section, compact=True)
+        with Horizontal(id="heading"):
+            yield Static("", id="crumb", markup=False)
+            yield Input(placeholder="/   Find any setting", id="search")
+        yield Static("", id="legend", classes="legend", markup=False)
+        yield List(id="rows", markup=False)
+        yield Static("", id="detail", markup=False)
+        yield Static("", id="status", markup=False)
+        with HorizontalScroll(id="bar", can_focus=False):
+            if not self.s.readonly:
+                yield Button(
+                    "Save & Apply F2", id="save", variant="primary", compact=True
                 )
-                yield Label("", id="crumb", markup=False)
-                yield List(id="rows", markup=False)
-                yield Static("", id="detail", markup=False)
-        yield Static(self.banner, id="status", markup=False)
-        with Horizontal(id="bar"):
-            yield Button("Actions F3", id="menu", variant="primary", compact=True)
+            yield Button("Actions F3", id="menu", compact=True)
             yield Button("Filter F4", id="filter", compact=True)
-            yield Button("Preview", id="preview", compact=True)
+            yield Button("Preview F6", id="preview", compact=True)
             if not self.s.readonly:
                 yield Button("Reset", id="reset", compact=True)
-                yield Button("Save F2", id="save", compact=True)
                 yield Button("Build F8", id="build", compact=True)
+            yield Button("Help ?", id="help", compact=True)
             yield Button("Quit", id="quit", compact=True)
 
     def on_mount(self) -> None:
-        self.query_one("#nav", List).highlighted = self.schema.sections.index(
-            self.section
+        self.set_class(
+            (self.s.active or self.s.saved)["appearance.paper"] == "latte", "latte"
         )
         self.populate()
         self.query_one("#rows").focus()
-        if self.s.drafts() and not self.s.readonly:
+        self.hint()
+        if self.s.unverified:
             self.notice(
-                "A recovery draft exists. Open Actions → Recover draft to inspect it."
+                "Last application unverified. F3 logs   ·   F2 review and retry"
+            )
+        elif self.s.drafts() and not self.s.readonly:
+            self.notice(
+                "Recovery draft available. Open Actions → Recover draft to inspect it."
             )
 
     def on_resize(self, event: events.Resize) -> None:
-        self.set_class(event.size.width < 70, "tiny")
-        self.set_class(event.size.width < 78 or event.size.height < 22, "compact")
+        self.set_class(event.size.width < 56, "short")
+        self.set_class(event.size.width < 76, "tiny")
+        self.set_class(event.size.width < 105 or event.size.height < 30, "compact")
         if self.is_mounted and self.query("#rows"):
             self.call_after_refresh(self.populate)
 
-    def notice(self, message: str) -> None:
-        self.query_one("#status", Static).update(message)
+    def hint(self) -> None:
+        self.notice(
+            "j k  Move    Enter  Open    /  Find    Esc  Back    ?  Help    q  Quit"
+        )
 
     def populate(self, prefer: str = "") -> None:
         rows = self.query_one("#rows", List)
         old = prefer or self.selected()
         query = self.query_one("#search", Input).value.strip()
-        self.rows = self.schema.select(
-            self.s.values,
-            self.section,
-            query,
-            self.app_filter,
-            self.category,
-            self.modified,
-            self.advanced,
-        )
-        s = self.s
-        unsaved = changes(s.saved, s.values)
-        pending = changes(s.active, s.saved) if s.active is not None else {}
-        applied = (
-            f"{len(pending)} pending" if s.active is not None else "active unknown"
-        )
+        overview = self.section == "overview" and not query
+        shortcuts = self.section == "keybindings" and not query
+        title = "Framework Settings"
+        status = register.status(self.s)
+        width = max(28, self.size.width - (2 if self.has_class("compact") else 8))
+        if width > 86:
+            title += (
+                "     "
+                + str((self.s.active or self.s.saved)["general.hostname"])
+                + "  /  NixOS"
+            )
         self.query_one("#top", Static).update(
-            ("Settings" if self.has_class("compact") else "Framework Settings")
-            + f" · {len(unsaved)} unsaved · {applied}"
-            + (" · Profile differs" if s.profile_target else "")
-            + (" · Read only" if s.readonly else "")
+            Text(
+                title + " " * max(2, width - len(title) - len(status)) + status,
+                no_wrap=True,
+                overflow="ellipsis",
+            )
         )
+        tab = (
+            self.section if self.section in ["overview", *self.sections[:6]] else "more"
+        )
+        for button in self.query("#nav Button"):
+            button.set_class(button.id == "tab-" + tab, "chosen")
+        if overview:
+            self.rows = ["@" + k for k in self.sections]
+            headings = ("Category", "Details", "In use", "Draft")
+        else:
+            self.rows = self.schema.select(
+                self.s.values,
+                self.section,
+                query,
+                self.app_filter,
+                self.category,
+                self.modified,
+                self.advanced,
+            )
+            headings = (
+                ("Action", "Also bound to", "Current", "New key")
+                if shortcuts
+                else ("Setting", "Description", "In use", "Draft")
+            )
         crumbs = [
-            "Search" if query else self.section.title(),
+            "Search"
+            if query
+            else self.section.title()
+            if self.section == "keybindings"
+            else register.name(self.section),
             self.app_filter,
             self.category,
             "Modified" if self.modified else "",
             "Advanced" if self.advanced else "",
-            str(len(self.rows)),
+            str(len(self.rows)) if not overview else "",
         ]
-        self.query_one("#crumb", Label).update("   /   ".join(filter(None, crumbs)))
+        self.query_one("#crumb", Static).update("   /   ".join(filter(None, crumbs)))
+        width -= 4
+        self.query_one("#legend", Static).update(register.columns(width, headings))
         options = []
-        width = max(10, min(42, (self.size.width - 22) // 2))
+        rows.row_height = (
+            2
+            if not self.has_class("compact")
+            and len(self.rows) <= 10
+            and self.section != "system"
+            else 1
+        )
         for key in self.rows:
-            spec = self.schema.fields[key]
-            label = (spec.get("app", "") + "  " + spec["title"]).strip()
-            mark = (
-                "!"
-                if any(i.key == key for i in self.issues)
-                else "*"
-                if key in unsaved
-                else "+"
-                if key in pending
-                else " "
+            fields = (
+                register.overview(self.s, key[1:])
+                if overview
+                else register.row(self.s, key, self.issues, shortcuts)
             )
-            value = display(s.values[key])
-            if spec["type"] == "theme":
-                value = self.schema.themes.get(value, {}).get("name", value)
-            line = Text(
-                f"{mark} {label[:width]:<{width}}  {value}",
-                no_wrap=True,
-                overflow="ellipsis",
-            )
+            line = register.columns(width, fields)
+            if rows.row_height == 2:
+                line.append("\n ")
             options.append(Option(line, id=key))
         if self.section == "system" and not query and not self.modified:
             menu = self.menu()
@@ -243,7 +208,7 @@ class Settings(App[None]):
             ):
                 if action in menu:
                     self.rows.append(":" + action)
-                    options.append(Option("  " + menu[action] + "…", id=":" + action))
+                    options.append(Option(menu[action] + "…", id=":" + action))
         rows.clear_options().add_options(options)
         if self.rows:
             rows.highlighted = self.rows.index(old) if old in self.rows else 0
@@ -259,37 +224,41 @@ class Settings(App[None]):
         body = "No matches. Clear filters with F4."
         if key.startswith(":"):
             body = WARNINGS.get(
-                key[1:], "Read only · inspect this system without making changes."
+                key[1:], "Inspect system information, changes and logs."
             )
+        elif key.startswith("@"):
+            title, desc, _ = register.CATEGORIES.get(
+                key[1:], (register.name(key[1:]), "", "")
+            )
+            body = f"{title}    /    {desc}\n\nEnter to open. Select a setting to compare its active, saved and draft values."
         elif key:
             spec = self.schema.fields[key]
             value = self.s.values[key]
-            kind = spec["type"]
             context = spec.get("help", spec["title"])
-            if kind == "binding":
+            if spec["type"] == "binding":
                 context = (
                     f"{spec['app']} / {spec['category']} / {spec['mode']}    {spec['title']}"
                     + (
                         " · Native, read only"
                         if spec.get("native")
-                        else " · First key, then alternatives"
+                        else " · Primary shortcut, then alternatives"
                     )
                 )
-            elif kind == "theme" and value in self.schema.themes:
-                context = self.schema.themes[value]["notes"]
+            elif spec["type"] == "theme" and value in self.schema.themes:
+                context = self.schema.themes[value]["notes"] + "   ·   Enter to preview"
             elif "min" in spec:
                 context += f" ({spec['min']}–{spec['max']})"
-            active = display(self.s.active[key]) if self.s.active else "unknown"
             profile = ""
             if self.s.profile_target:
-                profile = "    Profile  " + (
-                    display(self.s.scheduled[key]) if self.s.scheduled else "unknown"
+                profile = "    Profile  " + register.value(
+                    self.s, self.s.scheduled, key
                 )
             details = [
                 str(i) for i in self.issues if i.key == key or key + " " in i.message
             ]
             body = (
-                f"{key}   ·   {display(value)}\nDefault  {display(spec['default'])}    Saved  {display(self.s.saved[key])}    Active  {active}{profile}\n"
+                f"{key}    Default  {display(spec['default'])}\n"
+                f"Active  {register.value(self.s, self.s.active, key)}    Saved  {register.value(self.s, self.s.saved, key)}    Draft  {register.value(self.s, self.s.values, key)}{profile}\n"
                 + ("\n".join(details) or context)
             )
         self.query_one("#detail", Static).update(body)
@@ -302,24 +271,36 @@ class Settings(App[None]):
             self.detail()
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
-        if event.option_list.id == "nav" and event.option_id:
-            self.section = event.option_id
-            self.app_filter = self.category = ""
-            self.query_one("#search", Input).value = ""
-            self.populate()
-            self.query_one("#rows").focus()
-        elif event.option_list.id == "rows":
+        if event.option_list.id == "rows":
             self.action_execute("edit")
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "search":
+            if event.value:
+                self.app_filter = self.category = ""
             self.populate()
 
     def on_input_submitted(self) -> None:
         self.query_one("#rows").focus()
 
+    def open_section(self, section: str) -> None:
+        old = self.section
+        self.section = section
+        self.app_filter = self.category = ""
+        self.modified = False
+        self.query_one("#search", Input).value = ""
+        self.populate("@" + old if section == "overview" else "")
+        self.query_one("#rows").focus()
+        self.hint()
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
-        self.action_execute(event.button.id or "")
+        button = event.button.id or ""
+        if self.busy or event.button not in self.query("#nav Button, #bar Button"):
+            return
+        if button.startswith("tab-") and button != "tab-more":
+            self.open_section(button[4:])
+        else:
+            self.action_execute("apply" if button == "save" else button)
 
     def action_search(self) -> None:
         if len(self.screen_stack) == 1:
@@ -327,26 +308,30 @@ class Settings(App[None]):
             self.query_one("#search", Input).focus()
             self.populate()
 
-    def action_leave_search(self) -> None:
+    def action_toggle_value(self) -> None:
+        if (
+            self.query_one("#rows").has_focus
+            and self.schema.fields.get(self.selected(), {}).get("type") == "boolean"
+        ):
+            self.action_execute("toggle")
+
+    def action_go_back(self) -> None:
         field = self.query_one("#search", Input)
         if field.value or field.has_focus:
             field.value = ""
             self.query_one("#rows").focus()
+        elif self.section != "overview":
+            self.open_section("overview")
         else:
-            self.query_one("#nav").focus()
+            self.query_one("#rows").focus()
 
     async def action_quit(self) -> None:
         if not self.busy and len(self.screen_stack) == 1:
             self.action_execute("quit")
 
-    def authenticate(self) -> None:
-        with self.suspend():
-            result = subprocess.run(["sudo", "-v"], check=False)
-        if result.returncode:
-            raise ValueError("Authentication cancelled or refused")
-
     def menu(self) -> dict[str, str]:
         result = {
+            "help": "Keyboard help",
             "info": "System information",
             "changes": "Changes and validation",
             "logs": "Previous operations",
@@ -387,11 +372,6 @@ class Settings(App[None]):
             return None
         return await self.push_screen_wait(Menu(title, items))
 
-    async def review(
-        self, title: str, body: str, confirm: str = "", prompt: str | None = None
-    ) -> str | None:
-        return await self.push_screen_wait(Review(title, body, confirm, prompt))
-
     async def filters(self) -> None:
         items = {
             "clear": "Clear filters",
@@ -429,26 +409,6 @@ class Settings(App[None]):
         elif await self.review(title, body, "Update draft"):
             self.s.edit(updates)
 
-    def report(self) -> str:
-        s = self.s
-        pending = (
-            summary(s.active, s.values)
-            if s.active
-            else "Active snapshot unavailable. Draft overrides follow.\n"
-            + summary(self.schema.defaults, s.values)
-        )
-        if s.profile_target:
-            pending += f"\n\nNext system profile (boot selection may differ)\n{s.profile_target}\n"
-            pending += (
-                summary(s.scheduled, s.values)
-                if s.scheduled
-                else "Profile settings unknown"
-            )
-        return (
-            f"{s.repo}\n\nUnsaved\n{summary(s.saved, s.values)}\n\nCompared with running system\n{pending}\n\nValidation\n"
-            + ("\n".join(map(str, self.issues)) or "Valid")
-        )
-
     @work
     async def action_execute(self, action: str) -> None:
         if self.s.readonly and action in OPERATIONS:
@@ -479,23 +439,49 @@ class Settings(App[None]):
         s = self.s
         if action == "edit" and key.startswith(":"):
             action = key[1:]
-        if action == "quit":
+        if action == "tab-more":
+            section = await self.choose(
+                "All categories", {k: register.name(k) for k in self.sections}
+            )
+            if section:
+                self.open_section(section)
+        elif action == "help":
+            await self.review(
+                "Keyboard    /    " + register.name(self.section),
+                "j k or arrows    Move    ·    gg / G    First / last\nCtrl+d / Ctrl+u    Half a page    ·    n / N    Next / previous match\nEnter or l    Open    ·    Space    Toggle a switch\n/    Search all settings or filter themes\nEsc or h    Back    ·    q    Close    ·    Tab / Shift+Tab    Change focus\n\nF2    Save & Apply    ·    F3    Actions, Save only, logs and recovery\nF4    Filters and advanced settings    ·    F6    Preview    ·    F8    Build only\n\nIn a text field, type normally. Enter accepts the field. Esc cancels.\nConfirmation starts on Cancel. Use Tab to select an action.\n\n"
+                + self.detail(),
+            )
+        elif action == "edit" and key.startswith("@"):
+            self.open_section(key[1:])
+        elif action == "quit":
             if s.values == s.saved or await self.review(
                 "Leave unsaved changes in a private draft?",
                 summary(s.saved, s.values),
                 "Keep draft and quit",
             ):
                 self.exit()
-        elif action == "edit" and key:
+        elif action in ("edit", "toggle") and key:
+            if key == THEME:
+                await self.preview(key)
+                return
             if s.readonly or self.schema.fields[key].get("native"):
                 await self.review("Setting details", self.detail())
                 return
-            value = await self.push_screen_wait(Edit(self.schema, key, s.values[key]))
+            value = (
+                not s.values[key]
+                if action == "toggle"
+                else await self.push_screen_wait(
+                    Edit(self.schema, key, s.values[key], s.values)
+                )
+            )
             if value is not None:
                 s.edit({key: value})
                 self.notice(
-                    "Draft updated    * Unsaved    + Saved, pending    ! Check validation"
+                    "Draft updated   ·   F2 review and apply    F3 discard or save only"
                 )
+        elif action == "filter" and self.section == "overview" and key.startswith("@"):
+            self.open_section(key[1:])
+            await self.filters()
         elif action == "filter":
             await self.filters()
         elif action == "info":
@@ -506,10 +492,15 @@ class Settings(App[None]):
             s.refresh_active()
             await self.review("Preferences", self.report())
         elif action in ("reset", "section", "all", "discard"):
-            if (not key or key.startswith(":")) and action == "reset":
+            if key not in self.schema.fields and action == "reset":
+                self.notice("Open a setting to reset it.")
                 return
             section = (
-                key.split(".", 1)[0] if key in self.schema.fields else self.section
+                key.split(".", 1)[0]
+                if key in self.schema.fields
+                else key[1:]
+                if key.startswith("@")
+                else self.section
             )
             updates = (
                 s.saved
@@ -533,12 +524,10 @@ class Settings(App[None]):
                 self.menu()[action], {p.name: p.name for p in paths}
             )
             if name:
-                data = resources.regular(
-                    s.state / name, 32 * 1024**2 if logs else LIMIT
-                )
                 if logs:
-                    await self.review(name, data.decode(errors="replace")[-80000:])
+                    await self.show_log(s.state / name)
                 else:
+                    data = resources.regular(s.state / name, LIMIT)
                     await self.replace("Recover draft", s.imported(data))
         elif action == "export":
             path = await self.review(
@@ -594,45 +583,25 @@ class Settings(App[None]):
         if key not in ("bootloader.theme", "appearance.wallpaper"):
             key = (
                 "bootloader.theme"
-                if self.section == "bootloader"
+                if self.section == "bootloader" or key == "@bootloader"
                 else "appearance.wallpaper"
             )
+        if key == THEME:
+            slug = await self.push_screen_wait(ThemePicker(self.s, self.ops.embedded))
+            if slug and not self.s.readonly:
+                self.s.edit({key: slug})
+                self.notice("Theme selected    ·    F2 review for next boot")
+            return
         value = self.s.values[key]
-        if value in self.schema.themes:
-            spec = self.schema.themes[value]
-            url = spec["preview"]
-            body = f"{spec['author']} · {spec['license']} · {spec['version']}\n{spec['source']}\n\n{spec['notes']}"
-            if not url:
-                await self.review(
-                    spec["name"],
-                    body
-                    + "\n\nNixOS — Current generation\nWindows 11 (if present)\nNixOS — Previous generations",
-                )
-                return
-            if not await self.review(
-                spec["name"],
-                body + "\n\nOpen the upstream screenshot in Firefox?",
-                "Preview",
-            ):
-                return
+        if value == "mars-express":
+            file = Path("/etc/wallpapers/mars-express.jpg")
         else:
-            if value == "mars-express":
-                file = Path("/etc/wallpapers/mars-express.jpg")
-            else:
-                folder = self.schema.local / value
-                data = await asyncio.to_thread(
-                    resources.verify, folder, value, self.schema.fields[key]["type"]
-                )
-                images = [n for n in data if n.endswith((".png", ".jpg", ".jpeg"))]
-                if not images:
-                    await self.review("Local theme", data["theme.txt"].decode())
-                    return
-                file = folder / max(images, key=lambda n: len(data[n]))
-            if not file.is_file():
-                raise ValueError("Image is unavailable in this generation")
-            url = file.as_uri()
-        if not url.startswith(("https://", "file:///")):
-            raise ValueError("Invalid preview URL")
+            folder = self.schema.local / value
+            data = await asyncio.to_thread(resources.verify, folder, value, "wallpaper")
+            file = folder / next(iter(data))
+        if not file.is_file():
+            raise ValueError("Image is unavailable in this generation")
+        url = file.as_uri()
         await asyncio.create_subprocess_exec(
             "firefox",
             "--new-tab",
@@ -642,66 +611,3 @@ class Settings(App[None]):
             stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
-
-    async def operation(self, action: str) -> None:
-        s = self.s
-        s.writable()
-        validate = action not in ("rollback", "update")
-        if validate:
-            s.refresh_active()
-            self.issues = await asyncio.to_thread(self.schema.issues, s.values)
-            s.current()
-        body = WARNINGS[action] + "\n\n"
-        if validate:
-            if self.issues:
-                body += f"Review {len(self.issues)} validation messages before continuing.\n\n"
-            body += self.report()
-            if any(i.level == "error" for i in self.issues):
-                await self.review("Resolve errors first", body)
-                return
-        elif action == "update":
-            body += (s.repo / "nixpkgs-channel").read_text()
-        if action in ("switch", "boot", "build"):
-            body += f"\n\nTrusted NixOS entry   {self.ops.entry()}\nThe complete configuration at this path will be built."
-        if not await self.review(OPERATIONS[action], body, OPERATIONS[action]):
-            return
-        if action == "save":
-            await asyncio.to_thread(s.save)
-            self.notice("Preferences saved. No rebuild requested.")
-            return
-        progress = Progress(self.ops)
-        await self.push_screen(progress)
-        try:
-            result = await asyncio.to_thread(self.ops.run, action)
-        finally:
-            progress.dismiss()
-            s.refresh_active()
-        self.notice(result)
-        if self.ops.verified and s.original != s.raw:
-            if await self.review(
-                "Operation complete",
-                result + "\nReview a commit for settings/preferences.json?",
-                "Review Git diff",
-            ):
-                await self.publish()
-        else:
-            await self.review("Operation complete", result)
-
-    async def publish(self) -> None:
-        review = await asyncio.to_thread(self.git.review, self.ops.verified or b"")
-        message = await self.review(
-            "Publish to origin/main",
-            review.diff
-            + "\n\nOnly settings/preferences.json will be committed. Check that the diff contains no private data.",
-            "Commit and push",
-            "Update Framework preferences",
-        )
-        if message:
-            sha = await asyncio.to_thread(self.git.commit, review, message)
-            try:
-                await asyncio.to_thread(self.git.push, sha)
-            except (OSError, ValueError) as exc:
-                raise ValueError(
-                    f"{exc}\nLocal commit {sha} retained. Use Actions → Retry pending push."
-                ) from exc
-            self.notice("Pushed " + sha[:10] + " to main")

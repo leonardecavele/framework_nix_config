@@ -4,6 +4,7 @@ import pytest
 from framework_settings.cli import parse
 from framework_settings.dialogs import Edit, Menu, Review
 from framework_settings.storage import Session
+from framework_settings.themes_ui import ThemePicker
 from framework_settings.ui import Settings
 from textual.widgets import Input, Static
 
@@ -74,11 +75,11 @@ async def test_key_editor(repo: Path) -> None:
 async def test_mouse_and_read_only(session: Session) -> None:
     ui = Settings(Session(session.repo, True))
     async with ui.run_test(size=(68, 19)) as pilot:
-        await pilot.click("#nav", offset=(2, 2))
+        await pilot.click("#tab-bootloader")
         await pilot.pause()
         assert ui.section == "bootloader"
         await pilot.press("enter")
-        assert isinstance(ui.screen, Review)
+        assert isinstance(ui.screen, ThemePicker)
         await pilot.press("escape", "f8")
         assert not ui.s.state.exists()
         assert "build" not in ui.menu()
@@ -86,7 +87,7 @@ async def test_mouse_and_read_only(session: Session) -> None:
 
 @pytest.mark.asyncio
 async def test_validation_and_reset(session: Session) -> None:
-    ui = Settings(session)
+    ui = Settings(session, "general")
     async with ui.run_test() as pilot:
         await pilot.press("enter")
         ui.screen.query_one(Input).value = "invalid host"
@@ -173,3 +174,144 @@ async def test_warning_requires_explicit_save(session: Session) -> None:
         await pilot.click("#confirm")
         await pilot.pause()
         assert Session(session.repo).saved[key] == ["q"]
+
+
+@pytest.mark.asyncio
+async def test_register_navigation_and_text_input(session: Session) -> None:
+    ui = Settings(session)
+    async with ui.run_test(size=(120, 32)) as pilot:
+        assert ui.selected() == "@bootloader"
+        await pilot.press("G")
+        assert ui.selected() == "@system"
+        await pilot.press("g", "g", "j", "l")
+        assert ui.section == "keybindings"
+        first = ui.selected()
+        await pilot.press("ctrl+d")
+        assert ui.rows.index(ui.selected()) > 1
+        await pilot.press("ctrl+u")
+        assert ui.selected() == first
+        await pilot.press("slash", *"neovim", "enter")
+        assert "keybindings.neovim.rename" in ui.rows
+        before = ui.selected()
+        await pilot.press("n")
+        assert ui.selected() != before
+        await pilot.press("N")
+        assert ui.selected() == before
+        await pilot.press("escape", "h", "question_mark")
+        assert isinstance(ui.screen, Review)
+        await pilot.press("q", "slash", *"hostname", "enter", "enter")
+        assert isinstance(ui.screen, Edit)
+        field = ui.screen.query_one(Input)
+        field.value = ""
+        await pilot.press(*"hjklqgnG", "slash", "question_mark")
+        assert field.value == "hjklqgnG/?"
+        await pilot.press("escape", "escape")
+        assert session.saved == session.values
+        await pilot.resize_terminal(48, 14)
+        await pilot.pause()
+        assert ui.query_one("#rows").size.height >= 2
+        await pilot.click("#tab-bootloader")
+        await pilot.press("enter")
+        assert isinstance(ui.screen, ThemePicker)
+        await pilot.resize_terminal(120, 32)
+        await pilot.pause()
+        assert ui.screen.query_one("#picture").region.height > 2
+        await pilot.press("escape")
+        assert session.saved == session.values
+
+
+@pytest.mark.asyncio
+async def test_theme_picker_search_and_recovery(session: Session) -> None:
+    ui = Settings(session, "bootloader")
+    async with ui.run_test(size=(121, 32)) as pilot:
+        await pilot.press("l", "j")
+        picker = ui.screen
+        assert isinstance(picker, ThemePicker) and picker.selection() == "minegrub"
+        await pilot.press("q")
+        assert not session.draft.exists()
+        await pilot.press("slash", *"lxtharia", "enter", "l", "slash", *"mine", "enter")
+        assert (
+            isinstance(ui.screen, ThemePicker) and ui.screen.selection() == "minegrub"
+        )
+        await pilot.press("enter")
+        assert session.values["bootloader.theme"] == "minegrub"
+        assert session.saved["bootloader.theme"] == "minimal"
+        await pilot.press("f2")
+        assert isinstance(ui.screen, Review) and "Cannot verify" in ui.screen.body
+        await pilot.press("escape")
+    other = Session(session.repo)
+    assert other.saved["bootloader.theme"] == "minimal"
+    recovered = Settings(other, "bootloader")
+    async with recovered.run_test() as pilot:
+        recovered.action_execute("recover")
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.click("#confirm")
+        await pilot.pause()
+        assert other.values["bootloader.theme"] == "minegrub"
+
+
+@pytest.mark.asyncio
+async def test_toggle_and_choices(session: Session) -> None:
+    ui = Settings(session, "neovim")
+    async with ui.run_test() as pilot:
+        key = ui.selected()
+        assert key == "neovim.transparent"
+        await pilot.press("space")
+        assert session.values[key] is not session.saved[key]
+        await pilot.press("space")
+        assert session.values == session.saved
+        await pilot.press("slash", *"system language", "enter", "l", "j", "l")
+        assert session.values["general.language"] != session.saved["general.language"]
+
+
+def test_offline_previews(session: Session) -> None:
+    import base64
+
+    from framework_settings.themes_ui import blocks, image_command, thumbnail
+
+    for slug in session.schema.themes:
+        path = thumbnail(slug, "sidebar")
+        assert path and path.is_file()
+        fallback = blocks(path, 30, 8)
+        assert len(fallback.plain.splitlines()) == 8
+        data = image_command(1254, path, 0, 1, 30, 8)
+        assert data.startswith(b"\0337\033[2;1H\033_Ga=T,") and data.endswith(
+            b"\033\\\0338"
+        )
+        chunks = [
+            part.split(b";", 1)[1].split(b"\033\\", 1)[0]
+            for part in data.split(b"\033_G")[1:]
+        ]
+        assert max(map(len, chunks)) <= 4096
+        assert base64.b64decode(b"".join(chunks)) == path.read_bytes()
+    window = thumbnail("particle", "window")
+    assert window and window.exists() and window != thumbnail("particle", "sidebar")
+    assert thumbnail("../minimal", "sidebar") is None
+
+
+@pytest.mark.asyncio
+async def test_key_capture_keeps_alternate_and_cancel_is_safe(session: Session) -> None:
+    ui = Settings(session, "keybindings", "neovim")
+    async with ui.run_test() as pilot:
+        await pilot.press("enter")
+        await pilot.click("#record")
+        await pilot.press("alt+2")
+        await pilot.pause()
+        assert ui.screen.query_one(Input).value == "<M-2>, <leader>op"
+        await pilot.press("escape")
+        assert session.saved == session.values and not session.draft.exists()
+
+
+@pytest.mark.asyncio
+async def test_review_navigation_stays_in_dialog(session: Session) -> None:
+    ui = Settings(session, "general")
+    async with ui.run_test(size=(60, 18)) as pilot:
+        await pilot.press("f2")
+        assert ui.focused.id == "cancel"
+        await pilot.press("l")
+        assert ui.focused.id == "confirm"
+        await pilot.press("left")
+        assert ui.focused.id == "cancel"
+        await pilot.press("enter")
+        assert not session.state.exists()

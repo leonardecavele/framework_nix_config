@@ -218,6 +218,11 @@ class Schema:
                     *(spec.get(k, "") for k in ("category", "mode", "help", "title")),
                 ]
             )
+            if spec["type"] == "theme":
+                text += " " + " ".join(
+                    f"{slug} {theme['name']} {theme['author']}"
+                    for slug, theme in self.themes.items()
+                )
             if all(word in text.lower() for word in search.lower().split()):
                 rows.append(key)
         return rows

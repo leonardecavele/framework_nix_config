@@ -13,6 +13,15 @@ class Plan:
     effect: str
 
     def summary(self, s: Session) -> str:
+        def label(key: str, value: object) -> str:
+            name = display(value)
+            if s.schema.fields[key]["type"] == "theme":
+                return s.schema.themes.get(name, {}).get("name", name)
+            return name
+
+        column = min(
+            36, max([14, *(len(s.schema.fields[k]["title"]) for k in self.keys)])
+        )
         lines = []
         for key in self.keys:
             spec = s.schema.fields[key]
@@ -20,30 +29,24 @@ class Plan:
             if "app" in spec:
                 title = spec["app"] + " / " + title
 
-            def label(value: object) -> str:
-                name = display(value)
-                if spec["type"] == "theme":
-                    return s.schema.themes.get(name, {}).get("name", name)
-                return name
-
-            active = label(s.active[key]) if s.active else "Unknown"
-            target = label(s.values[key])
-            lines.append(f"{title}     {active}  →  {target}")
+            active = label(key, s.active[key]) if s.active else "Unknown"
+            target = label(key, s.values[key])
+            lines.append(f"{title:<{column}}   {active}  →  {target}")
             if s.scheduled and s.scheduled[key] != s.values[key]:
                 lines.append(
-                    f"    Replaces next boot value   {label(s.scheduled[key])}"
+                    f"    Replaces next boot value   {label(key, s.scheduled[key])}"
                 )
             if s.values[key] != s.saved[key] and (
                 not s.active or s.saved[key] != s.active[key]
             ):
-                lines.append(f"    Currently saved   {label(s.saved[key])}")
+                lines.append(f"    Currently saved   {label(key, s.saved[key])}")
         if not lines:
             return self.effect
         destination = {"boot": "After restart", "switch": "After activation"}.get(
             self.action, "Draft"
         )
         return (
-            f"Setting     In use  →  {destination}\n\n"
+            f"{'Setting':<{column}}   In use  →  {destination}\n\n"
             + "\n".join(lines)
             + "\n\n"
             + self.effect

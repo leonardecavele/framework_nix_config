@@ -5,8 +5,21 @@ let
     src = ../tools/framework-settings;
     filter =
       path: type:
-      (type == "directory" && builtins.baseNameOf path == "framework_settings")
-      || (type == "regular" && lib.hasSuffix ".py" path);
+      (
+        type == "directory"
+        && builtins.elem (builtins.baseNameOf path) [
+          "framework_settings"
+          "previews"
+        ]
+      )
+      || (
+        type == "regular"
+        && (
+          lib.hasSuffix ".py" path
+          || builtins.baseNameOf path == "settings.tcss"
+          || (builtins.baseNameOf (dirOf path) == "previews" && lib.hasSuffix ".png" path)
+        )
+      );
   };
   python = pkgs.python3.withPackages (ps: [ ps.pillow ]);
   appPython = pkgs.python3.withPackages (ps: [

@@ -330,3 +330,84 @@ def test_reject_profile_change_while_authenticating(
     with pytest.raises(ValueError, match="profile changed"):
         ops.run("boot")
     assert not ops.verified
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("theme", [True, False])
+async def test_apply_ui_and_git_are_independent(
+    repo: Path, system: Path, remote: Path, monkeypatch: pytest.MonkeyPatch, theme: bool
+) -> None:
+    from framework_settings.dialogs import Review
+    from framework_settings.ui import Settings
+
+    active = repo.parent / "original"
+    active.mkdir()
+    operations.CURRENT.symlink_to(active)
+    s = installed(repo)
+    ui = Settings(s, "bootloader" if theme else "neovim")
+    calls = []
+    initial = git(repo, "rev-parse", "HEAD")
+    failure = True
+
+    def fake(argv: list[str], cwd: Path) -> None:
+        calls.append(argv[0])
+        if argv[0] == "sudo":
+            assert argv[4] == ("boot" if theme else "switch")
+            operations.PROFILE.unlink()
+            operations.PROFILE.symlink_to(system)
+            if not theme:
+                operations.CURRENT.unlink()
+                operations.CURRENT.symlink_to(system)
+        elif failure:
+            raise ValueError("simulated rebuild failure")
+        else:
+            (system / "etc/framework/settings.json").write_bytes(s.raw)
+            (cwd / "result").symlink_to(system)
+
+    monkeypatch.setattr(ui.ops, "command", fake)
+    monkeypatch.setattr(ui.ops, "authenticate", lambda: calls.append("auth"))
+    async with ui.run_test(size=(122, 34)) as pilot:
+        if theme:
+            await pilot.press("enter", "j", "enter")
+        else:
+            await pilot.press("space")
+        await pilot.press("f2")
+        assert isinstance(ui.screen, Review)
+        assert ("Next boot" if theme else "Apply now") in ui.screen.heading
+        assert ui.focused.id == "cancel"
+        await pilot.press("enter")
+        assert not calls and s.saved != s.values
+        await pilot.press("f2")
+        await pilot.click("#secondary")
+        await pilot.pause()
+        assert s.values == s.saved and not calls
+        await pilot.press("f2")
+        await pilot.click("#confirm")
+        await pilot.pause(0.2)
+        assert (
+            isinstance(ui.screen, Review)
+            and "simulated rebuild failure" in ui.screen.body
+        )
+        assert calls == ["nixos-rebuild"] and not ui.ops.verified and s.unverified
+        await pilot.click("#confirm")
+        await pilot.pause()
+        assert "FAILED" in ui.screen.body
+        failure = False
+        await pilot.press("escape", "f2")
+        await pilot.click("#confirm")
+        await pilot.pause(0.2)
+        assert calls == ["nixos-rebuild", "nixos-rebuild", "auth", "sudo"]
+        assert isinstance(ui.screen, Review) and "successfully" in ui.screen.heading
+        assert ui.screen.confirm == "Review Git diff"
+        assert s.saved == (s.scheduled if theme else s.active)
+        assert not s.unverified and git(repo, "rev-parse", "HEAD") == initial
+        await pilot.click("#confirm")
+        await pilot.pause(0.2)
+        assert ui.screen.confirm == "Commit"
+        await pilot.click("#confirm")
+        await pilot.pause(0.3)
+        assert ui.screen.confirm == "Push"
+        assert git(repo, "rev-parse", "HEAD") != initial
+        assert git(remote, "rev-parse", "main") == initial
+        await pilot.press("escape")
+        assert ui.git.pending.exists() and not s.unverified
