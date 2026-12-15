@@ -15,6 +15,7 @@ Exécuter depuis la racine du clone, avec le canal du dépôt et le compte ordin
 ```bash
 bash tests/settings.sh
 bash tests/settings-generated.sh
+nix-build tests/grub-themes.nix --no-out-link
 bash tests/quality.sh
 nixos-rebuild build
 bash tests/fresh-install.sh ./result
@@ -23,7 +24,43 @@ bash tests/fresh-install.sh ./result
 
 `tests/settings.sh` utilise un shell temporaire avec pytest, pytest-asyncio, Textual, Pillow et Git. `tests/settings-generated.sh` construit les modèles natifs sur une copie avec des valeurs différentes puis exige le refus d’un délai invalide, d’un raccourci ambigu et d’un lien à la place du fichier de préférences. Le test de profil ouvre les sections Neovim, masque un terminal modifiable puis recherche `rename` avec `:Settings! keybindings` dans un vrai pseudo-terminal avec un buffer modifié. Cette dernière étape exige un utilisateur non privilégié.
 
-### Résultats du 14 décembre 2026
+### Registre du 15 décembre 2026
+
+Le point de départ `0e7b7c3` associait `F2` à la seule écriture du JSON. Au redémarrage, GRUB lisait encore la génération précédente. Dans le [nouveau parcours](settings.md#enregistrer-construire-et-publier), la décision se fonde sur les instantanés actif et prévu, y compris si le JSON est déjà enregistré.
+
+| Contrôle | Résultat et limites |
+|---|---|
+| Tests Python | 73 réussites avec Textual, pytest et Pillow du canal. Tests sur copies temporaires, dont souris, navigation, recherche par auteur, conservation des alternatives, redimensionnement à 48×14, brouillon, enregistrement seul, application, échec et reprise. Appels privilégiés interceptés. Commit et envoi réels vers un dépôt Git local jetable. |
+| Construction | Système x86-64 construit avec NixOS 26.11.2320.ff8c1669a92f et un fichier matériel de test. Rendu natif, contrôles négatifs et contrôle des ressources GRUB réussis. Les entrées étaient déjà disponibles dans le store. La disponibilité future des téléchargements reste à surveiller. |
+| Qualité | `tests/quality.sh --inside` avec les outils temporaires du store, dont Statix, Deadnix, ShellCheck, Luacheck, nixfmt, shfmt, StyLua, Ruff et Basedpyright. L’amorçage du shell pur n’a pas été validé dans cet environnement. |
+| Bureau | QEMU sans réseau, racine tmpfs, sortie virtuelle Sway 1260×800, Kitty et Zellij verrouillé. Clic Wayland sur **Boot menu**, flèches, `j`, `k`, `l`, `Échap`, sortie et navigation vérifiés. Les injections `wtype` par processus séparés ont perdu une touche. Même séquence observée correctement avec un seul clavier virtuel temporisé et via Zellij. |
+| Rendu | Fond du terminal visible après suppression de la teinte de focus appliquée par Textual. Capture Minegrub transmise par le protocole Kitty via Zellij et repli par demi-blocs vérifiés visuellement. Les couleurs spécifiques aux contrôles restent opaques. Un environnement Kitty hérité d’une ancienne session peut nécessiter `i`. |
+| Neovim | `tests/settings/editor.lua` réussi dans Neovim sans interface graphique sur la VM, avec le programme final et un vrai pseudo-terminal. Vérifie les deux sections, une recherche en lecture seule et la conservation d’un buffer modifié. |
+| Déploiement | La VM de bureau démarre directement sur le noyau de test. Dans cette VM uniquement, le lien du profil initial pointe sur le système démarré. Aucune activation privilégiée depuis la nouvelle interface ni action **Restart now** réelle. Les tests simulent les changements de liens, les échecs tardifs et le changement de cible pendant l’authentification. |
+
+#### Rendus GRUB
+
+`nix-build tests/grub-themes.nix --no-out-link` contrôle vingt variantes des neuf thèmes graphiques. Il ouvre les images, lit les noms internes PF2, contrôle les références et les collisions de casse sur FAT. Le menu standard ne charge pas de thème. Ce test ne produit aucune preuve visuelle à lui seul.
+
+Essai graphique séparé sous QEMU/OVMF, avec GRUB EFI, une ESP jetable et des entrées témoins. Le script de libellés de `modules/boot.nix` est appliqué deux fois au fichier de test et le résultat est contrôlé avec `grub-script-check`. Pour chaque mode, exposer la résolution dans l’EDID virtuel, vérifier `videoinfo`, puis capturer par QMP le menu, la ligne Windows, le sous-menu et la fin de liste après `End`.
+
+Les onze présentations (dix choix dont les deux dispositions de Particle-circle) ont rendu quatre écrans distincts en 1024×768, 1280×720, 1920×1080, 2256×1504 et 2880×1920. Les 220 captures ont les dimensions attendues. Le délai a été allongé dans le banc de test pour permettre les captures. Les titres utilisent trente numéros de génération fictifs. Sans entrée Microsoft, le dernier numéro sélectionné sous Minegrub était bien `10408`. Sous Minimal, le chaînage a atteint un témoin EFI placé au chemin Microsoft. Aucun démarrage de Windows réel, aucun rollback du poste.
+
+| Présentation | Constat et traitement |
+|---|---|
+| Minimal | Le rectangle dépassait la surface de 5 % sur deux axes et `custom` désignait le fichier au lieu du nom interne. Rectangle recentré sur les entrées, police `Hack Nerd Font Regular 35` déjà fournie. |
+| Minegrub | Conservation des deux hauteurs de barre, du recadrage et du texte `I use NixOS btw!!`. Le faux compteur statique de paquets a laissé place à `NixOS`. |
+| Standard, BGRT, Lain | Conservation du menu GNU sans image, du menu noir de BGRT sans logo ACPI spécifique et des ancrages relatifs de Lain. |
+| Blue Screen of Life, CRT | Menu élargi en 1024×768 pour le premier. En 1280×720, petite police CRT et cadre large amont pour éviter de déformer le téléviseur. |
+| Marathon | Icône centrale réduite et repositionnée à basse résolution. Numéro et mois-jour dans le volet étroit. Les identifiants de démarrage restent intacts. |
+| Particle-circle | Superposition des instructions dimensionnée avec le fond. Référence à une boîte de terminal absente retirée. Fenêtre élargie en 1024×768. |
+| OldBIOS | Références de police harmonisées avec `MBytePC230 Regular 16`. Comme Minimal, le thème ne dessine pas de compteur. Le délai GRUB reste actif. |
+
+Les [sources et licences](settings.md#fonds-et-thèmes-grub) restent celles du catalogue. Les fichiers `previews/*.png` sont des captures réduites de ce banc à 1920×1080. `particle.png` représente la barre latérale et `window.png` la fenêtre. La présence d’une icône dépend du thème et de la classe GRUB. Aucun dessin de substitution n’a été ajouté.
+
+Sur le Framework et dans VirtualBox, contrôler séparément les modes réels avec `videoinfo`, le facteur d’échelle, les deux ou trois entrées et le retour du sous-menu. Un repli du firmware peut afficher une variante préparée pour un autre rapport de forme. Le mode préféré reste 1920×1080. Les modes 3:2 proposés ne sont pas imposés.
+
+### Résultats du 14 décembre 2026 (avant la refonte)
 
 | Contrôle exécuté | Résultat et portée |
 |---|---|
@@ -37,7 +74,7 @@ bash tests/fresh-install.sh ./result
 | Sway, Kitty et Zellij | Session Wayland dans QEMU, sortie virtuelle, Kitty et Zellij réels. Sway a validé sa configuration. Lecture du panneau via Zellij et capture de la fenêtre. `j`, clic sur Bootloader, flèches et sortie par `q` vérifiés. Après le clic du pointeur virtuel, le test des flèches a nécessité de redonner le focus à la fenêtre Sway. |
 | Opérations privilégiées | Dans QEMU, profil nommé sur tmpfs et scripts d’activation inertes. Les commandes réelles `nixos-rebuild boot --store-path`, `switch --store-path` et `switch --rollback` ont sélectionné A, B puis A. Aucune activation du poste, écriture EFI réelle, suppression de génération ou mise à jour du canal système. |
 
-**Minimal GRUB Theme, choix par défaut.** Les deux fichiers installés par Nix correspondent octet par octet à ceux de l’archive 2353413. Le rendu du menu a été contrôlé sous QEMU/OVMF en 1920×1080 et 1024×768, ainsi que le défilement des générations en 1280×800. Le délai de cinq secondes sélectionne la génération courante. Les essais ont atteint les générations de test 41 et 35 et le chargeur EFI témoin pour Windows. Aucun démarrage de Windows réel.
+**Minimal GRUB Theme, choix par défaut.** Avant la correction de géométrie, les deux fichiers installés par Nix correspondaient octet par octet à ceux de l’archive 2353413. Le rendu du menu a été contrôlé sous QEMU/OVMF en 1920×1080 et 1024×768, ainsi que le défilement des générations en 1280×800. Le délai de cinq secondes sélectionne la génération courante. Les essais ont atteint les générations de test 41 et 35 et le chargeur EFI témoin pour Windows. Aucun démarrage de Windows réel.
 
 Les dix archives des sept nouveaux thèmes ont été récupérées et vérifiées. Quinze rendus Nix ont été construits en incluant les variantes et Minegrub. Les huit thèmes graphiques ont été chargés dans GRUB sous QEMU/OVMF, avec une ESP jetable et des entrées de test. Contrôles à 1024×768, 1280×800 et 1920×1080. La demande 2880×1920 a basculé en 1280×800. Le test a notamment révélé une collision FAT dans Particle et un menu hors écran dans Lain. Les variantes corrigées ont été rejouées.
 

@@ -17,18 +17,20 @@ La commande choisit dans l’ordre `--repo /chemin/du/clone`, `FRAMEWORK_SETTING
 
 ## Modifier un réglage
 
-Par exemple, pour espacer les fenêtres, ouvrir **Desktop**, sélectionner **Inner gaps**, saisir `8` puis vérifier le résumé avec `F3` → **Changes and validation**. `F2` propose l’enregistrement. `F8` propose d’enregistrer et de construire sans toucher à la session. Pour déployer plus tard, choisir **Apply on next boot**.
+Depuis **Overview**, ouvrir **Boot menu**, puis **GRUB theme**. Parcourir les captures avec `j` et `k`, choisir avec `Entrée` puis taper `F2`. Relire le thème actif, la cible et le moment où elle prendra effet. **Save & Apply** enregistre, construit une génération et prépare son démarrage. Attendre la confirmation avant de redémarrer. **Save only** ne met pas à jour GRUB.
 
 | Navigation | Effet |
 |---|---|
-| Clic, flèches, `j` / `k`, `Tab`, `Entrée` | Naviguer, changer le focus, ouvrir une ligne. `Échap` quitte une saisie ou revient au volet latéral. |
-| `/` ou `Ctrl+f`, puis `F4` | Chercher dans toutes les sections. Filtrer par application, catégorie, valeurs différentes des défauts ou options avancées. |
-| `F3`, `F6` | Ouvrir les actions ou prévisualiser le thème et le fond. |
-| `q` | Quitter. En cas de modifications, proposer de conserver un brouillon privé. |
+| Clic, flèches, `j` / `k`, `gg` / `G`, `Ctrl+d` / `Ctrl+u` | Parcourir la liste, sauter au début ou à la fin, avancer ou reculer d’une demi-page. |
+| `Entrée` ou `l`, `Espace` | Ouvrir la ligne ou basculer une option booléenne. |
+| `/` ou `Ctrl+f` puis `Entrée`, `n` / `N` | Chercher dans toutes les sections puis parcourir les résultats. Dans le sélecteur, `/` filtre par nom ou auteur. |
+| `F4`, `F6` | Filtrer par application, catégorie, écarts aux défauts ou réglages avancés. Prévisualiser le thème ou le fond. |
+| `F2`, `F3`, `F8` | Examiner l’application automatique, ouvrir les actions, construire seulement. |
+| `Tab` / `Maj+Tab`, `Échap` ou `h`, `q`, `?` | Changer de zone, revenir, fermer ou consulter l’aide. Une confirmation démarre sur **Cancel**. |
 
-Le détail compare la valeur choisie et sa valeur par défaut. `*` signale une modification non enregistrée, `+` un écart enregistré avec la génération active, `!` une remarque de validation. Sans instantané compatible, l’état actif est inconnu. Une fenêtre déjà ouverte peut conserver ses anciens réglages après un changement de génération. Les fichiers XDG personnels restent prioritaires sur les liens gérés.
+Dans un champ, les lettres restent du texte. `Échap` annule. Pour les raccourcis, **Record** remplace la touche principale en gardant les alternatives, **Add key** en ajoute une. Les conflits connus sont évalués pendant la saisie et à la validation. Le terminal ou le bureau peut intercepter une combinaison avant l’enregistrement.
 
-**Profile differs** signale que le profil système pointe ailleurs que `/run/current-system`. **Profile** indique sa valeur pour le réglage choisi. Ouvrir **F3 → Changes and validation** pour actualiser les instantanés, vérifier la cible et comparer le brouillon. Une autre génération peut avoir les mêmes préférences. La sélection faite dans GRUB ou le firmware reste déterminante. L’absence de l’indication ne garantit rien si les liens sont indisponibles.
+**Active** vient de la génération en cours, **Saved** du clone, **Draft** de la valeur proposée et **Profile** du prochain profil s’il diffère. **!** signale un diagnostic. **Next boot pending** indique un profil différent de `/run/current-system`. `F3` → **Changes and validation** actualise les instantanés. Une génération différente peut contenir les mêmes réglages. Le choix au démarrage reste déterminant. Les fichiers XDG personnels restent prioritaires et un processus déjà lancé peut conserver son ancienne configuration.
 
 Un avertissement explique le risque et permet de continuer après relecture. Une erreur bloque l’enregistrement et le déploiement. **Reset one setting**, **Reset section** et **Reset all** présentent les différences avant de restaurer les défauts dans le brouillon. Dans les résultats de recherche, **Reset section** cible la section du réglage sélectionné. **Discard unsaved changes** revient aux préférences enregistrées. Aucun de ces choix ne lance une construction.
 
@@ -38,6 +40,7 @@ Le [schéma](../settings/schema.json) contient 69 paramètres et 173 actions cla
 
 | Section CLI | Réglages |
 |---|---|
+| `overview` | Accueil, accès aux catégories et compte des modifications. |
 | `general` | Nom du poste, langue, clavier console et Sway, fuseau parmi les choix proposés. Vérifier la saisie du mot de passe avant de changer de disposition. |
 | `appearance` | Image du bureau, verrou sur fond identique ou uni, police et taille du bureau, fond clair de Kitty. |
 | `bootloader` | Thème, délai, résolution, système par défaut, nombre de générations affichées, texte Minegrub et disposition Particle. |
@@ -53,9 +56,18 @@ Les comptes, secrets, connexions Navidrome, profils du navigateur, partitions, r
 
 ## Enregistrer, construire et publier
 
+`F2` compare aussi les changements déjà enregistrés, même après fermeture. Les fichiers natifs sont produits par Nix, donc une modification destinée au système nécessite une construction. Si la cible correspond déjà au profil, l’outil évite de reconstruire. Un instantané incompatible ou un profil inconnu limite la proposition à l’enregistrement seul.
+
+- Un thème, une option de démarrage, un changement de session (Sway, apparence, paramètres généraux ou Docker), une génération déjà en attente ou un lancement depuis Neovim font préparer le prochain démarrage. Une seule construction couvre le lot. La session en cours reste ouverte.
+- Les autres préférences peuvent être activées immédiatement après confirmation. Toute la configuration est concernée. Rouvrir les applications concernées, démarrer un nouvel interpréteur ou une nouvelle session Zellij selon le message affiché.
+- Après préparation du démarrage dans l’interface autonome, **Restart now…** nécessite une seconde confirmation. On peut fermer sans redémarrer. La publication Git reste facultative.
+- Si l’application échoue ou est interrompue, examiner `F3` → **Previous operations**, corriger le problème puis rouvrir `F2`. Le fichier privé `last-apply` conserve l’empreinte des préférences et la dernière étape. Des liens système à jour ne prouvent pas à eux seuls la réussite d’une activation interrompue.
+
+Les choix explicites de `F3` restent disponibles.
+
 | Action | Conséquence après confirmation |
 |---|---|
-| **Save** | Écrit uniquement `settings/preferences.json` après validation. |
+| **Save only** | Écrit uniquement `settings/preferences.json` après validation. |
 | **Build only** | Enregistre puis exécute `nixos-rebuild build` dans un répertoire temporaire. Vérifie le chemin du dépôt et l’instantané du résultat. |
 | **Build & Apply** | Même construction, puis `sudo nixos-rebuild switch --store-path …` sur le résultat exact. Contrôle le profil système et `/run/current-system`. Cette action peut fermer Sway, Kitty, Zellij ou Neovim. |
 | **Apply on next boot** | Même construction puis `sudo nixos-rebuild boot --store-path …`. Met à jour le profil et le menu de démarrage. La session en cours reste active. Aucun redémarrage automatique. |
@@ -65,7 +77,7 @@ Le point d’entrée habituel est `/etc/nixos/configuration.nix` quand il corres
 
 Travailler avec un clone personnel. L’application vérifie le propriétaire, le type et les droits en écriture du répertoire, de `settings/`, de `configuration.nix` et de `settings/preferences.json`, y compris après authentification. Éviter les droits en écriture pour le groupe ou les autres. Ce contrôle ne certifie ni les modules importés ni les hooks Git. Relire le code Nix du dépôt et de son point d’entrée avant de lui accorder les privilèges du système. Ne jamais lancer l’interface avec sudo.
 
-Après succès, relire le diff, corriger si besoin le titre de commit en anglais et confirmer **Commit and push**. Seul le fichier de préférences vérifié est accepté sur `main`. Le fichier doit avoir été propre à l’ouverture et ne pas avoir de changement déjà indexé. Les autres fichiers, même indexés, restent en place. Git utilise l’identité et les accès déjà configurés. Si le fichier était déjà modifié, le traiter séparément après examen.
+Après application, choisir **Review Git diff**, relire le diff puis confirmer **Commit** avec un titre en anglais. **Push** fait l’objet d’une confirmation séparée. Un refus ou un échec Git laisse le déploiement local en place. Seul le fichier de préférences vérifié est accepté sur `main`. Le fichier doit avoir été propre à l’ouverture et ne pas avoir de changement déjà indexé. Les autres fichiers, même indexés, restent en place. Git utilise l’identité et les accès déjà configurés. Si le fichier était déjà modifié, le traiter séparément après examen.
 
 Avant publication, vérifier les URL de `origin` en local. L’outil exige une adresse unique identique pour la lecture et l’envoi. Une adresse d’envoi distincte ou multiple nécessite de publier manuellement après vérification. Garder les identifiants hors des URL.
 
@@ -73,7 +85,7 @@ L’édition fonctionne hors ligne. Une construction peut avoir besoin de télé
 
 ## Fonds et thèmes GRUB
 
-`F6` affiche les informations de la sélection. Pour un thème du catalogue, confirmer l’ouverture de la capture amont dans Firefox. Le menu standard a un aperçu textuel. Pour un import, l’aperçu utilise l’image locale principale ou le texte du thème. La capture amont ne simule ni le firmware ni le texte personnalisé.
+Le sélecteur embarque les captures réelles de GRUB sous OVMF en 1920×1080, avec une entrée Windows de test. Chaque thème du catalogue dispose d’un aperçu hors ligne et Particle-circle en a deux. Le rendu de référence ne simule ni le texte personnalisé ni le firmware du poste. Dans Kitty, y compris via le Zellij testé, `i` alterne entre l’image et les caractères colorés. Dans Neovim ou sans Kitty détecté, le rendu utilise les caractères. Les petits terminaux conservent le texte. Les imports locaux peuvent être inspectés avec **View layout**. `F6` sur le fond du bureau ouvre le fichier local dans Firefox.
 
 | Source et auteur | Version et licence annoncée | Adaptation ou contrainte |
 |---|---|---|
@@ -82,15 +94,15 @@ L’édition fonctionne hors ligne. Une construction peut avoir besoin de télé
 | [GRUB standard](https://www.gnu.org/software/grub/) · GNU | Nixpkgs · GPL-3.0+ | `standard` désactive le thème. Choix de secours. |
 | [Blue Screen of Life](https://www.gnome-look.org/p/2370581/) · harishnkr | 1.1 · GPL-3.0 | Texte de taille fixe, 1080p conseillé. |
 | [CRT TV](https://www.gnome-look.org/p/2327049/) · bulat-ch | v0.25.10.27 · GPL-3.0 | Variantes 1024×768, 1920×1080 et 2560×1440. |
-| [Marathon Map Screen](https://www.gnome-look.org/p/2359563/) · Woysful | 1.0.0 · GPL-3.0 | 1600×900, 1920×1080 ou 2560×1440. Titres courts pour le menu étroit. |
+| [Marathon Map Screen](https://www.gnome-look.org/p/2359563/) · Woysful | 1.0.0 · GPL-3.0 | 1600×900, 1920×1080 ou 2560×1440. Titres courts pour le menu étroit. Numéro unique et date mois-jour pour les générations. |
 | [Particle-circle](https://www.gnome-look.org/p/2272739/) · yeyushengfan258 | 2025-03-18 · GPL-3.0 | `sidebar` ou `window`, images 1080p, 2K et 4K. Un doublon de casse est écarté pour FAT. |
 | [OldBIOS](https://www.gnome-look.org/p/2072033/) · blausht | v1.0 · BSD, variante non précisée | Sélecteur de 568 pixels, sans image de fond. Vérifier la licence avant redistribution. |
 | [LainGrubTheme](https://www.gnome-look.org/p/2302085/) · uiriansan | 1.0.1 · GPL-3.0 | Conçu en 1080p. Ancrages relatifs pour les petits écrans. |
 | [BGRT](https://www.gnome-look.org/p/2170197/) · logonoff | 2.0.1 · GPL-3.0 | Menu noir et icônes amont. Le logo ACPI propre à la machine de l’auteur ne fait pas partie des ressources. |
 
-**Minimal GRUB Theme** (`minimal`) utilise directement les fichiers `theme.txt` et `custom.pf2` de l’archive. La fiche ne précise pas de numéro de version. Le catalogue indique sa date de mise à jour et fixe le SHA-256 du téléchargement. Aucun script d’installation du thème n’est exécuté. Le délai reste celui de NixOS. Si un autre thème est enregistré, réinitialiser **Bootloader → GRUB theme** pour retrouver le défaut.
+**Minimal GRUB Theme** (`minimal`) conserve la police et les couleurs d’aspy606. Nix corrige le nom interne de la police et l’ancrage du menu. La fiche ne précise pas de numéro de version. Le catalogue fixe la date et le SHA-256. Aucun installateur tiers n’est exécuté. Réinitialiser **Boot menu → GRUB theme** pour retrouver le défaut puis confirmer `F2`.
 
-Le [catalogue](../settings/themes.json) précise versions, archives, empreintes et aperçus. Nix ne récupère que la variante nécessaire. Pour les sources OpenDesktop à URL temporaire, il recherche le nom exact du fichier puis impose le SHA-256. Une suppression ou un changement du fichier fait échouer la construction. Le choix de variante suit la résolution demandée. Un mode de repli du firmware peut donc donner une géométrie différente. [UEFI, Windows et générations](migration.md#grub-windows-et-minegrub).
+Le [catalogue](../settings/themes.json) précise versions, archives, empreintes et aperçus. Nix récupère les ressources nécessaires à la variante choisie. En 720p, CRT combine la petite police et le cadre 16:9 de deux archives épinglées. Pour les sources OpenDesktop à URL temporaire, il recherche le nom exact du fichier puis impose le SHA-256. Une suppression ou un changement du fichier fait échouer la construction. Le choix de variante suit la résolution demandée. Un mode de repli du firmware peut donc donner une géométrie différente. [UEFI, Windows et générations](migration.md#grub-windows-et-minegrub).
 
 Dans **Actions**, importer un PNG ou JPEG non animé (320×200 minimum, 24 mégapixels maximum), un dossier de thème, un ZIP ou un TAR pris en charge. Le sélecteur accepte un chemin local. Limites de 24 Mio par fichier ou archive, 48 Mio décompressés et 512 entrées. Un thème doit contenir un unique `theme.txt` de 64 Kio au plus, un `boot_menu` et ses ressources locales PNG, JPEG ou PF2. Les liens, chemins sortants et fichiers spéciaux sont refusés. Aucun installateur importé n’est lancé. Le contrôle structurel ne garantit pas la compatibilité avec tous les parseurs GRUB.
 

@@ -4,6 +4,16 @@
 
 ## Framework Settings
 
+| Contexte | Touches |
+|---|---|
+| Liste et résultats | `j` / `k` ou flèches, `gg` / `G`, `Ctrl+d` / `Ctrl+u`, `/` puis `Entrée`, `n` / `N` |
+| Ouvrir, basculer, revenir | `l` ou `Entrée`, `Espace`, `h` ou `Échap` |
+| Focus, aide, fermeture | `Tab` / `Maj+Tab`, `?`, `q` |
+| [Enregistrer et appliquer](settings.md#enregistrer-construire-et-publier) | `F2` propose un plan. `F3` ouvre les actions dont **Save only** et les journaux. `F8` construit sans activer. |
+| Filtres et aperçus | `F4`, `F6`. Dans le sélecteur, `/` cherche aussi l’auteur, `i` change de rendu dans Kitty. |
+
+Dans le terminal de `:Settings`, les touches sont envoyées à l’application en mode terminal. `F2` y ouvre la revue des changements. Dans un buffer source en mode normal il conserve sa fonction de diagnostic. Sous Zellij, rester en mode verrouillé.
+
 Les tableaux de ce guide indiquent les défauts. `framework-settings --section keybindings` affiche les raccourcis enregistrés, les valeurs de la génération active et leurs éventuelles différences. Ajouter `--app sway` ou `--app neovim` pour cibler une application. `--read-only` limite à la consultation. Dans Neovim, `:Settings` ouvre la section de l’éditeur, `:Settings keybindings` édite ses touches et `:Shortcuts` interroge les mappings effectivement chargés, y compris ceux du buffer.
 
 Pour consulter dans Neovim, taper `:Settings! keybindings`. Avec `:Settings!`, la consultation s’ouvre sur les préférences de l’éditeur. `Échap` ferme un dialogue ou quitte la recherche, `q` ferme le panneau depuis la liste. Une consultation ne demande aucune construction.

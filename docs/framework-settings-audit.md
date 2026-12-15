@@ -2,6 +2,8 @@
 
 14 décembre 2026 · x86-64 · branche `main`
 
+Les résultats ci-dessous précèdent la refonte. Voir les [contrôles du registre et de GRUB](verification.md#registre-du-15-décembre-2026) et le [parcours actuel](settings.md#enregistrer-construire-et-publier).
+
 ## Décision
 
 Le profil par défaut est constructible et les exemples des quatre langages passent sur un compte de test vierge. Les risques prioritaires corrigés concernent l’envoi Git à une autre destination, l’import de fichiers liés et la confiance accordée au clone avant une opération privilégiée. Aucun défaut critique confirmé. Une installation physique et les accès authentifiés restent à valider.
