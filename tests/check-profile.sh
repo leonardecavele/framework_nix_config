@@ -8,6 +8,7 @@ set -uo pipefail
 export PATH="$system/sw/bin" CARGO_NET_OFFLINE=true
 export LOCALE_ARCHIVE="$system/sw/lib/locale/locale-archive"
 for tool in framework-settings framework-config framework-window framework-clipboard framework-annotate open \
+  restic rclone kanshi upower fwupdmgr nmcli udisksctl discord \
   trash-put trash-list trash-restore imv mpv zathura swappy wf-recorder bluetuith wiremix \
   go gofmt gopls dlv tsc node npm typescript-language-server vscode-html-language-server \
   valgrind strace ltrace direnv atuin git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake ctest bear pkg-config \
@@ -164,6 +165,16 @@ check_neovim '+luafile editor.lua'
 check_neovim '+luafile workspace.lua'
 check_neovim '+luafile review.lua'
 check_neovim '+luafile launch.lua'
+(
+  cd go
+  export GOTOOLCHAIN=local GOPROXY=off GOTELEMETRY=off
+  test -z "$(gofmt -l .)"
+  go vet ./...
+  go test ./...
+  go run . | grep -Fxq 'Hello, Framework'
+  check_neovim main_test.go '+luafile ../languages.lua'
+)
+(cd solid && check_neovim src/index.tsx '+luafile ../languages.lua')
 (
   cd rust
   cargo run --frozen

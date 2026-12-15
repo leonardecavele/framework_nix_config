@@ -6,8 +6,11 @@ system=$(realpath "${1:-/run/current-system}")
 repo=$PWD
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp"/{home,c,python,rust/src}
+mkdir -p "$tmp"/{home,c,go,solid/src,python,rust/src}
 cp examples/c/{CMakeLists.txt,*.c,*.cpp,*.h,*.hpp} "$tmp/c/"
+cp examples/go/{go.mod,*.go} "$tmp/go/"
+cp examples/solid/{package.json,package-lock.json,tsconfig.json} "$tmp/solid/"
+cp examples/solid/src/*.tsx "$tmp/solid/src/"
 cp examples/python/{*.py,pyproject.toml} "$tmp/python/"
 cp examples/rust/{Cargo.toml,Cargo.lock} "$tmp/rust/"
 cp examples/rust/src/*.rs "$tmp/rust/src/"
