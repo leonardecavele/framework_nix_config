@@ -136,10 +136,12 @@ def snapshot() -> dict[str, str]:
         ),
         "audio": query("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@").removeprefix(
             "Volume: "
-        ),
+        )
+        or "Unavailable",
         "microphone": query(
             "wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"
-        ).removeprefix("Volume: "),
+        ).removeprefix("Volume: ")
+        or "Unavailable",
         "brightness": bright[3] if len(bright) > 3 else "No backlight",
     }
 

@@ -119,3 +119,18 @@ def test_repeated_toggles_preserve_one_window(monkeypatch, tmp_path):
         "[con_id=13] move scratchpad",
         "[con_id=13] move container to workspace current, move position center, focus",
     ]
+
+
+def test_system_snapshot_can_be_linked_but_local_state_cannot(repo):
+    from framework_settings.local import Local, active
+
+    store = repo / "snapshot"
+    store.write_text('{"values":{"editors.default":"Neovim"}}')
+    system = repo / "settings.json"
+    system.symlink_to(store)
+    assert active(system)["editors.default"] == "Neovim"
+    state = Local("projects")
+    state.path.parent.mkdir(parents=True)
+    state.path.symlink_to(store)
+    with pytest.raises(ValueError, match="regular file"):
+        Local("projects")

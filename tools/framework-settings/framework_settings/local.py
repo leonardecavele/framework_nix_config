@@ -9,9 +9,13 @@ from .resources import regular
 from .storage import atomic, private
 
 
-def active() -> Values:
-    path = Path("/etc/framework/settings.json")
-    return decode(regular(path))["values"] if path.is_file() else {}
+def active(path: Path = Path("/etc/framework/settings.json")) -> Values:
+    # NixOS links this system-owned snapshot to the store. User state stays no-follow.
+    return (
+        decode(regular(path.resolve(strict=True), 131072))["values"]
+        if path.is_file()
+        else {}
+    )
 
 
 class Local:
