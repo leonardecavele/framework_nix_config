@@ -82,6 +82,8 @@ async def configure(panel: Controls, state: Local) -> None:
     profile = data | result | {"network": network}
     repo = await asyncio.to_thread(b.Repository, profile, password)
     if not result["share"]:
+        if await asyncio.to_thread(b.network, profile["host"]) != network:
+            raise RuntimeError(b.TRUST)
         shares = json.loads(
             await asyncio.to_thread(repo.remote, "lsjson", "nas:", "--dirs-only")
         )
@@ -103,6 +105,8 @@ async def configure(panel: Controls, state: Local) -> None:
 
     def save() -> None:
         with b.locked():
+            if Local("backup").raw != state.raw:
+                raise ValueError("Backup profile changed. Reopen Connect NAS.")
             if b.network(profile["host"]) != network:
                 raise RuntimeError(b.TRUST)
             if profile.get("id"):
@@ -158,7 +162,7 @@ async def connect(panel: Controls, state: Local, create: bool) -> None:
     status = await asyncio.to_thread(
         b.operate, "init" if create else "connect", supplied
     )
-    if await panel.review(status, b.description(data), "Back up now"):
+    if await panel.review(status, b.description(Local("backup").data), "Back up now"):
         await panel.review("Backups", await asyncio.to_thread(b.operate, "copy"))
 
 
@@ -179,6 +183,8 @@ async def handle(panel: Controls, task: str) -> None:
 
             def forget() -> None:
                 with b.locked():
+                    if Local("backup").raw != state.raw:
+                        raise ValueError("Backup profile changed. Review access again.")
                     b.secret("SMB", "")
                     b.secret("Restic", "")
                     state.data = {}

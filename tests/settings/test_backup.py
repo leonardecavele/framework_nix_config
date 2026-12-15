@@ -97,3 +97,24 @@ def test_error_sanitization():
     ]:
         result = b.failure(text + b"Dummy-Secret", code)
         assert expect in result and "Dummy" not in result
+
+
+def test_partial_backup_does_not_advance_the_timer(repo, monkeypatch):
+    state = Local("backup")
+    state.data = profile() | {"success": 123}
+    state.save()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(repo.parent / "run"))
+    monkeypatch.setattr(b, "network", lambda host: "wifi")
+    monkeypatch.setattr(b, "query", lambda *args: "inactive")
+    monkeypatch.setattr(b, "secret", lambda kind: "Dummy-Secret")
+    monkeypatch.setattr(b, "invoke", lambda *args: b"temporary")
+
+    def fail(*args):
+        raise RuntimeError(b.failure(b"Dummy-Secret", 3))
+
+    monkeypatch.setattr(b.Repository, "action", fail)
+    with pytest.raises(RuntimeError, match="Partial"):
+        b.operate("copy", automatic=True)
+    after = Local("backup")
+    assert after.data["success"] == 123 and "Partial" in after.data["incident"]
+    assert b"Dummy-Secret" not in after.path.read_bytes()

@@ -381,9 +381,14 @@ def operate(task: str, value: str = "", *, automatic: bool = False) -> str:
                 data["success"] = int(time.time())
                 profile.save()
             return result
-        except RuntimeError as err:
-            if task == "copy" and data.get("incident") != str(err):
-                data["incident"] = str(err)
+        except (RuntimeError, ValueError) as err:
+            issue = (
+                str(err)
+                if isinstance(err, RuntimeError)
+                else "Check source folders or repository metadata."
+            )
+            if task == "copy" and data.get("incident") != issue:
+                data["incident"] = issue
                 profile.save()
             raise
 
