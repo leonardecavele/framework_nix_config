@@ -92,3 +92,30 @@ def test_custom_shortcut_precedes_new_default(session):
     assert vals["keybindings.sway.quick"] == []
     assert vals["keybindings.sway.browser"] == ["Super+i"]
     session.schema.validate(vals)
+
+
+def test_repeated_toggles_preserve_one_window(monkeypatch, tmp_path):
+    import fcntl
+
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    actions = []
+    node = {"id": 13, "app_id": "framework-floating", "visible": True, "focused": True}
+
+    def sway(*args):
+        if args[-1] == "get_tree":
+            return json.dumps({"nodes": [{"floating_nodes": [node]}]})
+        actions.append(args[-1])
+        return ""
+
+    monkeypatch.setattr(live, "run", sway)
+    monkeypatch.setattr(live, "detached", lambda *args: pytest.fail("Duplicate Kitty"))
+    live.toggle(["floating"])
+    node.update(visible=False, focused=False)
+    live.toggle(["floating"])
+    with (tmp_path / "framework-floating").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        live.toggle(["floating"])
+    assert actions == [
+        "[con_id=13] move scratchpad",
+        "[con_id=13] move container to workspace current, move position center, focus",
+    ]

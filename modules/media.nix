@@ -39,14 +39,17 @@ let
     name = "record-screen";
     runtimeInputs = with pkgs; [
       wf-recorder
+      sway
+      jq
       libnotify
     ];
     text = ''
       umask 077
       mkdir -p "$HOME/Videos/Recordings"
       target="$HOME/Videos/Recordings/$(date +%F-%H%M%S-%N).mkv"
-      notify-send "Starting screen recording" "$target" || true
-      exec wf-recorder -f "$target"
+      output=$(swaymsg -rt get_outputs | jq -er '.[] | select(.active and .focused) | .name')
+      notify-send "Recording $output without audio" "$target" || true
+      exec wf-recorder -o "$output" -f "$target"
     '';
   };
 in

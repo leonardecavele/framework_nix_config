@@ -341,7 +341,7 @@ class Panel(Controls):
                 if await self.review(
                     "Recording   /   "
                     + ("Active" if active == "active" else "Stopped"),
-                    "Silent video in ~/Videos/Recordings. A notification shows the filename.",
+                    "Focused display, no audio. A notification shows the filename in ~/Videos/Recordings.",
                     operation.title(),
                 ):
                     await asyncio.to_thread(

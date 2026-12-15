@@ -38,8 +38,8 @@ def query(*argv: str) -> str:
 
 def detached(
     *args: str, cwd: Path | None = None, env: dict[str, str] | None = None
-) -> None:
-    subprocess.Popen(
+) -> subprocess.Popen[bytes]:
+    return subprocess.Popen(
         args,
         start_new_session=True,
         stdin=subprocess.DEVNULL,
@@ -91,9 +91,11 @@ def toggle(args: list[str]) -> None:
             run("swaymsg", "-q", target + action)
             return
         command = [] if name == "floating" else ["framework-settings", "--page", name]
-        detached("kitty", "--class", identity, *command)
-        for _ in range(40):
-            time.sleep(0.1)
+        child = detached("kitty", "--class", identity, *command)
+        # Keep the launch lock until Sway maps the window, including on cold VM starts.
+        deadline = time.monotonic() + 60
+        while child.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.2)
             if find():
                 return
 
