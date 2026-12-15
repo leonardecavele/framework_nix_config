@@ -27,10 +27,16 @@ let
       resolution
     else
       "1920x1080";
-  archive = import ./theme-source.nix {
-    inherit pkgs;
-    asset = catalog.${theme}.assets.${variant};
-  };
+  archive =
+    size:
+    import ./theme-source.nix {
+      inherit pkgs;
+      asset = catalog.${theme}.assets.${size};
+    };
+  # The small CRT font fits 720p. Its archive only contains a 4:3 bezel.
+  wideCrt = pkgs.lib.optionalString (theme == "crt" && resolution == "1280x720") (
+    archive "1920x1080"
+  );
   minegrub = pkgs.fetchFromGitHub {
     owner = "Lxtharia";
     repo = "minegrub-theme";
@@ -45,7 +51,7 @@ else if pkgs.lib.hasPrefix "local-" theme then
 else if theme != "minegrub" then
   pkgs.runCommand "grub-${theme}" { } ''
     cd ${source}
-    ${python}/bin/python -m framework_settings.themes ${archive} ${theme} ${resolution} ${layout} "$out"
+    ${python}/bin/python -m framework_settings.themes ${archive variant} ${theme} ${resolution} ${layout} "$out" ${wideCrt}
   ''
 else
   pkgs.runCommand "minegrub-theme" { } ''
@@ -70,6 +76,7 @@ else
     # GRUB enforces a three-row minimum. Scroll both layers at 3 x 72px.
     # Minegrub positions the options bar at 72px per entry plus 26px.
     substitute layout.txt "$out/theme.txt" \
+      --replace-fail '647 Packages Installed' 'NixOS' \
       --replace-fail 'top = 0' 'top = 8%' \
       --replace-fail 'height = 500' 'height = 216' \
       --replace-fail 'top = 40%+314' 'top = 40%+170'

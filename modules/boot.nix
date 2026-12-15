@@ -52,7 +52,7 @@ in
           fi
         '';
 
-      # Keep the generation number, date and release inside narrow menus.
+      # Marathon repeats the title in a 16% sidebar. Keep the unique ID first.
       extraInstallCommands = ''
         ${pkgs.gnused}/bin/sed -i \
           -e 's/^menuentry "NixOS" /menuentry "${
@@ -64,6 +64,7 @@ in
           }" /' \
           -e 's/^menuentry "NixOS - Configuration \([0-9]\+\) (/menuentry "#\1 (/' \
           -e '/^menuentry "#[0-9]\+ (/s/\.[0-9a-f]\{12\})" /)" /' \
+          ${lib.optionalString narrow ''-e 's/^menuentry "#\([0-9]\+\) ([0-9]\{4\}-\([0-9][0-9]-[0-9][0-9]\)[^"]*" /menuentry "#\1 \2" /' ''}\
           /boot/grub/grub.cfg
       '';
     };
