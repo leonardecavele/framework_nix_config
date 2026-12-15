@@ -116,6 +116,15 @@ def battery(root: Path = Path("/sys/class/power_supply")) -> dict[str, tuple[str
     return values
 
 
+def volume(device: str) -> str:
+    value = query("wpctl", "get-volume", device)
+    level, separator, state = value.removeprefix("Volume: ").partition(" ")
+    try:
+        return f"{float(level):.0%}{separator}{state}"
+    except ValueError:
+        return "Unavailable"
+
+
 def snapshot() -> dict[str, str]:
     bright = query("brightnessctl", "-c", "backlight", "-m").split(",")
     wifi = query("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device")
@@ -136,14 +145,8 @@ def snapshot() -> dict[str, str]:
             (line.strip() for line in blue.splitlines() if "Powered:" in line),
             "No controller",
         ),
-        "audio": query("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@").removeprefix(
-            "Volume: "
-        )
-        or "Unavailable",
-        "microphone": query(
-            "wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"
-        ).removeprefix("Volume: ")
-        or "Unavailable",
+        "audio": volume("@DEFAULT_AUDIO_SINK@"),
+        "microphone": volume("@DEFAULT_AUDIO_SOURCE@"),
         "brightness": bright[3] if len(bright) > 3 else "No backlight",
     }
 

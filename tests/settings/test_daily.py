@@ -41,6 +41,15 @@ async def test_return_preserves_draft(session, monkeypatch):
         assert app.section == "desktop" and session.values["desktop.gaps"] == 7
 
 
+def test_quick_audio_keeps_mute_and_reports_missing_devices(monkeypatch):
+    replies = iter(["Volume: 0.44", "Volume: 1.05 [MUTED]", "", "Unavailable"])
+    monkeypatch.setattr(live, "query", lambda *args: next(replies))
+    assert live.volume("sink") == "44%"
+    assert live.volume("source") == "105% [MUTED]"
+    assert live.volume("sink") == "Unavailable"
+    assert live.volume("source") == "Unavailable"
+
+
 def test_controls_do_not_edit_git(repo, monkeypatch):
     actions = []
     monkeypatch.setattr(Panel, "native", lambda self, *args: actions.append(args))
