@@ -54,7 +54,7 @@ class Schema:
     def __init__(self, directory: Path):
         schema = decode(resources.regular(directory / "schema.json"))
         if schema.get("version") != 1:
-            raise ValueError("Unsupported schema. Update Framework Settings first.")
+            raise ValueError("Unsupported schema. Update Framework Config first.")
         self.sections: list[str] = schema["sections"]
         self.fields: Values = schema["settings"]
         self.themes = decode(resources.regular(directory / "themes.json"))

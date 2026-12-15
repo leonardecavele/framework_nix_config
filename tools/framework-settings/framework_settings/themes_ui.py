@@ -108,7 +108,7 @@ class ThemePicker(ModalScreen[str]):
     def compose(self) -> ComposeResult:
         with Vertical(id="themes"):
             yield Static(
-                "Framework Settings    /    Boot menu    /    GRUB theme",
+                "Framework Config    /    Boot menu    /    GRUB theme",
                 classes="heading",
             )
             with Horizontal(id="heading"):

@@ -23,7 +23,7 @@ from .themes_ui import THEME, ThemePicker
 
 
 class Settings(DeploymentApp):
-    TITLE = "Framework Settings"
+    TITLE = "Framework Config"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[BindingType]] = [
         ("ctrl+f,slash", "search", "Search"),
@@ -64,7 +64,7 @@ class Settings(DeploymentApp):
         ]
 
     def compose(self) -> ComposeResult:
-        yield Static("Framework Settings", id="top", markup=False)
+        yield Static("Framework Config", id="top", markup=False)
         with HorizontalScroll(id="nav", can_focus=False):
             for section in ["overview", *self.sections[:6], "more"]:
                 yield Button(register.name(section), id="tab-" + section, compact=True)
@@ -123,7 +123,7 @@ class Settings(DeploymentApp):
         query = self.query_one("#search", Input).value.strip()
         overview = self.section == "overview" and not query
         shortcuts = self.section == "keybindings" and not query
-        title = "Framework Settings"
+        title = "Framework Config"
         status = register.status(self.s)
         width = max(28, self.size.width - (2 if self.has_class("compact") else 8))
         if width > 86:
