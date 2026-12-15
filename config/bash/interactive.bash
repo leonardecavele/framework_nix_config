@@ -1,7 +1,9 @@
 # Nix substitutes the store path when building the profile.
 # shellcheck disable=SC1091
 source @fzf@/share/fzf/key-bindings.bash
-@if:terminal.atuin@eval "$(atuin init bash)"
+if @terminal.atuin@ && [[ -t 0 && -t 1 && -z ${__atuin_initialized-} ]]; then
+  eval "$(atuin init bash)"
+fi
 shopt -s histappend
 HISTCONTROL=ignoreboth
 HISTIGNORE='*password=*:*passwd=*:*secret=*:*token=*:*api_key=*:*Authorization:*'
@@ -24,7 +26,7 @@ framework_prompt() {
   fi
   PS1="\[\e[${color}m\]$status \[\e[32m\]\u@\h \[\e[34m\]\${framework_dir:-/}\[\e[35m\]\${framework_git}\[\e[0m\] \$ "
 }
-if [[ ${PROMPT_COMMAND[0]-} != framework_prompt ]]; then
+if [[ ${PROMPT_COMMAND[*]-} != *framework_prompt* ]]; then
   PROMPT_COMMAND=(framework_prompt "${PROMPT_COMMAND[@]}")
 fi
 

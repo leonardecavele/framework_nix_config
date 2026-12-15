@@ -7,7 +7,10 @@ source "$system/etc/set-environment"
 set -uo pipefail
 export PATH="$system/sw/bin" CARGO_NET_OFFLINE=true
 export LOCALE_ARCHIVE="$system/sw/lib/locale/locale-archive"
-for tool in framework-settings git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake ctest bear pkg-config \
+for tool in framework-settings framework-config framework-window framework-clipboard framework-annotate open \
+  trash-put trash-list trash-restore imv mpv zathura swappy wf-recorder bluetuith wiremix \
+  go gofmt gopls dlv tsc node npm typescript-language-server vscode-html-language-server \
+  valgrind strace ltrace direnv atuin git nvim bat macchina codex fzf fd rg wl-copy wl-paste gcc g++ clang clang++ make cmake ctest bear pkg-config \
   clangd clang-format gdb python3 basedpyright basedpyright-langserver ruff nixd nixfmt \
   lua-language-server stylua bash-language-server shellcheck shfmt rustc cargo rustfmt \
   cargo-clippy rust-analyzer rust-gdb kitty zellij yazi lazygit lazydocker btop notify-send \
@@ -27,6 +30,7 @@ test "$(cat "$system/etc/hostname")" = framework
 test ! -e "$system/etc/devbook"
 test ! -L "$system/etc/devbook"
 export XDG_CONFIG_HOME="$system/etc/framework"
+export ATUIN_CONFIG_DIR="$system/etc/framework/atuin"
 grep -Fxq 'theme = "Framework"' "$XDG_CONFIG_HOME/macchina/macchina.toml"
 links=$(grep -o '/nix/store/[^ ]*-framework-links.bash' "$system/etc/profile")
 (
@@ -42,6 +46,7 @@ links=$(grep -o '/nix/store/[^ ]*-framework-links.bash' "$system/etc/profile")
     bash "$links" 2>"$login.log"
     grep -q 'kitty/kitty.conf' "$login.log"
     grep -q 'mako/config' "$login.log"
+    test "$(readlink "$HOME/.ideavimrc")" = /etc/framework/ideavimrc
     grep -qx personal "$XDG_CONFIG_HOME/kitty/kitty.conf"
     test "$(readlink "$XDG_CONFIG_HOME/mako/config")" = missing
     test "$(readlink "$XDG_CONFIG_HOME/yazi/theme.toml")" = /etc/devbook/other.toml
@@ -70,6 +75,7 @@ links=$(grep -o '/nix/store/[^ ]*-framework-links.bash' "$system/etc/profile")
 grep -Fq 'export FRAMEWORK_SWAY_STARTED=1' "$system/etc/profile"
 grep -Fq 'sway --config /etc/sway/config' "$system/etc/profile"
 test ! -e "$system/etc/framework/nvim"
+grep -Fxq 'nmap gd <Action>(GotoDeclaration)' "$system/etc/framework/ideavimrc"
 echo "Login links and personal overrides OK"
 macchina >readouts
 grep -q Kernel readouts
