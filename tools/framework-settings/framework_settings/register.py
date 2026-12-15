@@ -31,6 +31,11 @@ CATEGORIES = {
         "Music, browser and system monitor",
         "applications.feishin",
     ),
+    "editors": (
+        "Editors",
+        "Project defaults, JetBrains and IdeaVim",
+        "editors.default",
+    ),
     "development": (
         "Development",
         "Toolchains, language servers and Docker",

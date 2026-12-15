@@ -73,6 +73,9 @@ def generate(
     (out / "settings.json").write_text(
         json.dumps({"version": 1, "values": prefs}, sort_keys=True)
     )
+    from .ideavim import config
+
+    (out / "ideavimrc").write_text(config(prefs))
     # Native Vim commands do not appear in the runtime keymap list.
     native: dict[str, dict[str, str]] = {}
     for name, spec in schema.fields.items():

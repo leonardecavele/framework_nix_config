@@ -71,7 +71,7 @@ vim.lsp.config("basedpyright", {
   end,
 })
 if p["development.lsp"] then
-  vim.lsp.enable({ "nixd", "lua_ls", "bashls" })
+  vim.lsp.enable({ "nixd", "lua_ls", "bashls", "gopls", "ts_ls", "html", "cssls", "jsonls" })
   if p["development.clang"] then
     vim.lsp.enable("clangd")
   end
@@ -155,6 +155,14 @@ vim.api.nvim_create_autocmd("LspAttach", {
       require("framework.actions").select({ "source.organizeImports", "source.fixAll" })
     end, "Organize imports or fix all")
     bind("format", function()
+      if
+        vim.list_contains(
+          { "javascript", "javascriptreact", "typescript", "typescriptreact", "html", "css", "json" },
+          vim.bo.filetype
+        ) and require("framework.web").prettier()
+      then
+        return
+      end
       vim.lsp.buf.format({
         timeout_ms = 5000,
         filter = function(client)

@@ -100,6 +100,7 @@ in
     (command "framework-window" "--window")
   ];
   environment.etc = {
+    "framework/ideavimrc".source = "${generated}/ideavimrc";
     "framework/settings.json".source = "${generated}/settings.json";
     "framework/repository".text = toString ../.;
   };

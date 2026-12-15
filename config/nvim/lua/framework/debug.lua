@@ -16,6 +16,14 @@ for _, lang in ipairs({ "c", "cpp", "rust" }) do
     },
   }
 end
+dap.adapters.go = {
+  type = "server",
+  port = "${port}",
+  executable = { command = "dlv", args = { "dap", "--listen=127.0.0.1:${port}" } },
+}
+dap.configurations.go = {
+  { name = "Current package", type = "go", request = "launch", mode = "debug", program = "${fileDirname}" },
+}
 dap.adapters.python =
   { type = "executable", command = vim.g.framework_debug_python, args = { "-m", "debugpy.adapter" } }
 dap.configurations.python = {

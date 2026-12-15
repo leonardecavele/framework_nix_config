@@ -73,7 +73,10 @@ end
 
 function M.argv(cfg)
   local argv = {}
-  if cfg.type == "python" then
+  if cfg.type == "go" and cfg.mode ~= "exec" then
+    assert(cfg.mode == "debug" or cfg.mode == nil, "Run supports Go debug and exec modes")
+    vim.list_extend(argv, { "go", "run" })
+  elseif cfg.type == "python" then
     table.insert(argv, cfg.pythonPath)
     if cfg.module then
       vim.list_extend(argv, { "-m", cfg.module })
@@ -204,9 +207,22 @@ function M.choose(debug)
     return vim.notify(tostring(configs), vim.log.levels.ERROR)
   end
   local options = vim.tbl_filter(function(c)
-    return c.request == "launch" and vim.list_contains({ "gdb", "rust-gdb", "python", "debugpy" }, c.type)
+    return c.request == "launch"
+      and vim.list_contains({ "gdb", "rust-gdb", "python", "debugpy", "go" }, c.type)
   end, configs)
-  if ft == "python" then
+  if not debug then
+    vim.list_extend(options, require("framework.web").scripts(file))
+  end
+  if ft == "go" then
+    table.insert(options, {
+      name = "Current Go package",
+      type = "go",
+      request = "launch",
+      mode = "debug",
+      program = vim.fs.dirname(file),
+      cwd = vim.fs.dirname(file),
+    })
+  elseif ft == "python" then
     table.insert(
       options,
       { name = "Current Python file", type = "python", request = "launch", program = file }

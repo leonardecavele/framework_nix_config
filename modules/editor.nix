@@ -54,6 +54,12 @@ in
             cpp
             rust
             python
+            go
+            javascript
+            typescript
+            tsx
+            html
+            css
             bash
             lua
             nix

@@ -333,6 +333,7 @@ class Settings(DeploymentApp):
     def menu(self) -> dict[str, str]:
         result = {
             "help": "Keyboard help",
+            "ideavim": "IdeaVim mappings",
             "daily": "Session settings    F1",
             "info": "System information",
             "changes": "Changes and validation",
@@ -460,6 +461,19 @@ class Settings(DeploymentApp):
             )
             if section:
                 self.open_section(section)
+        elif action == "ideavim":
+            from .ideavim import config
+
+            home = Path.home() / ".ideavimrc"
+            managed = home.is_symlink() and home.readlink() == Path(
+                "/etc/framework/ideavimrc"
+            )
+            await self.review(
+                "IdeaVim   /   draft mappings",
+                ("Managed" if managed else "Personal file or not linked yet")
+                + "\n\n"
+                + config(s.values),
+            )
         elif action == "help":
             await self.review(
                 "Keyboard    /    " + register.name(self.section),

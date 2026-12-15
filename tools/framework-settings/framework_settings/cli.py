@@ -68,7 +68,7 @@ def main() -> None:
         prog="framework-settings",
         epilog="Use framework-config to edit reproducible preferences. Legacy configuration flags still work.",
     )
-    parser.add_argument("--page", choices=tuple(PAGES), default="home")
+    parser.add_argument("--page", choices=(*PAGES, "projects"), default="home")
     parser.add_argument("--read-only", action="store_true")
     args = parser.parse_args()
     Daily(args.page, args.read_only).run()

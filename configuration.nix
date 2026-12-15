@@ -10,6 +10,7 @@
     ./modules/config-files.nix
     ./modules/terminal.nix
     ./modules/editor.nix
+    ./modules/editors.nix
     ./modules/development.nix
     ./modules/maintenance.nix
   ];

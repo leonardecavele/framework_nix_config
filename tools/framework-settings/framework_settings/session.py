@@ -57,8 +57,8 @@ def windows(tree: dict[str, Any]):
 
 
 def toggle(args: list[str]) -> None:
-    if len(args) != 1 or args[0] not in ("quick", "floating"):
-        raise ValueError("Choose quick or floating")
+    if len(args) != 1 or args[0] not in ("quick", "floating", "projects"):
+        raise ValueError("Choose quick, projects or floating")
     name = args[0]
     identity = "framework-" + name
 

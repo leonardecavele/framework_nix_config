@@ -15,10 +15,18 @@ end
 
 function M.root(markers)
   local path = context()
-  return vim.fs.root(
-    path,
-    markers or { { ".git", "Cargo.toml", "pyproject.toml", "CMakeLists.txt", "Makefile" } }
-  ) or (vim.fn.isdirectory(path) == 1 and path or vim.fs.dirname(path))
+  return vim.fs.root(path, markers or {
+    {
+      ".git",
+      "go.mod",
+      "go.work",
+      "package.json",
+      "Cargo.toml",
+      "pyproject.toml",
+      "CMakeLists.txt",
+      "Makefile",
+    },
+  }) or (vim.fn.isdirectory(path) == 1 and path or vim.fs.dirname(path))
 end
 
 function M.source()

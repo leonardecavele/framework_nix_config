@@ -19,6 +19,16 @@
     [
       (lib.hiPrio gcc)
       gdb
+      valgrind
+      strace
+      ltrace
+      go
+      gopls
+      delve
+      nodejs
+      typescript_5
+      typescript-language-server
+      vscode-langservers-extracted
       gnumake
       cmake
       pkg-config

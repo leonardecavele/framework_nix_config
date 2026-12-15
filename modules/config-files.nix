@@ -27,6 +27,10 @@ let
         printf 'Keeping personal configuration at %s instead of %s\n' "$dest" "$target" >&2
       fi
     done
+    dest="$HOME/.ideavimrc"
+    if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
+      ln -sT /etc/framework/ideavimrc "$dest"
+    fi
     unset dest target item
   '';
 in

@@ -112,13 +112,15 @@ local function debug(kind, program, args, cwd, extra)
 end
 
 local function names(lang)
-  local pattern = lang == "rust" and "(function_item) @fn" or "(function_definition) @fn"
+  local pattern = ({ go = "(function_declaration) @fn", rust = "(function_item) @fn" })[lang]
+    or "(function_definition) @fn"
   local query = vim.treesitter.query.parse(lang, pattern)
   local tree = vim.treesitter.get_parser(0, lang):parse()[1]
   local found, nearest = {}, nil
   for _, node in query:iter_captures(tree:root(), 0) do
     local name = vim.treesitter.get_node_text(node:field("name")[1], 0)
-    local test = lang == "python" and vim.startswith(name, "test")
+    local test = (lang == "python" and vim.startswith(name, "test"))
+      or (lang == "go" and name:match("^Test[^a-z]"))
     if lang == "rust" then
       local attr = node:prev_named_sibling()
       while attr and attr:type() == "attribute_item" do
@@ -144,6 +146,20 @@ local function names(lang)
   end
   assert(found[1], "No test function found in this file")
   return found, nearest or found[1]
+end
+
+local function go(ctx, scope, file)
+  if scope == "Suite" then
+    return run(ctx, { "go", "test", "./..." })
+  end
+  assert(file:match("_test%.go$"), "Open a Go test file first")
+  local all, nearest = names("go")
+  ctx.root = vim.fs.dirname(file)
+  local filter = "^(" .. (scope == "File" and table.concat(all, "|") or nearest) .. ")$"
+  if scope == "Debug" then
+    return debug("go", ctx.root, { "-test.run", filter }, ctx.root, { mode = "test" })
+  end
+  run(ctx, { "go", "test", "-run", filter, "." })
 end
 
 local function python(ctx, scope, file)
@@ -259,11 +275,12 @@ function M.start(scope)
   end
   project.source()
   local ft = vim.bo.filetype
-  local adapter = ({ python = python, rust = rust, c = ctest, cpp = ctest })[ft]
+  local adapter = ({ go = go, python = python, rust = rust, c = ctest, cpp = ctest })[ft]
   if not adapter then
-    return vim.notify("Open a C, C++, Rust or Python file first")
+    return vim.notify("Open a C, C++, Rust, Go or Python file first")
   end
   local markers = ({
+    go = "go.mod",
     rust = "Cargo.toml",
     python = { { "pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini" }, ".git" },
   })[ft]

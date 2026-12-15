@@ -106,12 +106,6 @@ in
   };
   xdg.mime.defaultApplications = handlers;
   environment.etc."framework/mime.json".text = builtins.toJSON handlers;
-  nixpkgs.config.allowUnfreePredicate =
-    pkg:
-    builtins.elem (lib.getName pkg) [
-      "discord"
-      "discord-unwrapped"
-    ];
   environment.systemPackages = with pkgs; [
     discord
     imv

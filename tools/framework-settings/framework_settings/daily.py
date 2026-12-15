@@ -33,6 +33,7 @@ PAGES = {
         "quick": "Quick controls",
         "accounts": "Accounts & Connections",
         "usb": "Removable USB drives",
+        "projects": "Projects",
         "media": "Clipboard & capture",
         "config": "Framework Config",
     },
@@ -83,7 +84,13 @@ class Daily(App[None]):
         super().__init__()
         self.theme = "textual-light"
         self.animation_level = "none"
-        self.panel = Panel(page, readonly, bool(os.environ.get("NVIM")))
+        from .project_ui import Projects
+
+        self.panel = (
+            Projects(readonly)
+            if page == "projects"
+            else Panel(page, readonly, bool(os.environ.get("NVIM")))
+        )
 
     def on_mount(self) -> None:
         self.push_screen(self.panel, lambda _: self.exit())
@@ -252,7 +259,11 @@ class Panel(ModalScreen[str]):
                 self.status()
 
     async def perform(self, key: str) -> None:
-        if self.page == "media":
+        if key == "projects":
+            from .project_ui import Projects
+
+            await self.app.push_screen_wait(Projects())
+        elif self.page == "media":
             if key == "record":
                 active = await asyncio.to_thread(
                     session.query,
