@@ -2,7 +2,9 @@
 
 `Super` est la touche Windows du clavier. Dans la VM, vérifier que l'hôte la transmet. `h j k l` signifient gauche, bas, haut, droite. Les combinaisons avec `+` sont simultanées. Les séquences « puis » se tapent dans l'ordre.
 
-## Framework Settings
+## Framework Settings et Framework Config
+
+`F1` relie la session et la configuration. Dans le panneau quotidien, `r` relit le statut, `j/k` ou les flèches sélectionnent, `Entrée` ouvre, `Échap` revient. Dans **Projects**, saisir directement le filtre, `Ctrl+f` revient au champ, `F3` ajoute un dossier et `F4` choisit l’éditeur. Dans **Framework Config**, `F3 → IdeaVim mappings` montre les actions du brouillon et le statut du lien. Les autres touches du registre sont ci-dessous.
 
 | Contexte | Touches |
 |---|---|
@@ -14,7 +16,7 @@
 
 Dans le terminal de `:Settings`, les touches sont envoyées à l’application en mode terminal. `F2` y ouvre la revue des changements. Dans un buffer source en mode normal il conserve sa fonction de diagnostic. Sous Zellij, rester en mode verrouillé.
 
-Les tableaux de ce guide indiquent les défauts. `framework-settings --section keybindings` affiche les raccourcis enregistrés, les valeurs de la génération active et leurs éventuelles différences. Ajouter `--app sway` ou `--app neovim` pour cibler une application. `--read-only` limite à la consultation. Dans Neovim, `:Settings` ouvre la section de l’éditeur, `:Settings keybindings` édite ses touches et `:Shortcuts` interroge les mappings effectivement chargés, y compris ceux du buffer.
+Les tableaux de ce guide indiquent les défauts. `framework-config --section keybindings` affiche les raccourcis enregistrés, les valeurs de la génération active et leurs éventuelles différences. Ajouter `--app sway` ou `--app neovim` pour cibler une application. `--read-only` limite à la consultation. Dans Neovim, `:Settings` ouvre la section de l’éditeur, `:Settings keybindings` édite ses touches et `:Shortcuts` interroge les mappings effectivement chargés, y compris ceux du buffer.
 
 Pour consulter dans Neovim, taper `:Settings! keybindings`. Avec `:Settings!`, la consultation s’ouvre sur les préférences de l’éditeur. `Échap` ferme un dialogue ou quitte la recherche, `q` ferme le panneau depuis la liste. Une consultation ne demande aucune construction.
 
@@ -36,6 +38,9 @@ Le détecteur ne connaît pas les raccourcis de l’hôte VirtualBox, tous les a
 | Action | Touches |
 |---|---|
 | Ouvrir Kitty / Firefox / la recherche d'applications Wofi | `Super+Entrée` / `Super+b` / `Super+d` |
+| Chercher un projet / contrôles rapides | `Super+p` / `Super+i` |
+| Masquer ou reprendre le terminal flottant | `Super+t` |
+| Restaurer un élément du presse-papiers | `Super+Maj+v` |
 | Ouvrir Feishin ou rejoindre sa fenêtre | `Super+m` |
 | Contrôler Feishin, même depuis un autre bureau | Touches lecture/pause, pause, piste précédente et piste suivante. Sans lecteur ouvert, ces touches ne lancent rien |
 | Changer la fenêtre active / déplacer la fenêtre | `Super+h/j/k/l` / ajouter `Shift` |
@@ -69,7 +74,7 @@ Le clavier est US en console et sous Wayland. Sous Sway, la touche Alt droite se
 | Zellij | Agrandir / réduire | Préfixe, puis `+` / `-`. Répéter puis `Échap` |
 | Zellij | Nouvel onglet / suivant / précédent | Préfixe, puis `t` / `n` / `p` |
 | Zellij | Détacher / reprendre depuis un shell hors Zellij | Préfixe, puis `d` / `zellij attach dev` |
-| Bash | Rechercher dans l'historique / insérer un chemin | `Ctrl+r` / `Ctrl+t` |
+| Bash | Historique Atuin local (fzf si désactivé) / insérer un chemin | `Ctrl+r` / `Ctrl+t` |
 | Bash | Compléter / interrompre la commande courante | `Tab` / `Ctrl+c` |
 
 La fenêtre initiale reprend la session nommée `dev`. Kitty reste le terminal de bureau. Zellij démarre directement sur le shell, sans assistant d’intégration, notes de version ni astuces au premier plan. `zellij list-sessions` affiche les sessions. Depuis un shell hors Zellij, `zellij --session projet --new-session-with-layout dev` crée une session avec le layout de développement à deux colonnes. Depuis un panneau actif, la commande `kitty zellij --session projet --new-session-with-layout dev` ouvre directement la nouvelle fenêtre. `kitty bash` ouvre un shell séparé sans multiplexeur. Après redémarrage, la sérialisation peut restaurer la disposition. Les processus interrompus par un redémarrage doivent être relancés.

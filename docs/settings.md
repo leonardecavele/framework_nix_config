@@ -1,14 +1,16 @@
-# Framework Settings
+# Framework Config
 
-`framework-settings` ouvre en anglais les préférences du poste. La commande est fournie par la génération NixOS qui inclut ce dépôt. La lancer avec son compte habituel. La consultation, l’édition, Git et la construction se font sans sudo. Fermer la fenêtre ne déclenche aucune reconstruction.
+`framework-settings` pilote la [session et les appareils](daily.md) sans avoir besoin du clone. Les anciennes commandes avec `--section`, `--app`, `--repo`, `--embedded` ou `--read-only` restent compatibles. `framework-settings --page quick --read-only` consulte la session. `F1` passe à la vue associée. `Échap` referme le panneau superposé et conserve le brouillon.
+
+`framework-config` ouvre en anglais les préférences du poste. La commande est fournie par la génération NixOS qui inclut ce dépôt. La lancer avec son compte habituel. La consultation, l’édition, Git et la construction se font sans sudo. Fermer la fenêtre ne déclenche aucune reconstruction.
 
 ```bash
-framework-settings --read-only
-framework-settings --section appearance
-framework-settings --section bootloader
-framework-settings --section neovim
-framework-settings --section keybindings --app neovim
-framework-settings --section keybindings --app sway
+framework-config --read-only
+framework-config --section appearance
+framework-config --section bootloader
+framework-config --section neovim
+framework-config --section keybindings --app neovim
+framework-config --section keybindings --app sway
 ```
 
 Dans Neovim, `:Settings` et `:Settings keybindings` ouvrent les deux pages de l’éditeur dans un terminal temporaire. Pour consulter, utiliser `:Settings!` ou `:Settings! keybindings`. Ces terminaux restent séparés d’une édition masquée. `:Shortcuts` décrit les touches de la session en cours. L’activation immédiate et le retour arrière sont désactivés dans le terminal intégré.
@@ -36,7 +38,7 @@ Un avertissement explique le risque et permet de continuer après relecture. Une
 
 ## Périmètre
 
-Le [schéma](../settings/schema.json) contient 69 paramètres et 173 actions clavier, dont 153 modifiables et 20 en consultation. Certaines lignes dépendent de l’application, du thème ou du mode avancé.
+Le [schéma](../settings/schema.json) définit les préférences et les actions clavier, dont certaines en consultation. Certaines lignes dépendent de l’application, du thème ou du mode avancé.
 
 | Section CLI | Réglages |
 |---|---|
@@ -44,13 +46,14 @@ Le [schéma](../settings/schema.json) contient 69 paramètres et 173 actions cla
 | `general` | Nom du poste, langue, clavier console et Sway, fuseau parmi les choix proposés. Vérifier la saisie du mot de passe avant de changer de disposition. |
 | `appearance` | Image du bureau, verrou sur fond identique ou uni, police et taille du bureau, fond clair de Kitty. |
 | `bootloader` | Thème, délai, résolution, système par défaut, nombre de générations affichées, texte Minegrub et disposition Particle. |
-| `keybindings` | Sway, Kitty, Zellij, Bash/Readline et Neovim, y compris panneaux, LSP, débogage et Codex. [Édition et limites](shortcuts.md#framework-settings). |
+| `keybindings` | Sway, Kitty, Zellij, Bash/Readline et Neovim, y compris panneaux, LSP, débogage et Codex. [Édition et limites](shortcuts.md#framework-settings-et-framework-config). |
 | `neovim` | Transparence, numéros, guide, souris, indentation, annulation persistante, diagnostics et complétion initiaux, explorateur, indicateurs Git, dimensions des panneaux et aperçu de refactorisation. |
 | `terminal` | Taille, opacité, marges et ligatures de Kitty, cadres et persistance Zellij, accueil Macchina, branche Git et historique Bash. |
 | `desktop` | Bordures, intervalles, séparation, démarrage du terminal, disposition de Firefox, notifications et délai de verrouillage. Le verrou avant veille reste obligatoire. |
-| `applications` | Feishin et son thème initial, Vimium, préférence claire des sites dans Firefox, btop. Un profil Feishin existant conserve ses choix. |
+| `applications` | Default apps par famille de fichiers, Feishin et son thème initial, Vimium, préférence claire des sites dans Firefox, btop. Un profil Feishin existant conserve ses choix. |
+| `editors` | Éditeur global ou par langage, activation individuelle des IDE JetBrains avec IdeaVim. |
 | `development` | Rust, Clang, outils Python, attachement LSP, Bear, Docker et Codex. GCC, Python et debugpy restent disponibles. Les shells de projet gardent leurs propres dépendances. |
-| `system` | Collecte des chemins inutilisés, fréquence et déduplication. Les actions donnent accès aux versions installées, générations, révision Nixpkgs, journaux et opérations système. |
+| `system` | Maintenance, conservation des générations système, collecte des chemins inutilisés, fréquence et déduplication. Les actions donnent accès aux versions installées, générations, révision Nixpkgs, journaux et opérations système. |
 
 Les comptes, secrets, connexions Navidrome, profils du navigateur, partitions, règles de sécurité, services arbitraires, commandes de lancement de projet et la sélection libre de paquets restent hors du formulaire. Les palettes détaillées et les options internes des plugins restent dans leurs modules. **Sync pinned Nixpkgs channel** synchronise le canal racine `nixos` avec [la publication choisie](../nixpkgs-channel). Changer de publication reste une décision de maintenance distincte.
 
@@ -137,3 +140,46 @@ nixos-rebuild build
 ```
 
 Après contrôle, `sudo nixos-rebuild boot` prépare le prochain démarrage. Si nécessaire, sélectionner **NixOS — Previous generations** dans GRUB ou, pour revenir immédiatement au profil précédent, utiliser `sudo nixos-rebuild switch --rollback` depuis un TTY. Conserver une génération fonctionnelle. Un retour arrière ne restaure ni les données personnelles ni le fichier du dépôt. Voir aussi les [tests reproductibles](verification.md#framework-settings).
+
+## Maintenance et retour arrière
+
+`framework-settings → Maintenance` propose l’inventaire du système et des services, la place libre sur `/boot` et `/nix`, l’état de la dernière sauvegarde et le dernier arrêt du service de collecte connu pendant ce démarrage. Une sortie du service ne prouve pas sa réussite. Vérifier `journalctl -u nix-gc.service -n 30`. Les caches utilisateur sont mesurés seulement sur demande. Aucune somme de fermetures partagées ni démarrage du démon Docker.
+
+**Check stable updates** compare la révision de la série épinglée à la publication disponible. Pour mettre à jour, examiner les notes de version et le nouveau lien complet, modifier `nixpkgs-channel` dans le clone de confiance et revoir le diff. Depuis **Framework Config → Maintenance**, `F3 → Sync pinned Nixpkgs channel` met à jour la souscription racine après accord. `F8` construit sans activation. Refaire les [contrôles](verification.md) avant `F2`. La synchronisation seule ne déploie rien. Un passage de série et la valeur de `system.stateVersion` sont deux décisions distinctes.
+
+### Trois limites différentes
+
+- Le nombre d’entrées GRUB règle l’affichage du menu. Une entrée Windows conditionnelle n’est pas une génération Linux. **Next NixOS** désigne la cible du profil, même si Windows est choisi par défaut.
+- Le profil système garde ses générations tant qu’aucune suppression n’est demandée. **Weekly system profile cleanup** est désactivé par défaut. **Newest system generations to keep** ne descend pas sous huit. **Rescue generation number** protège un numéro du poste, `0` signifie aucun. Revalider ce numéro lors d’un transfert sur une autre machine.
+- Le GC libère uniquement des objets sans racine. Une génération conservée protège sa fermeture. Une racine supplémentaire garde des chemins dans le store sans créer une entrée de profil ou de menu. La collecte hebdomadaire existante est indépendante du nouveau service.
+
+Examiner **Protected generations & cleanup preview** ou `sudo framework-generations` si la partition de démarrage est protégée. La commande sans option consulte uniquement. Vérifier les numéros avant d’activer la politique via `F2`. Le plan affiché concerne le profil avant reconstruction. La tâche hebdomadaire recalcule les candidats à chaque passage, sans nouvelle question. Ne pas activer pendant une maintenance manuelle.
+
+Elle protège aussi les générations correspondant aux systèmes actif et démarré, la cible du prochain démarrage, le secours et les entrées NixOS identifiées dans GRUB. Un montage `/boot` absent, un menu méconnaissable, une cible invalide ou un conflit détecté interrompt le travail. L’outil simule d’abord la suppression des seuls numéros candidats, revérifie le profil sous verrou puis laisse `nix-env` prendre son propre verrou. Il ne supprime aucun profil personnel, volume Docker ou cache de travail. Examiner `journalctl -u framework-retention.service` après incident. Une intervention manuelle concurrente entre deux contrôles reste possible. Ne pas modifier le profil ni le menu en parallèle.
+
+### Revenir à un état connu
+
+- Avant déploiement, annuler le brouillon ou revenir au contenu enregistré. Le schéma reste en version 1. Les nouvelles clés absentes prennent leur valeur par défaut. Pour réutiliser un ancien clone, restaurer sa version correspondante de `settings/preferences.json` après avoir sauvegardé les personnalisations. Les anciens outils peuvent refuser des clés récentes.
+- Après déploiement, choisir une génération connue dans **Previous** ou **NixOS — Previous generations**. Si le secours manque dans GRUB, démarrer une autre entrée fonctionnelle et vérifier `sudo nix-env -p /nix/var/nix/profiles/system --list-generations` puis `readlink -f /nix/var/nix/profiles/system-42-link` en remplaçant `42` par le numéro réellement retenu. Vérifier aussi l’ESP et sa place libre.
+- Uniquement après décision explicite de rétablir ce profil, `sudo nix-env -p /nix/var/nix/profiles/system --switch-generation 42` sélectionne la génération. `sudo /nix/var/nix/profiles/system/bin/switch-to-configuration boot` régénère alors le menu pour le prochain démarrage. Contrôler le résultat avant de redémarrer. Si aucun système ne démarre, suivre le [secours par ISO](migration.md). Le retour arrière ne restaure ni les données utilisateur ni les accès privés.
+- Les dossiers de projets, de restauration et les comptes demeurent dans le home. En revenant à une génération antérieure à IdeaVim, vérifier `readlink ~/.ideavimrc`. Si le lien géré cible un fichier désormais absent, déplacer ce lien vers un nom libre en gardant intact tout fichier personnel.
+
+[Gestion des générations Nix](https://nix.dev/manual/nix/stable/command-ref/nix-env/delete-generations.html)
+
+## Choisir les IDE avant une première installation
+
+Sur un clone neuf, le fichier `settings/preferences.json` avec `{"version":1,"values":{}}` active les quatre IDE disponibles et garde Neovim comme éditeur initial. Pour une installation légère où `framework-config` n’est pas encore installé, ouvrir le fichier avec `nvim`. Intégrer seulement ces clés dans `values` et conserver les autres choix existants.
+
+```json
+{
+  "version": 1,
+  "values": {
+    "editors.pycharm": false,
+    "editors.goland": false,
+    "editors.rustrover": false,
+    "editors.webstorm": false
+  }
+}
+```
+
+CLion reste désactivé par défaut. Toute activation isolée d’un IDE se fait ensuite sous **Editors**. Valider le diff, la place libre et la publication avant de construire. Les dépendances d’un projet restent dans ce projet.

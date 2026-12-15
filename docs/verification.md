@@ -4,9 +4,15 @@
 
 Depuis la racine du dépôt Git, lancer `bash tests/quality.sh`. Le script compare le Nixpkgs du shell à `nixpkgs-channel` puis utilise un `nix-shell --pure` temporaire. Pour tester une autre copie de la publication, passer `NIX_PATH=nixpkgs=/chemin/vers/nixpkgs` devant la commande. Le premier passage peut télécharger des outils. Le profil installé reste inchangé.
 
-Les fichiers Nix suivis sont contrôlés par Statix, Deadnix et nixfmt. Ajouter les nouveaux fichiers à l’index pour les inclure. ShellCheck et shfmt couvrent les scripts Bash et POSIX, migration comprise. Luacheck et StyLua couvrent la configuration Neovim et ses tests. Ruff contrôle Python et son formatage dans `tools/` et `tests/settings/`. BasedPyright vérifie les erreurs de type de l’application avec l’interpréteur Textual et Pillow du shell temporaire. Le contrôle refuse l’ancien nom dans les chemins et le contenu des modules, des configurations actives et des exemples. Les commandes et paramètres de formatage figurent dans [le script](../tests/quality.sh). Relire les corrections avant de les commiter séparément.
+Les fichiers Nix suivis sont contrôlés par Statix, Deadnix et nixfmt. Ajouter les nouveaux fichiers à l’index pour les inclure. ShellCheck et shfmt couvrent les scripts Bash et POSIX, migration comprise. Luacheck et StyLua couvrent la configuration Neovim et ses tests. Ruff contrôle Python et son formatage dans `tools/` et `tests/settings/`. BasedPyright vérifie les erreurs de type de l’application avec l’interpréteur Textual, SecretStorage et Pillow du shell temporaire. Le contrôle refuse l’ancien nom dans les chemins et le contenu des modules, des configurations actives et des exemples. Les commandes et paramètres de formatage figurent dans [le script](../tests/quality.sh). Relire les corrections avant de les commiter séparément.
 
 L’[audit de Framework Settings](framework-settings-audit.md) distingue les résultats actuels, essais en VM et contrôles sur matériel nécessaires. Le [rapport du 14 décembre](engineering-audit.md) précise les révisions et le matériel simulé. Les essais datés ci-dessous conservent leurs résultats historiques.
+
+## Vérifier les deux interfaces
+
+Le [bilan des évolutions du 15 décembre](daily-verification.md) distingue les essais effectués et la validation restante. Pour contrôler le routage, essayer `framework-settings`, `framework-settings --page quick --read-only`, `framework-config --read-only` et `framework-settings --section keybindings --app sway --read-only`. Les deux dernières commandes ouvrent la configuration. Avec un répertoire de dépôt introuvable, la première doit toujours ouvrir la session.
+
+Sur le poste, comparer `git status --short` avant et après une consultation de l’audio et du réseau. Essayer `Super+p`, rechercher un projet Go, `F4`, `Échap` puis `Entrée`. Contrôler `:pwd`. Dans `Super+t`, relever `echo "$$"`, changer de répertoire, masquer et rappeler sur un autre bureau. Vérifier le même PID et le même chemin. Essayer `open "document de test.pdf"` avec un PDF connu. Tester une sélection dans chaque éditeur et Kitty, puis restaurer et supprimer cette entrée factice depuis le panneau. Le [guide quotidien](daily.md) indique les commandes de secours.
 
 ## Framework Settings
 
@@ -19,10 +25,10 @@ nix-build tests/grub-themes.nix --no-out-link
 bash tests/quality.sh
 nixos-rebuild build
 bash tests/fresh-install.sh ./result
-./result/sw/bin/framework-settings --repo "$PWD" --read-only
+./result/sw/bin/framework-config --repo "$PWD" --read-only
 ```
 
-`tests/settings.sh` utilise un shell temporaire avec pytest, pytest-asyncio, Textual, Pillow et Git. `tests/settings-generated.sh` construit les modèles natifs sur une copie avec des valeurs différentes puis exige le refus d’un délai invalide, d’un raccourci ambigu et d’un lien à la place du fichier de préférences. Le test de profil ouvre les sections Neovim, masque un terminal modifiable puis recherche `rename` avec `:Settings! keybindings` dans un vrai pseudo-terminal avec un buffer modifié. Cette dernière étape exige un utilisateur non privilégié.
+`tests/settings.sh` utilise un shell temporaire avec pytest, pytest-asyncio, Textual, Pillow, SecretStorage et Git. `tests/settings-generated.sh` construit les modèles natifs sur une copie avec des valeurs différentes puis exige le refus d’un délai invalide, d’un raccourci ambigu et d’un lien à la place du fichier de préférences. Le test de profil ouvre les sections Neovim, masque un terminal modifiable puis recherche `rename` avec `:Settings! keybindings` dans un vrai pseudo-terminal avec un buffer modifié. Cette dernière étape exige un utilisateur non privilégié.
 
 ### Registre du 15 décembre 2026
 
@@ -90,7 +96,7 @@ La relecture a porté sur les chemins de confiance, les permissions, les modes c
 
 ### Vérifications à refaire sur le poste
 
-- Comparer `framework-settings --read-only` à `/run/current-system/etc/framework/settings.json`. Tester une touche dans Kitty seul, dans Zellij puis dans Neovim. Contrôler une petite fenêtre, les accents et le clavier physique dans VirtualBox.
+- Comparer `framework-config --read-only` à `/run/current-system/etc/framework/settings.json`. Tester une touche dans Kitty seul, dans Zellij puis dans Neovim. Contrôler une petite fenêtre, les accents et le clavier physique dans VirtualBox.
 - Avant déploiement, vérifier `videoinfo`, le montage de l’ESP, la place disponible et la présence du chargeur Microsoft. Après un déploiement décidé séparément, contrôler l’affichage natif du Framework, le défilement, le démarrage effectif des deux OS et une génération de secours.
 - Vérifier les droits sudo et le canal du poste. Tester la reprise de session, les éventuels profils XDG personnels et les ressources locales sauvegardées. Une réussite de construction ne certifie ni la session graphique ni le matériel.
 

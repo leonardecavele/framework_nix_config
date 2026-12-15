@@ -1,16 +1,19 @@
 # Framework NixOS
 
-Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitty et Zellij, puis Neovim pour le C, le C++, Python et Rust. Le terminal occupe tout l'écran au démarrage. Sur le bureau initial, ouvrir Firefox partage l'écran avec le terminal. Fermer Firefox rend la place à Kitty.
+Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitty et Zellij, puis Neovim pour le C, le C++, Python, Rust, Go et le développement web. Le terminal occupe tout l'écran au démarrage. Sur le bureau initial, ouvrir Firefox partage l'écran avec le terminal. Fermer Firefox rend la place à Kitty.
 
 | Pour… | Ouvrir |
 |---|---|
 | Installer directement depuis l’ISO sur un disque déjà préparé | [Installation neuve](docs/migration.md#installation-neuve) |
 | Mettre à jour un poste utilisant l’ancien nom | [Renommage et retour en arrière](docs/migration.md#renommage-du-poste) |
 | Migrer la VM Plasma existante et revenir en arrière | Les étapes ci-dessous |
-| Modifier le poste, consulter les valeurs actives ou préparer une génération | [Framework Settings](docs/settings.md) |
+| Modifier le poste, consulter les valeurs actives ou préparer une génération | [Framework Config](docs/settings.md) |
 | Apprendre les touches, du bureau à l'éditeur | [Raccourcis](docs/shortcuts.md) |
 | Écouter sa bibliothèque Navidrome | [Feishin](#musique-avec-feishin) |
-| Passer de JetBrains à Neovim, travailler et déboguer | [Développement](docs/development.md) |
+| Piloter la session, ouvrir des projets et gérer les fichiers | [Prise en main](docs/daily.md) |
+| Connecter le NAS, sauvegarder et restaurer | [Sauvegardes SMB](docs/backups.md) |
+| Choisir un éditeur, travailler et déboguer | [Développement](docs/development.md) |
+| Examiner les essais, les limites et le coût des IDE | [Bilan du 15 décembre](docs/daily-verification.md) |
 | Savoir ce qui a été testé et vérifier la VM | [Vérification et dépannage](docs/verification.md) |
 | Comprendre les modules et modifier la configuration | [Architecture](docs/architecture.md) |
 | Suivre les exigences, les scénarios A à I et les limites matérielles | [Audit de Framework Settings et du poste](docs/framework-settings-audit.md) |
@@ -19,13 +22,15 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 
 ## Dès la première connexion
 
-Lancer `framework-settings` depuis un terminal, ou `framework-settings --read-only` pour consulter les réglages. `F2` ouvre **Save & Apply** et explique l’effet des changements avant confirmation. `F3` propose notamment **Save only**. `F8` construit sans activation. Dans Neovim, `:Settings` ouvre les préférences et `:Settings keybindings` ses raccourcis. Pour consulter sans modifier, utiliser `:Settings!` ou `:Settings! keybindings`. Le [guide](docs/settings.md) décrit le déploiement, la publication Git et le secours depuis un TTY. Les exemples ci-dessous utilisent les valeurs par défaut.
+Ouvrir **Framework Settings** avec `Super+i` pour la session, ou taper `framework-settings` pour toutes les pages du [guide quotidien](docs/daily.md). Utiliser `framework-config` pour les préférences reproductibles et `framework-config --read-only` pour les consulter. `F2` ouvre **Save & Apply** et explique l’effet des changements avant confirmation. `F3` propose notamment **Save only**. `F8` construit sans activation. Dans Neovim, `:Settings` ouvre les préférences et `:Settings keybindings` ses raccourcis. Pour consulter sans modifier, utiliser `:Settings!` ou `:Settings! keybindings`. Le [guide](docs/settings.md) décrit le déploiement, la publication Git et le secours depuis un TTY. Les exemples ci-dessous utilisent les valeurs par défaut.
 
-Le système fournit GCC, Clang, Make, CMake, Bear, pkg-config, Python et la chaîne Rust complète. Neovim charge les extensions, les parseurs, les serveurs de langage et les adaptateurs de débogage depuis le store Nix. Ouvrir un fichier avec `nvim` suffit. Aucun gestionnaire de plugins, téléchargement de compilateur ou paquet Python global à installer.
+Le système fournit GCC, Clang, Make, CMake, Bear, pkg-config, Python, Go, Node.js et la chaîne Rust complète. Neovim charge les extensions, les parseurs, les serveurs de langage et les adaptateurs de débogage depuis le store Nix. Ouvrir un fichier avec `nvim` suffit. Aucun gestionnaire de plugins, téléchargement de compilateur ou paquet Python global à installer.
+
+Neovim reste l’éditeur initial. La configuration complète installe aussi PyCharm, GoLand, RustRover et WebStorm avec IdeaVim. Prévoir plusieurs gigaoctets et les licences adaptées. CLion reste désactivé sur cette publication pour raisons de sécurité. Avant une construction légère, utiliser **Editors** ou les [préférences du clone](docs/settings.md#choisir-les-ide-avant-une-première-installation).
 
 Le premier shell de la session de travail affiche un résumé Macchina. Dans un dépôt, l’invite ressemble à `0 leona@framework project (main) $ `. Utiliser `bat fichier` pour lire du code en couleur, `cat` pour la sortie ordinaire et `nvim` pour éditer. Aucun alias `vim` n’est créé.
 
-Lancer `nvim .` depuis le shell du projet. `Alt+1` ouvre l’arbre, `Alt+6` les problèmes, `Alt+7` la structure et `Alt+9` Lazygit. `Espace oz` masque les outils. Voir le [guide des projets, tests et configurations de lancement](docs/development.md#travailler-dans-un-projet) et les [raccourcis](docs/shortcuts.md#panneaux-et-fichiers).
+Utiliser `Super+p` pour ouvrir un projet, `Super+t` pour retrouver le terminal flottant et `Super+Maj+v` pour le presse-papiers. Depuis le shell du projet, lancer `nvim .`. `Alt+1` ouvre l’arbre, `Alt+6` les problèmes, `Alt+7` la structure et `Alt+9` Lazygit. `Espace oz` masque les outils. Voir le [guide des projets, tests et configurations de lancement](docs/development.md#travailler-dans-un-projet) et les [raccourcis](docs/shortcuts.md#panneaux-et-fichiers).
 
 Dans Neovim, `Espace ?` cherche un raccourci et `Espace fa` une commande. [Codex](docs/development.md#codex-dans-neovim) est installé avec le système. Seule son utilisation nécessite une authentification personnelle.
 
@@ -176,6 +181,8 @@ Le chemin du résultat doit être identique à celui du build explicite si les i
 | `modules/session.nix`, `config/swaylock/` | Fond, sorties vidéo et verrouillage |
 | `modules/config-files.nix` | Déploiement des fichiers XDG et liens du compte |
 | `modules/terminal.nix`, `config/{kitty,zellij,bash,macchina,…}/` | Terminal, panneaux et outils en ligne de commande |
+| `modules/backup.nix`, `modules/hardware.nix`, `modules/media.nix` | Copies vers le NAS, alimentation, profils d’écran, presse-papiers et capture |
+| `modules/editors.nix` | Sélection des IDE JetBrains et IdeaVim |
 | `modules/editor.nix`, `config/nvim/lua/framework/` | Plugins empaquetés par Nix et comportement de l'éditeur |
 | `modules/development.nix`, `examples/`, `tests/` | Git, compilateurs, dépendances par projet et tests exécutables |
 | `modules/maintenance.nix`, `nixpkgs-channel` | Collecte hebdomadaire, déduplication et révision Nixpkgs |
@@ -184,6 +191,6 @@ Les fichiers natifs vivent dans le dépôt. À la connexion, les chemins manquan
 
 Modifier les sources avec Neovim, examiner `git diff`, puis reconstruire. Le nouveau profil est actif au prochain démarrage après `boot`. La page **Terminal** règle la taille et l’opacité de Kitty. Les réglages de la page **Neovim** s’appliquent à l’ouverture suivante de l’éditeur sur la nouvelle génération. Kitty utilise Cascadia Mono et une opacité de 0,92 sur le blanc et le fond par défaut. Neovim utilise Catppuccin Latte avec un fond transparent. Les fenêtres flottantes restent opaques pour être lisibles. Un site, un PDF ou une TUI qui impose son propre fond peut recouvrir l'image.
 
-Par défaut, la collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. Cette limite ne supprime aucune génération du profil. Surveiller la place avec `df -h /nix /boot` et la liste des générations avec `sudo nix-env --list-generations --profile /nix/var/nix/profiles/system`. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
+Par défaut, la collecte hebdomadaire libère les chemins sans racine. Le menu GRUB présente au maximum huit générations. Cette limite ne supprime aucune génération du profil. La [politique de conservation](docs/settings.md#maintenance-et-retour-arrière) est indépendante et désactivée par défaut. Surveiller la place avec `df -h /nix /boot` et la liste des générations avec `sudo nix-env --list-generations --profile /nix/var/nix/profiles/system`. `systemctl list-timers nix-gc.timer` affiche la prochaine collecte. Les mises à jour sont manuelles. Pour actualiser la stable, choisir une publication officielle immuable, modifier `nixpkgs-channel`, relire le diff, répéter les deux commandes de canal puis `build`, les tests et `boot`. Conserver les liens et générations de secours jusqu'à validation. Pour changer de série NixOS, lire d'abord les notes de version et tester dans la VM. Garder `system.stateVersion = "26.11"`.
 
 Les profils Firefox, l’historique Bash, les sessions Zellij, l’historique de modifications Neovim, les images locales, les clés, les venv, les caches Cargo et les données Docker restent hors de Git. La publication Nixpkgs fixe les versions des outils système, y compris Rust. Les dépendances des projets suivent leurs propres fichiers de verrouillage. [Publication Nixpkgs utilisée](https://releases.nixos.org/nixos/26.11/nixos-26.11.2320.ff8c1669a92f/)

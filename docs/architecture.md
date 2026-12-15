@@ -8,7 +8,7 @@ Un poste, un point d’entrée et une version stable de NixOS. Depuis [configura
 |---|---|
 | `configuration.nix` | Imports, compte, groupes, réseau, pare-feu, locale, clavier console et version initiale du système. |
 | `settings/`, `modules/preferences.nix` | Contrat typé, préférences suivies et catalogue. Lecture et contrôle des valeurs à l’évaluation Nix. |
-| `modules/settings.nix` | Fournit `prefs`, les modèles rendus et le thème aux modules. Fournit la commande, publie le chemin du clone et l’instantané de la génération. |
+| `modules/settings.nix` | Fournit `prefs`, les modèles rendus et le thème aux modules. Fournit les deux commandes, publie le chemin du clone et l’instantané de la génération. |
 | `modules/grub-theme.nix`, `modules/theme-source.nix` | Sélection de la variante et récupération vérifiée à la construction. |
 | `modules/boot.nix` | GRUB UEFI, entrée Windows conditionnelle sur la même partition EFI et menu des générations produit par NixOS. Dépend du montage EFI de la machine. |
 | `modules/maintenance.nix` | Lit `nixpkgs-channel`, initialise le canal, compare la version évaluée et programme la collecte. Une mise à jour du fichier ne change pas les canaux existants. |
@@ -18,19 +18,28 @@ Un poste, un point d’entrée et une version stable de NixOS. Depuis [configura
 | `migrations/rename-links.bash` | Migration réversible des liens de la génération antérieure au [renommage](migration.md#renommage-du-poste). La liste historique reste figée. Ajouter les nouveaux fichiers uniquement dans `modules/config-files.nix`. |
 | `modules/terminal.nix` | Outils en ligne de commande et Bash. Nix substitue les chemins de Git et fzf dans `config/bash/interactive.bash`. |
 | `modules/development.nix` | Git, compilateurs, outils Rust, sources de la bibliothèque standard et Docker à la demande. Les dépendances propres au projet restent dans son shell. |
+| `modules/backup.nix` | Restic et rclone pour le profil SMB privé, échéance vérifiée dans la session Sway. |
+| `modules/media.nix` | Écouteur de presse-papiers, annotation manuelle, enregistrement sur demande. |
+| `modules/hardware.nix` | UPower, alertes batterie, fwupd et profils locaux Kanshi. |
+| `modules/editors.nix` | IDE JetBrains sélectionnés, archive vérifiée d’IdeaVim et liste limitée de paquets non libres. |
 | `modules/editor.nix` | Wrapper Neovim, plugins, parseurs, serveurs, formateurs, Codex et Python privé de debugpy. Dépend des outils de développement et du presse-papiers Wayland. |
 | `examples/`, `tests/`, `docs/` | Projets minimaux et leurs shells, contrôles sur des copies jetables, guides et [résultats d’audit](framework-settings-audit.md). |
 
 ## Préférences et dépendances
 
-[Framework Settings](settings.md) édite le même [fichier](../settings/preferences.json) que lit Nix. Le [schéma](../settings/schema.json) porte type, défaut, contraintes et métadonnées. Le JSON versionné contient les écarts. Une installation neuve fonctionne avec un objet `values` vide. Le [catalogue GRUB](../settings/themes.json) appartient au dépôt. Une importation personnelle est adressée par son empreinte et sauvegardée séparément.
+[Framework Config](settings.md) édite le même [fichier](../settings/preferences.json) que lit Nix. Le [schéma](../settings/schema.json) porte type, défaut, contraintes et métadonnées. Le JSON versionné contient les écarts. Une installation neuve fonctionne avec un objet `values` vide. Le [catalogue GRUB](../settings/themes.json) appartient au dépôt. Une importation personnelle est adressée par son empreinte et sauvegardée séparément.
 
 Dans [framework_settings](../tools/framework-settings/framework_settings), les dépendances vont des points d’entrée vers des composants indépendants de Textual.
 
 | Composants | Responsabilité |
 |---|---|
+| `cli.py`, `daily.py`, `session.py` | Aiguillage, pages de session et appels bornés aux commandes natives. `F1` empile une vue ou suspend le terminal parent pendant la configuration. |
+| `local.py`, `project_ui.py`, `projects.py` | État privé sous `$XDG_STATE_HOME/framework`, interface, détection et lancement séparés. `files.py` interroge GIO pour les associations XDG. |
+| `backup_ui.py`, `backup.py` | Formulaires et décisions humaines séparés des opérations SMB, Restic et Secret Service. Le minuteur réutilise la même opération et le même verrou. |
+| `hardware.py`, `displays.py` | Lecture des capacités, actions explicites et retour d’affichage indépendant du terminal. |
+| `maintenance.py`, `generations.py` | Rapport sans écriture et inventaire vérifié du profil. Le service d’entretien appelle directement le code immuable du store en mode Python isolé. |
 | `model.py`, `bindings.py`, `resources.py` | Lecture et migration du contrat, contrôle des valeurs et conflits, validation et copie des ressources. |
-| `render.py`, `themes.py` | Construction Nix avec Python et Pillow. Développent les marqueurs explicites des modèles ou sélectionnent les fichiers amont. Aucun accès à la session utilisateur. |
+| `render.py`, `ideavim.py`, `themes.py` | Construction Nix avec Python et Pillow. Développent les marqueurs explicites des modèles ou sélectionnent les fichiers amont. Aucun accès à la session utilisateur. |
 | `storage.py` | Une session possède l’instantané initial, les données enregistrées, le brouillon et deux instantanés distincts, système actif et profil de démarrage. Verrou du répertoire, comparaison du fichier et du contrat, écriture temporaire, synchronisation et remplacement atomique. |
 | `plan.py` | Détermine le moment du déploiement à partir du brouillon, de la génération active, du profil suivant et du dernier essai. Aucun appel système. |
 | `operations.py`, `vcs.py` | Commandes avec listes d’arguments, vérification du profil, journaux privés ou historique et publication Git limitée au fichier vérifié. |
@@ -60,6 +69,17 @@ Nix rend les modèles de `config/` et copie les fichiers statiques déclarés da
 
 Sway inclut `/etc/sway/config.d/nixos.conf`, qui transmet l’environnement au gestionnaire utilisateur. La cible `sway-session.target` démarre le fond et `swayidle`. Le signal de disponibilité d’awww précède l’application du fond. Le script `watch-outputs.sh` écoute les changements d’écran jusqu’à la déconnexion et demande le même chargement. Le verrou manuel, le délai de dix minutes par défaut et la veille utilisent tous `swaylock.service`. Le verrou reste indépendant du processus qui observe l’inactivité. Pour diagnostiquer une panne, comparer `systemctl --user status` et `journalctl --user -b -u nom.service` avec les [contrôles de session](verification.md#fond-et-verrouillage).
 
+## Processus et données locales
+
+| Durée | Responsabilité |
+|---|---|
+| Session utilisateur | Un agent OpenSSH pour les clés choisies, trousseau GNOME pour les secrets. L’agent SSH GCR reste désactivé. |
+| Session Sway | Un seul `wl-paste --watch` pour cliphist. Minuteurs `framework-backup` et `framework-battery`. Kanshi démarre uniquement si un profil a été confirmé. |
+| À la demande | `framework-record`, Swappy, panneau quotidien, Wiremix, nmtui et Bluetuith. NetworkManager, BlueZ, PipeWire et WirePlumber restent propriétaires de leurs données. UDisks2 gère les supports, UPower la batterie et fwupd l’inventaire du firmware. |
+| Politique système | `framework-retention` existe uniquement avec la politique hebdomadaire activée. La collecte Nix reste séparée. |
+
+Le dossier `~/.local/state/framework` conserve par défaut les chemins et exceptions des projets, le profil SMB sans secrets, l’identité du dépôt, l’échéance et les dispositions d’écran. Le dossier `framework-settings` voisin conserve les brouillons et journaux de configuration. L’historique Atuin reste local au compte. Le verrou de sauvegarde, les alertes et l’historique du presse-papiers vivent dans `$XDG_RUNTIME_DIR`. Les services de session ne doivent pas écrire dans le clone. Le lien IdeaVim est traité séparément des liens XDG car le fichier se trouve à la racine du home.
+
 ## Neovim
 
 Les noms suivants se trouvent dans `config/nvim/lua/framework/`. Le chargement commence dans `init.lua`.
@@ -72,8 +92,9 @@ Les noms suivants se trouvent dans `config/nvim/lua/framework/`. Le chargement c
 | `tree.lua`, `terminal.lua` | Neo-tree délègue les opérations au plugin et les références aux serveurs compatibles. Le shell, Lazygit et Codex ont chacun un terminal par onglet et racine. Masquer conserve le processus. Sa sortie libère la référence. |
 | `lsp.lua`, `actions.lua`, `review.lua` | Les serveurs proposent les transformations. Les éditions locales passent par un diff sur copie puis une nouvelle validation de tout le lot. La confirmation modifie les buffers. L’écriture reste explicite. |
 | `replace.lua`, `codex.lua` | ripgrep alimente la liste quickfix. Codex lit le contexte enregistré. Les remplacements et le texte du registre choisi utilisent le même aperçu. Aucun accès en écriture supplémentaire pour le CLI. |
+| `web.lua` | Lit les scripts du manifeste pour Run et recherche Prettier dans le projet à la demande du formatage. |
 | `run.lua`, `debug.lua`, `python.lua` | Le premier traite les configurations de lancement et le processus Run. Le second configure DAP et ses panneaux. Tests, analyse et exécution Python utilisent le même choix d’interpréteur. |
-| `tests.lua`, `ctest.lua` | Un lancement et un panneau de résultats par processus Neovim. Cargo et pytest utilisent les conventions du projet. CTest fournit le catalogue, les cibles et les positions CMake. Une demande refusée conserve les résultats précédents. |
+| `tests.lua`, `ctest.lua` | Un lancement et un panneau de résultats par processus Neovim. Go, Cargo et pytest utilisent les conventions du projet. CTest fournit le catalogue, les cibles et les positions CMake. Une demande refusée conserve les résultats précédents. |
 
 Le compte conserve ses profils, son trousseau, ses identités Git et Codex, ses sessions Zellij, son historique et ses caches. Le store est lisible par les utilisateurs locaux. Garder les secrets hors des sources et des expressions Nix. Les buffers, aperçus et processus cachés vivent jusqu’à leur fermeture. Le marqueur de bienvenue Macchina reste dans `$XDG_RUNTIME_DIR`. Revenir à une génération antérieure ne restaure aucune donnée personnelle.
 

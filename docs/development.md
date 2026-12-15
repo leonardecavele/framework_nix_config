@@ -1,8 +1,8 @@
 # De JetBrains à Neovim
 
-Ouvrir Neovim à la racine du projet. Les quatre exemples se lancent dès la première connexion. Pour chaque exemple, repartir de la racine du dépôt dans un nouveau terminal.
+Ouvrir Neovim à la racine du projet. Les outils sont fournis par NixOS. SolidJS demande les dépendances du projet au premier usage. Pour chaque exemple, repartir de la racine du dépôt dans un nouveau terminal.
 
-**Environnement du projet.** Lorsqu’un projet a des dépendances natives, exécuter `nix-shell` après le `cd`, puis lancer les outils et `nvim` dans ce shell. Les trois `shell.nix` conservent zlib en C/C++, OpenSSL en Rust et SQLite en Python. Le premier accès peut récupérer ces dépendances depuis le cache Nix. Le shell ordinaire de Nix conserve l’éditeur système. `nix-shell --pure` isole les outils de compilation et peut masquer l’éditeur. Un nouveau panneau Zellij ouvre son propre shell.
+**Environnement du projet.** Lorsqu’un projet a des dépendances natives, exécuter `nix-shell` après le `cd`, puis lancer les outils et `nvim` dans ce shell. Les `shell.nix` existants conservent zlib en C/C++, OpenSSL en Rust et SQLite en Python. Le premier accès peut récupérer ces dépendances depuis le cache Nix. Le shell ordinaire de Nix conserve l’éditeur système. `nix-shell --pure` isole les outils de compilation et peut masquer l’éditeur. Un nouveau panneau Zellij ouvre son propre shell.
 
 | Habitude IDE | Dans Neovim |
 |---|---|
@@ -44,6 +44,9 @@ Pour renommer une déclaration, employer `Shift+F6` ou `Espace rn`. Pour transfo
 | C++ | clangd avec base de compilation | Extraction de variable et de fonction observée, actions `using` contextuelles. Aucune garantie d’inlining. | clangd, règles clang-format | CTest et GDB |
 | Rust | rust-analyzer, navigation dans les sources de la bibliothèque standard | Extraction de variable et de fonction, conversion de chemin en `use`. Inlining de variable et imports selon les propositions de l’analyseur. | rustfmt via le serveur | Cargo, libtest et rust-gdb |
 | Python | BasedPyright avec l’interpréteur du projet | Ruff propose le tri, la correction globale et la suppression d’imports inutilisés (F401). Pas d’extraction ou d’inlining garantis avec ces serveurs. | Ruff | pytest et debugpy |
+| Go | gopls au niveau du module | Corrections, organisation des imports et transformations proposées à l’emplacement | gopls, gofmt en ligne de commande | `go test`, Delve |
+| JS, TS, TSX | ts_ls, version de projet quand fournie | Actions TypeScript, scripts déclarés du projet | Prettier local si disponible, sinon serveur | Scripts du projet, aucun débogueur JS ajouté |
+| HTML, CSS, JSON | Serveurs VS Code extraits | Diagnostics, complétion, navigation selon les capacités du serveur | Formateur de projet ou serveur | Scripts du projet |
 | Lua, Nix, Bash | lua-language-server, nixd, bash-language-server | Utiliser les actions et capacités annoncées dans le buffer. Aucun adaptateur de test dédié. | Serveur Lua, nixfmt, shfmt | Shell du projet |
 
 **Aperçu.** Les renommages et les actions qui renvoient des éditions de texte locales affichent les fichiers et les lignes avant/après. `q` annule, `Entrée` applique en mémoire. Les fichiers non enregistrés, obsolètes, en lecture seule ou différents du disque bloquent le lot. Avant d’appliquer le lot, Neovim revérifie le texte, la version du buffer, l’identité et les métadonnées des fichiers. Si un outil réécrit un fichier ou si le buffer a été rechargé, refaire l’aperçu. Examiner les buffers modifiés avec `:ls`, puis enregistrer ceux voulus avec `:w`. `:wall` enregistre aussi les modifications sans rapport. La complétion, le formatage du buffer et les actions internes des serveurs n’offrent pas ce diff. Une commande opaque demande confirmation. Une requête serveur `workspace/applyEdit` affiche le diff avec confirmation immédiate. Les opérations de création, suppression ou renommage de ressources LSP et les éditions séquentielles du même fichier ne passent pas dans cet aperçu.
@@ -209,7 +212,7 @@ Neovim utilise l’adaptateur DAP intégré à GDB en C et C++. Pour Rust, `rust
 
 ## Sous le capot
 
-Nix installe les plugins et leurs dépendances. blink.cmp utilise son moteur Lua sans téléchargement de binaire. Les dix parseurs Tree-sitter sont livrés avec l’éditeur. `nvim-lspconfig` fournit les définitions des serveurs, et Neovim 0.12 utilise `vim.lsp.config` et `vim.lsp.enable`. Tree-sitter colore C, C++, Rust, Python, Nix, Lua, Bash, JSON, YAML et TOML. Gitsigns indique les changements Git. fzf-lua est le seul sélecteur. nvim-dap pilote les adaptateurs et dap-ui gère leurs panneaux, avec nvim-nio comme dépendance.
+Nix installe les plugins et leurs dépendances. blink.cmp utilise son moteur Lua sans téléchargement de binaire. Les parseurs Tree-sitter sont livrés avec l’éditeur. `nvim-lspconfig` fournit les définitions des serveurs, et Neovim 0.12 utilise `vim.lsp.config` et `vim.lsp.enable`. Tree-sitter colore C, C++, Rust, Python, Nix, Lua, Bash, JSON, YAML et TOML. Gitsigns indique les changements Git. fzf-lua est le seul sélecteur. nvim-dap pilote les adaptateurs et dap-ui gère leurs panneaux, avec nvim-nio comme dépendance.
 
 | Langage | Serveurs / outils | Racine ou réglage à vérifier |
 |---|---|---|
@@ -231,3 +234,69 @@ sudo lazydocker
 ```
 
 Le socket active le démon à la demande. `version` vérifie client et serveur, `compose version` vérifie le plugin. Le test facultatif `sudo docker run --rm hello-world` récupère l’image si nécessaire, lance le conteneur puis le supprime à sa sortie. Lazydocker utilise le même socket avec sudo. Le compte `leona` conserve ses groupes `wheel` et `networkmanager`.
+
+## Choisir un projet et son éditeur
+
+`Super+p` parcourt à la demande `~/projects` et `~/42` s’ils existent. La recherche descend au plus trois niveaux et examine au plus 400 dossiers, 512 entrées par dossier et 100 sous-dossiers par niveau de chaque branche. Elle s’arrête aux marqueurs de projet, ignore les liens, dossiers cachés et sorties courantes de compilation. Pour un monorepo, utiliser `F3` sur le sous-projet. Les 20 derniers chemins restent locaux. **Forget** efface le choix mémorisé et les entrées manuelles ou récentes. Un projet redécouvert sous une racine peut réapparaître.
+
+Priorité à `F4` pour cette ouverture, puis à l’exception de dossier, à la règle de langage et enfin à **Framework Config → Editors → Open projects with**. Pour un projet mixte, inconnu ou un IDE absent, le sélecteur propose les choix disponibles. Lister les fichiers ne lance ni installation ni compilation. Ouvrir un projet approuvé peut démarrer ses outils de langage.
+
+Neovim reçoit la racine dans une session Kitty/Zellij dérivée du chemin complet. Deux projets homonymes gardent des sessions distinctes. Réattacher une session conserve son environnement initial. Un projet JetBrains est transmis directement au lanceur installé. Une instance déjà ouverte peut conserver l’ancien environnement. Vérifier les SDK du projet dans l’IDE.
+
+### Environnement de projet
+
+Lire `.envrc`, `shell.nix` et leurs imports avant d’autoriser du code. Pour un projet de confiance avec `shell.nix`, le contenu minimal de `.envrc` est `use nix`. Après examen seulement, `direnv allow .` autorise le contenu courant. `direnv deny .` révoque cette autorisation. Une modification de `.envrc` demande un nouvel accord. Examiner aussi toute évolution des scripts importés.
+
+Bash charge l’environnement à l’entrée et le retire à la sortie. Depuis le sélecteur, un `.envrc` placé à la racine est demandé à direnv seulement au lancement. En cas de refus, ouvrir sans direnv ou annuler. Comparer `command -v go` et `go env GOROOT` au résultat de `:echo exepath('go')` et `:!go env GOROOT`. Vérifier aussi `:!node --version`. Relancer le processus concerné après avoir enregistré son travail si un ancien serveur ou IDE garde un PATH obsolète. [nix-direnv](https://github.com/nix-community/nix-direnv#usage-example)
+
+### JetBrains et IdeaVim
+
+| Projet | Paquet et lanceur | Vérification locale |
+|---|---|---|
+| C, C++ | `clion`, désactivé sur cette révision | Vérifier les avertissements Nixpkgs avant de l’activer. Utiliser Neovim avec clangd en attendant. |
+| Python | `pycharm` | Choisir le Python du projet, en général `.venv/bin/python`. |
+| Rust | `rust-rover` | Sélectionner la chaîne du shell et contrôler `cargo --version` et les sources standard. |
+| Go | `goland` | **Settings → Go → GOROOT**, comparer à `go env GOROOT`. Choisir le SDK local si besoin. |
+| JS, TS, TSX, SolidJS | `webstorm` | Sélectionner le Node du projet, le gestionnaire déclaré et `node_modules/typescript`. Conserver le `tsconfig.json` de Solid. |
+
+L’installation inclut IdeaVim 2.49.1 via l’archive vérifiée dans [editors.nix](../modules/editors.nix). Les produits restent gérés par Nix, sans Toolbox. Lancer chaque IDE retenu, examiner **Settings → Plugins → Installed → IdeaVim** et activer le mode Vim si nécessaire. Pour un nouveau profil, choisir le thème clair et **Editor → Font → Cascadia Mono**. Conserver EditorConfig et les règles du projet. Les profils XML personnels restent intacts.
+
+Vérifier [les conditions JetBrains](https://sales.jetbrains.com/hc/en-gb/articles/18950890312210-The-free-non-commercial-licensing-FAQ) et [l’offre étudiante](https://www.jetbrains.com/community/education/). CLion, RustRover et WebStorm proposent une licence non commerciale sous conditions. Prévoir un droit distinct pour GoLand, notamment une licence éducative si éligible. PyCharm distingue le cœur gratuit et les fonctionnalités Pro. Un paquet installé ne vaut pas activation.
+
+Le lien `~/.ideavimrc` est créé à la connexion seulement si le chemin est libre. En présence d’un fichier personnel, examiner `/etc/framework/ideavimrc` et intégrer les lignes souhaitées. Dans **Framework Config**, `F3 → IdeaVim mappings` montre le brouillon. Comparer à `:nmap gd` et `:actionlist RenameElement` dans l’IDE. Le plugin suit les raccourcis Neovim partagés en mode normal. Ne pas importer le Lua.
+
+| Touches par défaut | Action dans l’IDE |
+|---|---|
+| `gd`, `K`, `Alt+F7` | Déclaration, documentation, usages |
+| `Espace rn` ou `Maj+F6`, `Espace ca`, `Espace fm` | Renommer, intentions, reformater |
+| `Espace ff`, `Espace fg`, `Espace fa` | Fichier, texte du projet, action |
+| `F2`, `Maj+F2` | Erreur suivante ou précédente |
+| `Espace tn`, `Espace tD` | Exécuter ou déboguer le contexte reconnu par l’IDE, qui peut être une classe entière |
+| `Maj+F10`, `Maj+F9` | Lancer ou déboguer la configuration choisie |
+| `Alt+1/6/7/9` | Panneaux du keymap JetBrains lorsqu’ils existent |
+
+Tester une sélection suivie de `y`, puis coller dans Kitty. En cas d’interception, contrôler **Settings → Editor → Vim**. Le [gestionnaire de conflits](https://github.com/JetBrains/ideavim/wiki/sethandler) permet de rendre une touche à l’IDE en insertion tout en la gardant pour Vim en mode normal. Les usages, le diff de renommage et le contexte d’exécution suivent les capacités de chaque IDE.
+
+### Go et SolidJS
+
+Depuis la racine du dépôt, essayer chaque exemple dans son propre terminal.
+
+```bash
+cd examples/go
+go test ./...
+go vet ./...
+go run .
+nvim main_test.go
+```
+
+Dans `TestGreeting`, essayer `:TestNearest`, `:TestFile` et `:TestSuite`. Le filtre vise les fonctions de test nommées du fichier. Les sous-tests dynamiques restent gérés par Go. `:TestDebug` utilise Delve en mode test. `:RunProject` propose le paquet courant, `:DebugProject` le lance via Delve. Un `launch.json` peut employer `type` égal à `go` avec `mode` égal à `debug` ou `exec`.
+
+```bash
+cd examples/solid
+npm ci
+npm run check
+npm run build
+npm run dev
+```
+
+`npm ci` installe les versions du verrou dans cet exemple et remplace son éventuel dossier `node_modules`. Utiliser une copie de travail dédiée. Ouvrir l’URL locale annoncée, puis arrêter Vite avec `Ctrl+c`. Dans `src/index.tsx`, contrôler `:checkhealth vim.lsp` et lancer `:RunProject` pour choisir un script. Le sélecteur vérifie `packageManager` et les verrous npm, pnpm, Yarn ou Bun. Les outils alternatifs relèvent du shell du projet. Aucune installation à l’ouverture. `Espace fm` préfère Prettier local dans les types web pris en charge. ESLint passe par le script de lint déclaré. Aucun préréglage React forcé. [Documentation Solid](https://docs.solidjs.com/)

@@ -159,8 +159,33 @@ Le premier accès déclenche le montage, un volume absent laisse le système dé
 
 ## Phase 3 sur le NAS Debian
 
-Aucun service de sauvegarde ou d'hébergement n'est activé. Pour un NAS administré en SSH, **Borg** permet déduplication et archives chiffrées, avec Borg compatible aux deux extrémités. **Restic** fournit également snapshots, déduplication et chiffrement, et peut utiliser un simple compte SFTP côté NAS. Pour ton NAS privé, commencer par **Restic sur SFTP** si ce service est déjà disponible. Utiliser une identité SSH dédiée, la clé d'hôte vérifiée et un mot de passe de dépôt conservé séparément.
-
-Avant activation, convenir des dossiers, exclusions, quota, rétention, compte, chemin du dépôt, disponibilité LAN et restauration. Le module `services.restic.backups` et son timer systemd peuvent lancer un contrôle quotidien. Prévoir un marqueur local de **dernière réussite** pour déclencher une sauvegarde après environ quatorze jours et réessayer les jours suivants après une absence du NAS. Un timer bimensuel avec `Persistent=true` seul ne rattrape pas un échec réseau. Commencer sans purge, restaurer un fichier dans un dossier neuf, comparer son contenu, examiner le journal et tester l'accès à une ancienne version après suppression locale. Définir la rétention après ce premier essai. [Restic](https://restic.readthedocs.io/en/stable/) · [Borg](https://borgbackup.readthedocs.io/en/stable/)
+Préparer un partage SMB avec un compte dédié et un répertoire inscriptible. Les [sauvegardes chiffrées](backups.md) réutilisent ce profil uniquement sur le réseau approuvé. La réinstallation demande la clé de récupération conservée séparément. Tester une restauration avant de dépendre de cette copie.
 
 Pour les dépôts privés, un dépôt Git bare via SSH suffit aux opérations clone/push/pull. Forgejo ou Gitea deviennent intéressants si des tickets, revues ou droits d'équipe sont nécessaires. Un dépôt distant ne conserve pas les fichiers non suivis, et des réécritures peuvent s'y propager. Inclure les dépôts du NAS dans une politique de sauvegarde distincte.
+
+## Validation sur le Framework
+
+Faire l’inventaire réel ensemble avant de décider d’un changement de firmware, EFI, partition, chiffrement ou swap. Les commandes suivantes ne changent aucun volume. Éviter de publier les résultats bruts.
+
+```bash
+cat /sys/class/dmi/id/{product_name,product_version,board_name,bios_version}
+lscpu
+free -h
+lsblk -o NAME,TYPE,SIZE,FSTYPE,MAJ:MIN,MOUNTPOINTS
+swapon --show
+cat /sys/power/{state,disk,resume,resume_offset}
+swaymsg -t get_outputs
+swaymsg -t get_inputs
+```
+
+Comparer la référence avec les [guides du constructeur](https://guides.frame.work/) et le [répertoire Framework de nixos-hardware](https://github.com/NixOS/nixos-hardware/tree/master/framework). Revoir les particularités du modèle et du noyau avant d’ajouter un réglage. Le matériel NixOS généré pour la VM ne doit jamais remplacer celui du portable. Conserver une seule gestion des profils d’énergie.
+
+Dans `framework-settings → Hardware & power`, procéder dans cet ordre.
+
+- **Battery & charge limit** affiche la source secteur si disponible, le niveau et la limite lue. Un contrôle n’est proposé que si UPower déclare le support et son état. Il active ou désactive les seuils du constructeur. Relire le résultat et le vérifier après le prochain démarrage choisi. Si seul le BIOS propose la limite, relever le modèle, chercher **Battery Charge Limit** dans son guide, noter la valeur initiale et convenir du changement avant toute écriture. Aucun accès direct au contrôleur embarqué. Dans **Framework Config → Desktop**, régler les alertes Mako de décharge, initialement 20 % et 10 %. Une recharge réarme les seuils.
+- **Sleep & hibernation** donne la mémoire, les états noyau, Secure Boot quand lisible, le verrouillage du noyau, les swaps et la reprise. La zram seule est insuffisante. Il faut un espace persistant suffisant pour l’image et un chemin de déchiffrement accessible dès l’initrd. Vérifier la clé persistante et, pour un fichier, l’offset physique selon son système de fichiers. Un swap chiffré avec clé aléatoire renouvelée à chaque démarrage ne convient pas. Ne pas désactiver Secure Boot pour contourner un refus. Le diagnostic peut être conservateur si le système utilise un mécanisme de reprise dynamique.
+- Les actions **Hibernate** et **Suspend then hibernate** demandent la capacité logind, l’état noyau `disk` et une cible active correspondant à la reprise. Leur présence ne prouve ni la capacité libre ni le fonctionnement du firmware. Valider d’abord les volumes, la reprise et le verrouillage. Sauvegarder le travail, démonter les supports partagés et attendre un accord pour un essai réel. Après reprise, vérifier mot de passe, son, écrans et réseau. Garder la veille et le capot inchangés jusque-là. [Hibernation Linux](https://docs.kernel.org/power/swsusp.html)
+- **Pendant une hibernation, ne jamais modifier depuis l’autre OS un volume encore utilisé par la session hibernée.** Reprendre d’abord le même système et l’arrêter complètement avant de basculer. Cela vaut aussi pour Windows et son démarrage rapide. Ne pas forcer un montage NTFS.
+- **Display profiles** part des sorties Sway. Choisir l’écran interne seul, l’externe seul ou **Desktop** pour étendre. Ajuster position logique, mode annoncé avec fréquence et échelle. **Preview** arme d’abord un minuteur indépendant de 25 secondes. Laisser expirer une première fois. **Keep** enregistre un profil par ensemble de connecteurs. Une autre combinaison d’écrans ayant les mêmes noms peut nécessiter un nouvel examen. Tester le branchement, une sortie inconnue, le débranchement, le fond, les bureaux puis le capot et la reprise. En cas d’écran noir, attendre le retour. Depuis un terminal de la session, `systemctl --user stop kanshi.service` puis `swaymsg 'output * enable'` réactivent les sorties. Depuis un TTY du même compte, obtenir la socket avec `systemctl --user show-environment | grep '^SWAYSOCK='` puis utiliser `swaymsg -s /chemin/de/la/socket 'output * enable'`.
+- **Input, microphone & camera** inventorie les périphériques. Vérifier au clavier physique Fn, volume, coupure micro et luminosité. Contrôler déplacement, clic, glisser, défilement à deux doigts et redimensionnement dans Sway. Tester le micro et la webcam seulement dans une application choisie, vérifier l’effet des interrupteurs matériels et retirer les permissions après essai. Pour l’empreinte, identifier le lecteur et vérifier le support libfprint avant toute proposition. Le mot de passe reste disponible.
+- **Firmware status** consulte les périphériques et les métadonnées en cache. Un cache vide ou périmé ne prouve rien. Vérifier le modèle, le secteur et le plan de récupération avant de décider séparément d’une actualisation ou d’une installation. Aucune installation automatique.
