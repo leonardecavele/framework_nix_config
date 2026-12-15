@@ -44,9 +44,11 @@ assert(shows("Read only") and shows("Toggle file tree"))
 api.nvim_chan_send(vim.bo[panel].channel, "/")
 assert(shows("Keybindings%s+/%s+%d"))
 api.nvim_chan_send(vim.bo[panel].channel, "rename")
+-- The input and result list can repaint before the breadcrumb switches to Search.
+assert(shows("Search%s+/%s+%d+ +rename%s"), "Search did not finish rendering")
 assert(shows("keybindings%.neovim%.rename") and shows("Default") and shows("Saved"))
 api.nvim_chan_send(vim.bo[panel].channel, "\027")
-assert(shows("Keybindings%s+/%s+%d"))
+assert(shows("Keybindings%s+/%s+%d+ +/%s+Find any setting"), "Escape did not leave search")
 for _, buf in ipairs({ panel, writable }) do
   api.nvim_chan_send(vim.bo[buf].channel, "q")
   assert(vim.wait(10000, function()
