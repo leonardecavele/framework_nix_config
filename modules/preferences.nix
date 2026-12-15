@@ -75,5 +75,5 @@ assert lib.assertMsg (
   invalid == { }
 ) "Invalid settings: ${lib.concatStringsSep ", " (builtins.attrNames invalid)}";
 {
-  inherit prefs catalog;
+  inherit prefs catalog schema;
 }

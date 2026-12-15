@@ -1,8 +1,10 @@
 # Nix substitutes the store path when building the profile.
 # shellcheck disable=SC1091
 source @fzf@/share/fzf/key-bindings.bash
+@if:terminal.atuin@eval "$(atuin init bash)"
 shopt -s histappend
 HISTCONTROL=ignoreboth
+HISTIGNORE='*password=*:*passwd=*:*secret=*:*token=*:*api_key=*:*Authorization:*'
 HISTSIZE=@terminal.history@
 HISTFILESIZE=@historyFile@
 

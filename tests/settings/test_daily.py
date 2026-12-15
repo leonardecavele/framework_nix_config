@@ -1,5 +1,6 @@
 import json
 import sys
+
 import pytest
 from framework_settings import cli
 from framework_settings import session as live
@@ -29,7 +30,7 @@ async def test_daily_without_clone(monkeypatch, tmp_path):
 @pytest.mark.asyncio
 async def test_return_preserves_draft(session, monkeypatch):
     session.edit({"desktop.gaps": 7})
-    monkeypatch.setattr(live, "snapshot", lambda: {})
+    monkeypatch.setattr(live, "snapshot", dict)
     app = Settings(session, "desktop")
     async with app.run_test() as pilot:
         await pilot.press("f1")

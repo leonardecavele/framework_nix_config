@@ -24,6 +24,7 @@ bindsym @keybindings.sway.terminal@ exec kitty
 for_window [app_id="^framework-(quick|floating)$"] floating enable, resize set width 72 ppt height 72 ppt, move position center
 bindsym --no-repeat @keybindings.sway.quick@ exec framework-window quick
 bindsym --no-repeat @keybindings.sway.floating@ exec framework-window floating
+bindsym --no-repeat @keybindings.sway.clipboard@ exec framework-clipboard pick
 bindsym @keybindings.sway.browser@ exec firefox
 bindsym --no-repeat @keybindings.sway.player@ exec swaymsg -q '[app_id="(?i)^feishin$"] focus' || feishin --ozone-platform=wayland
 bindsym @keybindings.sway.launcher@ exec wofi --show drun

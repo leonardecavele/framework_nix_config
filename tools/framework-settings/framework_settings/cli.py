@@ -39,6 +39,14 @@ def parse(argv: list[str] | None = None) -> tuple[Session, str, str, bool]:
 
 def main() -> None:
     argv = sys.argv[1:]
+    if argv[:1] == ["--open"]:
+        from .files import open_target
+
+        try:
+            open_target(argv[1:])
+        except (OSError, ValueError, RuntimeError) as exc:
+            sys.exit(str(exc))
+        return
     if argv[:1] == ["--window"]:
         from .session import toggle
 

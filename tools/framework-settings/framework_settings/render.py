@@ -52,6 +52,9 @@ def terminal_keys(schema: Schema, prefs: Values, app: str) -> str:
         for key in prefs[name]:
             code = bindings.render(app, key)
             command = spec["command"]
+            if name == "keybindings.bash.history" and prefs["terminal.atuin"]:
+                add.append(f"atuin-bind -m emacs '{code}' atuin-search-emacs")
+                continue
             if app == "kitty":
                 add.append(f"map {code} {command}")
             else:

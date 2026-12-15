@@ -6,6 +6,10 @@
   ...
 }:
 let
+  inherit (import ./preferences.nix { inherit lib; }) schema;
+  handlers = lib.concatMapAttrs (
+    key: spec: lib.genAttrs (spec.mime or [ ]) (_: prefs.${key})
+  ) schema.settings;
   # FS_GENERAL_THEME is web-only. Change the desktop default before user settings are loaded.
   feishin = pkgs.feishin.overrideAttrs (old: {
     postPatch = old.postPatch + ''
@@ -100,12 +104,24 @@ in
     enable = true;
     settings.default = [ "kitty.desktop" ];
   };
-  xdg.mime.defaultApplications = {
-    "inode/directory" = "yazi.desktop";
-    "application/pdf" = "firefox.desktop";
-    "x-scheme-handler/http" = "firefox.desktop";
-    "x-scheme-handler/https" = "firefox.desktop";
-  };
+  xdg.mime.defaultApplications = handlers;
+  environment.etc."framework/mime.json".text = builtins.toJSON handlers;
+  nixpkgs.config.allowUnfreePredicate =
+    pkg:
+    builtins.elem (lib.getName pkg) [
+      "discord"
+      "discord-unwrapped"
+    ];
+  environment.systemPackages = with pkgs; [
+    discord
+    imv
+    mpv
+    zathura
+    swappy
+    wf-recorder
+    glib
+    xdg-utils
+  ];
 
   # Sway starts Soteria inside the logind session that requests authentication.
   security.polkit.enable = true;

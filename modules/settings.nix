@@ -96,6 +96,7 @@ in
   environment.systemPackages = [
     (command "framework-settings" "")
     (command "framework-config" "--config")
+    (lib.hiPrio (command "open" "--open"))
     (command "framework-window" "--window")
   ];
   environment.etc = {

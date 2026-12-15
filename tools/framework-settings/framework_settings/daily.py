@@ -33,7 +33,16 @@ PAGES = {
         "quick": "Quick controls",
         "accounts": "Accounts & Connections",
         "usb": "Removable USB drives",
+        "media": "Clipboard & capture",
         "config": "Framework Config",
+    },
+    "media": {
+        "pick": "Restore clipboard item",
+        "delete": "Delete clipboard item",
+        "wipe": "Clear session clipboard history",
+        "annotate": "Select & annotate",
+        "record": "Screen recording   /   status, start or stop",
+        "config": "Default apps",
     },
     "quick": {
         **QUICK,
@@ -49,11 +58,17 @@ PAGES = {
     },
 }
 TITLES = {
+    "media": "Clipboard & capture",
     "home": "Framework Settings",
     "quick": "Quick controls",
     "accounts": "Accounts & Connections",
 }
-LINKS = {"home": "overview", "quick": "desktop", "accounts": "applications"}
+LINKS = {
+    "media": "applications",
+    "home": "overview",
+    "quick": "desktop",
+    "accounts": "applications",
+}
 
 
 def page_for(section: str) -> str:
@@ -237,7 +252,41 @@ class Panel(ModalScreen[str]):
                 self.status()
 
     async def perform(self, key: str) -> None:
-        if key in ("audio", "microphone"):
+        if self.page == "media":
+            if key == "record":
+                active = await asyncio.to_thread(
+                    session.query,
+                    "systemctl",
+                    "--user",
+                    "is-active",
+                    "framework-record.service",
+                )
+                operation = "stop" if active == "active" else "start"
+                if await self.review(
+                    "Recording   /   "
+                    + ("Active" if active == "active" else "Stopped"),
+                    "Silent video in ~/Videos/Recordings. A notification shows the filename.",
+                    operation.title(),
+                ):
+                    await asyncio.to_thread(
+                        session.run,
+                        "systemctl",
+                        "--user",
+                        operation,
+                        "framework-record.service",
+                        timeout=30,
+                    )
+            elif key == "annotate":
+                session.detached("framework-annotate")
+            elif key != "wipe" or await self.review(
+                "Clear history",
+                "Remove all items from this session’s history?",
+                "Clear",
+            ):
+                await asyncio.to_thread(
+                    session.run, "framework-clipboard", key, timeout=180
+                )
+        elif key in ("audio", "microphone"):
             self.native(
                 "wiremix",
                 "--tab",

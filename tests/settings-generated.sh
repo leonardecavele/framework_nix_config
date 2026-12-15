@@ -19,6 +19,7 @@ cat >"$prefs" <<'JSON'
     "appearance.lock": "solid",
     "applications.feishin": false,
     "keybindings.sway.browser": ["Super+o", "Super+Shift+o"],
+    "terminal.atuin": false,
     "keybindings.bash.history": ["Alt+r"],
     "keybindings.kitty.paste": ["Ctrl+Shift+p"],
     "keybindings.zellij.unlock": ["Ctrl+b"],

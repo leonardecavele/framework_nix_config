@@ -479,6 +479,19 @@ class Settings(DeploymentApp):
             if key == THEME:
                 await self.preview(key)
                 return
+            if "mime" in self.schema.fields[key]:
+                from .files import choices
+
+                heading, handlers = await asyncio.to_thread(
+                    choices, self.schema.fields[key], s.values[key]
+                )
+                if s.readonly:
+                    await self.review("Default apps", heading)
+                else:
+                    handler = await self.choose(heading, handlers)
+                    if handler:
+                        s.edit({key: handler})
+                return
             if s.readonly or self.schema.fields[key].get("native"):
                 await self.review("Setting details", self.detail())
                 return
