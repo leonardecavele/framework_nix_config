@@ -1,5 +1,7 @@
 """Small, keyboard-accessible Textual screens. No operations run on confirmation alone."""
 
+import shutil
+import subprocess
 from pathlib import Path
 from time import monotonic
 from typing import Any, ClassVar
@@ -408,3 +410,24 @@ class Progress(ModalScreen[None]):
             self.query_one("#live", Static).update(
                 "\n".join(line[:100] for line in lines[-10:])
             )
+
+
+class Controls(ModalScreen[str]):
+    async def review(
+        self, title: str, body: str, confirm: str = "", prompt: str | None = None
+    ) -> str | None:
+        return await self.app.push_screen_wait(Review(title, body, confirm, prompt))
+
+    async def choose(self, title: str, items: dict[str, str]) -> str | None:
+        if not items:
+            await self.review(title, "Nothing available in this session.")
+            return None
+        return await self.app.push_screen_wait(Menu(title, items))
+
+    def native(self, *args: str) -> None:
+        if not shutil.which(args[0]):
+            raise ValueError(f"{args[0]} is not installed")
+        with self.app.suspend():
+            result = subprocess.run(args, check=False)
+        if result.returncode:
+            raise ValueError(f"{args[0]} exited with status {result.returncode}")

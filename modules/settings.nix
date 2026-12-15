@@ -23,6 +23,7 @@ let
   };
   python = pkgs.python3.withPackages (ps: [ ps.pillow ]);
   appPython = pkgs.python3.withPackages (ps: [
+    ps.secretstorage
     ps.textual
     ps.pillow
   ]);
@@ -82,6 +83,7 @@ in
 {
   _module.args = {
     inherit prefs generated xdgTemplates;
+    backupJob = command "framework-backup" "--scheduled";
     grubTheme = import ./grub-theme.nix {
       inherit
         pkgs

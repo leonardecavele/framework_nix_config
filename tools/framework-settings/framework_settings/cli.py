@@ -39,6 +39,11 @@ def parse(argv: list[str] | None = None) -> tuple[Session, str, str, bool]:
 
 def main() -> None:
     argv = sys.argv[1:]
+    if argv == ["--scheduled"]:
+        from .backup import scheduled
+
+        scheduled()
+        return
     if argv[:1] == ["--open"]:
         from .files import open_target
 

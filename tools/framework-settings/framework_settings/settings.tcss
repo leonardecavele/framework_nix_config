@@ -81,3 +81,5 @@ Panel {background: white; padding: 1 3; align: left top;}
 #summary {height: 1;}
 Projects {background: white; padding: 1 3; align: left top;}
 Projects #search {width: 100%; margin-bottom: 1;}
+Credentials Input {margin-bottom: 1; background: $soft; color: $ink;}
+Credentials Input:focus {background: $band;}

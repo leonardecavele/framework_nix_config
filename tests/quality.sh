@@ -9,7 +9,7 @@ if [[ ${1-} != --inside ]]; then
     exit 1
   fi
   exec nix-shell --pure -p gitMinimal ruff basedpyright \
-    'python3.withPackages (ps: [ ps.textual ps.pillow ])' nixfmt statix deadnix shellcheck shfmt luajitPackages.luacheck stylua \
+    'python3.withPackages (ps: [ ps.textual ps.pillow ps.secretstorage ])' nixfmt statix deadnix shellcheck shfmt luajitPackages.luacheck stylua \
     --run 'bash tests/quality.sh --inside'
 fi
 

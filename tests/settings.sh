@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ ${1-} != --inside ]]; then
-  exec nix-shell --pure -p gitMinimal 'python3.withPackages (ps: [ ps.textual ps.pillow ps.pytest ps.pytest-asyncio ])' \
+  exec nix-shell --pure -p gitMinimal 'python3.withPackages (ps: [ ps.textual ps.pillow ps.secretstorage ps.pytest ps.pytest-asyncio ])' \
     --run 'bash tests/settings.sh --inside'
 fi
 export PYTHONPATH="$PWD/tools/framework-settings" PYTHONDONTWRITEBYTECODE=1

@@ -12,6 +12,7 @@
     ./modules/editor.nix
     ./modules/editors.nix
     ./modules/development.nix
+    ./modules/backup.nix
     ./modules/maintenance.nix
   ];
 

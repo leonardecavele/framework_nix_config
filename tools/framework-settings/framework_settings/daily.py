@@ -12,12 +12,11 @@ from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import BindingType
 from textual.containers import HorizontalScroll
-from textual.screen import ModalScreen
 from textual.widgets import Button, OptionList, Static
 from textual.widgets.option_list import Option
 
 from . import session
-from .dialogs import List, Menu, Review
+from .dialogs import Controls, List
 
 QUICK = {
     "power": "Battery",
@@ -33,6 +32,7 @@ PAGES = {
         "quick": "Quick controls",
         "accounts": "Accounts & Connections",
         "usb": "Removable USB drives",
+        "backups": "Backups",
         "projects": "Projects",
         "media": "Clipboard & capture",
         "config": "Framework Config",
@@ -51,7 +51,26 @@ PAGES = {
         "accounts": "Accounts & Connections",
         "config": "Desktop preferences",
     },
+    "backups": {
+        "coverage": "Status & covered folders",
+        "smb": "Connect NAS",
+        "create": "Create encrypted backup",
+        "connect": "Connect existing backup",
+        "test": "Test connection",
+        "copy": "Back up now",
+        "snapshots": "Browse snapshots & restore",
+        "check": "Check integrity",
+        "add": "Add folder",
+        "remove": "Remove folder",
+        "space": "Space used",
+        "retention": "Preview retention",
+        "forget": "Forget local credentials",
+    },
     "accounts": {
+        "smb": "SMB   /   Connect or edit",
+        "test": "SMB   /   Test connection",
+        "forget": "SMB   /   Forget local credentials",
+        "backups": "Backups",
         "passwd": "Linux   /   Change password",
         "network": "Wi-Fi   /   NetworkManager",
         "bluetooth": "Bluetooth   /   BlueZ",
@@ -59,12 +78,14 @@ PAGES = {
     },
 }
 TITLES = {
+    "backups": "Backups",
     "media": "Clipboard & capture",
     "home": "Framework Settings",
     "quick": "Quick controls",
     "accounts": "Accounts & Connections",
 }
 LINKS = {
+    "backups": "system",
     "media": "applications",
     "home": "overview",
     "quick": "desktop",
@@ -96,7 +117,7 @@ class Daily(App[None]):
         self.push_screen(self.panel, lambda _: self.exit())
 
 
-class Panel(ModalScreen[str]):
+class Panel(Controls):
     BINDINGS: ClassVar[list[BindingType]] = [
         ("escape,h,left,q", "back", "Back"),
         ("f1", "config", "Config"),
@@ -160,6 +181,21 @@ class Panel(ModalScreen[str]):
 
     @work(exclusive=True, group="status")
     async def status(self) -> None:
+        if self.page in ("accounts", "backups"):
+            from .backup import stamp
+            from .local import Local
+
+            try:
+                profile = Local("backup").data
+                text = (
+                    "No SMB profile"
+                    if not profile
+                    else "SMB profile saved   /   Last backup   "
+                    + stamp(profile.get("success", 0))
+                )
+            except (OSError, ValueError):
+                text = "Local profile unavailable"
+            self.query_one("#summary", Static).update(text)
         if self.page == "quick":
             info = await asyncio.to_thread(session.snapshot)
             if self.page == "quick":
@@ -202,25 +238,6 @@ class Panel(ModalScreen[str]):
         if event.option_id:
             self.select(event.option_id)
 
-    async def review(
-        self, title: str, body: str, confirm: str = "", prompt: str | None = None
-    ) -> str | None:
-        return await self.app.push_screen_wait(Review(title, body, confirm, prompt))
-
-    async def choose(self, title: str, items: dict[str, str]) -> str | None:
-        if not items:
-            await self.review(title, "Nothing available in this session.")
-            return None
-        return await self.app.push_screen_wait(Menu(title, items))
-
-    def native(self, *args: str) -> None:
-        if not shutil.which(args[0]):
-            raise ValueError(f"{args[0]} is not installed")
-        with self.app.suspend():
-            result = subprocess.run(args, check=False)
-        if result.returncode:
-            raise ValueError(f"{args[0]} exited with status {result.returncode}")
-
     @work
     async def select(self, key: str) -> None:
         if self.running or not self.is_current:
@@ -259,7 +276,11 @@ class Panel(ModalScreen[str]):
                 self.status()
 
     async def perform(self, key: str) -> None:
-        if key == "projects":
+        if self.page == "backups" or key in ("smb", "test", "forget"):
+            from .backup_ui import handle
+
+            await handle(self, key)
+        elif key == "projects":
             from .project_ui import Projects
 
             await self.app.push_screen_wait(Projects())
