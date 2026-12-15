@@ -39,6 +39,16 @@ def parse(argv: list[str] | None = None) -> tuple[Session, str, str, bool]:
 
 def main() -> None:
     argv = sys.argv[1:]
+    if argv == ["--battery-check"]:
+        from .hardware import check
+
+        check()
+        return
+    if argv == ["--restore-displays"]:
+        from .displays import restore
+
+        restore()
+        return
     if argv == ["--scheduled"]:
         from .backup import scheduled
 

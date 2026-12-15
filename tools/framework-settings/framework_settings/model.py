@@ -172,6 +172,14 @@ class Schema:
         if any(i.level == "error" for i in issues):
             return issues
         issues.extend(Issue(*args) for args in bindings.conflicts(self.fields, values))
+        if values["desktop.batteryWarning"] <= values["desktop.batteryCritical"]:
+            issues.append(
+                Issue(
+                    "desktop.batteryWarning",
+                    "error",
+                    "Low battery must be above the critical threshold",
+                )
+            )
         if values["terminal.opacity"] < 0.6:
             issues.append(
                 Issue("terminal.opacity", "warning", "Text may be hard to read")

@@ -55,6 +55,8 @@
     "desktop.launch": {"title": "Open Kitty and Zellij at login", "type": "boolean", "default": true},
     "desktop.placeBrowser": {"title": "Place Firefox beside the terminal", "type": "boolean", "default": true},
     "desktop.lock": {"title": "Idle lock (minutes)", "type": "integer", "default": 10, "min": 1, "max": 60, "help": "Lock before sleep always stays enabled."},
+    "desktop.batteryWarning": {"title": "Low battery (%)", "type": "integer", "default": 20, "min": 2, "max": 90},
+    "desktop.batteryCritical": {"title": "Critical battery (%)", "type": "integer", "default": 10, "min": 1, "max": 89},
     "desktop.notification": {"title": "Notification time (seconds)", "type": "integer", "default": 5, "min": 1, "max": 60},
     "desktop.visible": {"title": "Visible notifications", "type": "integer", "default": 3, "min": 1, "max": 10, "advanced": true},
     "applications.pdf": {"title": "Default apps / PDF", "type": "text", "default": "org.pwmt.zathura.desktop", "pattern": "[A-Za-z0-9][A-Za-z0-9_.+-]*[.]desktop", "mime": ["application/pdf"], "help": "Enter to inspect the effective XDG handler. Reset to restore the default."},

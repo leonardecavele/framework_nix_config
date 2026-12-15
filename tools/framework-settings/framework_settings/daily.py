@@ -33,6 +33,7 @@ PAGES = {
         "accounts": "Accounts & Connections",
         "usb": "Removable USB drives",
         "backups": "Backups",
+        "hardware": "Hardware & power",
         "maintenance": "Maintenance",
         "projects": "Projects",
         "media": "Clipboard & capture",
@@ -51,6 +52,15 @@ PAGES = {
         "usb": "Removable USB drives",
         "accounts": "Accounts & Connections",
         "config": "Desktop preferences",
+    },
+    "hardware": {
+        "power": "Battery & charge limit",
+        "profile": "Power profile",
+        "sleep": "Sleep & hibernation",
+        "display": "Display profiles",
+        "input": "Input, microphone & camera",
+        "firmware": "Firmware status",
+        "config": "Battery alerts & desktop",
     },
     "maintenance": {
         "report": "System, services & free space",
@@ -86,6 +96,7 @@ PAGES = {
     },
 }
 TITLES = {
+    "hardware": "Hardware & power",
     "maintenance": "Maintenance",
     "backups": "Backups",
     "media": "Clipboard & capture",
@@ -94,6 +105,7 @@ TITLES = {
     "accounts": "Accounts & Connections",
 }
 LINKS = {
+    "hardware": "desktop",
     "maintenance": "system",
     "backups": "system",
     "media": "applications",
@@ -191,6 +203,15 @@ class Panel(Controls):
 
     @work(exclusive=True, group="status")
     async def status(self) -> None:
+        if self.page == "maintenance":
+            from .local import active
+
+            keep = active().get("system.keep")
+            self.query_one("#summary", Static).update(
+                f"Keep at least {keep} system generations"
+                if keep
+                else "Running policy unavailable"
+            )
         if self.page in ("accounts", "backups"):
             from .backup import stamp
             from .local import Local
@@ -286,7 +307,15 @@ class Panel(Controls):
                 self.status()
 
     async def perform(self, key: str) -> None:
-        if self.page == "maintenance":
+        if key == "display":
+            from .displays import configure
+
+            await configure(self)
+        elif key in ("power", "sleep", "input", "firmware"):
+            from .hardware import handle
+
+            await handle(self, key, self.embedded)
+        elif self.page == "maintenance":
             from .maintenance import details
 
             result = await asyncio.to_thread(details, key)
@@ -378,10 +407,6 @@ class Panel(Controls):
                     "set",
                     choice,
                 )
-        elif key == "power":
-            await self.review(
-                "Battery", (await asyncio.to_thread(session.snapshot))["power"]
-            )
         elif key == "passwd":
             if await self.review(
                 "Change Linux password",

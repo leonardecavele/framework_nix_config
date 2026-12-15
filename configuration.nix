@@ -6,6 +6,7 @@
     ./modules/boot.nix
     ./modules/desktop.nix
     ./modules/session.nix
+    ./modules/hardware.nix
     ./modules/media.nix
     ./modules/config-files.nix
     ./modules/terminal.nix
