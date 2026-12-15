@@ -1,12 +1,13 @@
 import argparse
 import os
+import sys
 from pathlib import Path
 
 from .storage import Session, repository
 
 
 def parse(argv: list[str] | None = None) -> tuple[Session, str, str, bool]:
-    parser = argparse.ArgumentParser(prog="framework-settings")
+    parser = argparse.ArgumentParser(prog="framework-config")
     parser.add_argument("--repo", type=Path, help="Trusted configuration clone")
     parser.add_argument("--section", default="overview")
     parser.add_argument(
@@ -37,6 +38,29 @@ def parse(argv: list[str] | None = None) -> tuple[Session, str, str, bool]:
 
 
 def main() -> None:
-    from .ui import Settings
+    argv = sys.argv[1:]
+    if argv[:1] == ["--window"]:
+        from .session import toggle
 
-    Settings(*parse()).run()
+        try:
+            toggle(argv[1:])
+        except (OSError, ValueError, RuntimeError) as exc:
+            sys.exit(str(exc))
+        return
+    if argv[:1] == ["--config"] or (
+        argv and "--page" not in argv and argv[0] not in ("-h", "--help")
+    ):
+        from .ui import Settings
+
+        Settings(*parse(argv[1:] if argv[0] == "--config" else argv)).run()
+        return
+    from .daily import PAGES, Daily
+
+    parser = argparse.ArgumentParser(
+        prog="framework-settings",
+        epilog="Use framework-config to edit reproducible preferences. Legacy configuration flags still work.",
+    )
+    parser.add_argument("--page", choices=tuple(PAGES), default="home")
+    parser.add_argument("--read-only", action="store_true")
+    args = parser.parse_args()
+    Daily(args.page, args.read_only).run()

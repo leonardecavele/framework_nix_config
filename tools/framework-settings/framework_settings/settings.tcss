@@ -75,3 +75,7 @@ Review .dialog {width: 94; max-height: 26;}
 .short #detail {height: 3;}
 .short #top {text-style: none;}
 .short .dialog {border: none;}
+Panel {background: white; padding: 1 3; align: left top;}
+#today {height: 2; text-style: bold;}
+#controls {height: 1fr; margin-top: 1;}
+#summary {height: 1;}

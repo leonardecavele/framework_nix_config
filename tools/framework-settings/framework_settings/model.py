@@ -86,6 +86,21 @@ class Schema:
         result = self.defaults | values
         for key in values:
             self.check(key, result[key])
+        # An existing custom shortcut always wins over a newly introduced default.
+        taken = {
+            bindings.normalize("sway", chord)
+            for key in values
+            if key.startswith("keybindings.sway.")
+            and self.fields[key]["mode"] == "default"
+            for chord in result[key]
+        }
+        for key, spec in self.fields.items():
+            if (
+                spec.get("fallback")
+                and key not in values
+                and bindings.normalize("sway", spec["default"][0]) in taken
+            ):
+                result[key] = []
         return result
 
     def encode(self, values: Values) -> bytes:

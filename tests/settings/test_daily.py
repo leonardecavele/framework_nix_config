@@ -1,0 +1,93 @@
+import json
+import sys
+import pytest
+from framework_settings import cli
+from framework_settings import session as live
+from framework_settings.daily import Daily, Panel
+from framework_settings.dialogs import Review
+from framework_settings.ui import Settings
+
+
+@pytest.mark.asyncio
+async def test_daily_without_clone(monkeypatch, tmp_path):
+    monkeypatch.setenv("FRAMEWORK_SETTINGS_REPO", str(tmp_path))
+    monkeypatch.setattr(live, "snapshot", lambda: {"audio": "42%"})
+    app = Daily(readonly=True)
+    async with app.run_test(size=(65, 18)) as pilot:
+        await pilot.press("l")
+        await pilot.pause()
+        assert app.panel.page == "quick"
+        await pilot.resize_terminal(47, 12)
+        await pilot.click("#controls", offset=(2, 0))
+        await pilot.pause()
+        assert isinstance(app.screen, Review)
+        await pilot.press("escape", "escape")
+        assert app.panel.page == "home"
+        await pilot.press("escape")
+
+
+@pytest.mark.asyncio
+async def test_return_preserves_draft(session, monkeypatch):
+    session.edit({"desktop.gaps": 7})
+    monkeypatch.setattr(live, "snapshot", lambda: {})
+    app = Settings(session, "desktop")
+    async with app.run_test() as pilot:
+        await pilot.press("f1")
+        await pilot.pause()
+        assert isinstance(app.screen, Panel)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.section == "desktop" and session.values["desktop.gaps"] == 7
+
+
+def test_controls_do_not_edit_git(repo, monkeypatch):
+    actions = []
+    monkeypatch.setattr(Panel, "native", lambda self, *args: actions.append(args))
+
+    async def simulate():
+        panel = Panel("quick")
+        await panel.perform("network")
+        await panel.perform("audio")
+
+    import asyncio
+
+    asyncio.run(simulate())
+    assert actions == [("nmtui",), ("wiremix", "--tab", "output", "--mouse")]
+    assert not json.loads((repo / "settings/preferences.json").read_bytes())["values"]
+
+
+def test_legacy_and_new(repo, monkeypatch):
+    apps = []
+    monkeypatch.setattr(Settings, "run", lambda self: apps.append(self))
+    for arg in ([], ["--config"]):
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "test",
+                *arg,
+                "--repo",
+                str(repo),
+                "--section",
+                "keybindings",
+                "--app",
+                "sway",
+                "--read-only",
+                "--embedded",
+            ],
+        )
+        cli.main()
+        assert (
+            apps[-1].app_filter == "sway"
+            and apps[-1].s.readonly
+            and apps[-1].ops.embedded
+        )
+
+
+def test_custom_shortcut_precedes_new_default(session):
+    vals = session.schema.load(
+        b'{"version":1,"values":{"keybindings.sway.browser":["Super+i"]}}'
+    )
+    assert vals["keybindings.sway.quick"] == []
+    assert vals["keybindings.sway.browser"] == ["Super+i"]
+    session.schema.validate(vals)

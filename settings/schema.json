@@ -72,6 +72,8 @@
     "system.frequency": {"title": "Collection schedule", "type": "choice", "default": "weekly", "choices": ["daily", "weekly", "monthly"], "when": {"system.gc": true}},
     "system.optimise": {"title": "Deduplicate store files", "type": "boolean", "default": true, "advanced": true},
     "keybindings.sway.terminal": {"title": "Open Kitty", "type": "binding", "default": ["Super+Return"], "app": "sway", "category": "Desktop", "mode": "default", "required": true},
+    "keybindings.sway.quick": {"title": "Quick settings", "type": "binding", "default": ["Super+i"], "app": "sway", "category": "Desktop", "mode": "default", "fallback": true},
+    "keybindings.sway.floating": {"title": "Floating terminal", "type": "binding", "default": ["Super+t"], "app": "sway", "category": "Desktop", "mode": "default", "fallback": true},
     "keybindings.sway.browser": {"title": "Open Firefox", "type": "binding", "default": ["Super+b"], "app": "sway", "category": "Desktop", "mode": "default"},
     "keybindings.sway.player": {"title": "Open or focus Feishin", "type": "binding", "default": ["Super+m"], "app": "sway", "category": "Desktop", "mode": "default", "when": {"applications.feishin": true}},
     "keybindings.sway.launcher": {"title": "Open Wofi", "type": "binding", "default": ["Super+d"], "app": "sway", "category": "Desktop", "mode": "default"},

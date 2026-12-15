@@ -28,6 +28,9 @@ in
         with pkgs;
         [
           jq
+          bluetuith
+          wiremix
+          bluez
           brightnessctl
           grim
           slurp
@@ -107,7 +110,12 @@ in
   # Sway starts Soteria inside the logind session that requests authentication.
   security.polkit.enable = true;
   security.rtkit.enable = true;
+  hardware.bluetooth = {
+    enable = true;
+    powerOnBoot = false;
+  };
   services = {
+    udisks2.enable = true;
     # Feishin uses libsecret for saved passwords. Unlock the keyring at TTY login.
     gnome.gnome-keyring.enable = true;
     gnome.gcr-ssh-agent.enable = false;

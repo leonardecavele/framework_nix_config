@@ -27,6 +27,7 @@ class Settings(DeploymentApp):
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[BindingType]] = [
         ("ctrl+f,slash", "search", "Search"),
+        ("f1", "execute('daily')", "Session"),
         ("f2", "execute('apply')", "Save & Apply"),
         ("f3", "execute('menu')", "Actions"),
         ("f4", "execute('filter')", "Filter"),
@@ -332,6 +333,7 @@ class Settings(DeploymentApp):
     def menu(self) -> dict[str, str]:
         result = {
             "help": "Keyboard help",
+            "daily": "Session settings    F1",
             "info": "System information",
             "changes": "Changes and validation",
             "logs": "Previous operations",
@@ -439,7 +441,20 @@ class Settings(DeploymentApp):
         s = self.s
         if action == "edit" and key.startswith(":"):
             action = key[1:]
-        if action == "tab-more":
+        if action == "daily":
+            from .daily import Panel, page_for
+
+            section = await self.push_screen_wait(
+                Panel(
+                    page_for(self.section),
+                    self.s.readonly,
+                    self.ops.embedded,
+                    linked=True,
+                )
+            )
+            if section:
+                self.open_section(section)
+        elif action == "tab-more":
             section = await self.choose(
                 "All categories", {k: register.name(k) for k in self.sections}
             )
@@ -448,7 +463,7 @@ class Settings(DeploymentApp):
         elif action == "help":
             await self.review(
                 "Keyboard    /    " + register.name(self.section),
-                "j k or arrows    Move    ·    gg / G    First / last\nCtrl+d / Ctrl+u    Half a page    ·    n / N    Next / previous match\nEnter or l    Open    ·    Space    Toggle a switch\n/    Search all settings or filter themes\nEsc or h    Back    ·    q    Close    ·    Tab / Shift+Tab    Change focus\n\nF2    Save & Apply    ·    F3    Actions, Save only, logs and recovery\nF4    Filters and advanced settings    ·    F6    Preview    ·    F8    Build only\n\nIn a text field, type normally. Enter accepts the field. Esc cancels.\nConfirmation starts on Cancel. Use Tab to select an action.\n\n"
+                "j k or arrows    Move    ·    gg / G    First / last\nCtrl+d / Ctrl+u    Half a page    ·    n / N    Next / previous match\nEnter or l    Open    ·    Space    Toggle a switch\n/    Search all settings or filter themes\nEsc or h    Back    ·    q    Close    ·    Tab / Shift+Tab    Change focus\n\nF1    Session settings    ·    F2    Save & Apply    ·    F3    Actions, Save only, logs and recovery\nF4    Filters and advanced settings    ·    F6    Preview    ·    F8    Build only\n\nIn a text field, type normally. Enter accepts the field. Esc cancels.\nConfirmation starts on Cancel. Use Tab to select an action.\n\n"
                 + self.detail(),
             )
         elif action == "edit" and key.startswith("@"):

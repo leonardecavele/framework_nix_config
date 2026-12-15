@@ -84,7 +84,7 @@ vim.api.nvim_create_user_command("Shortcuts", function()
   require("framework.shortcuts")()
 end, {})
 vim.api.nvim_create_user_command("Settings", function(args)
-  local argv = { "framework-settings", "--embedded", "--section", "neovim" }
+  local argv = { "framework-config", "--embedded", "--section", "neovim" }
   if args.args == "keybindings" then
     argv[4] = "keybindings"
     vim.list_extend(argv, { "--app", "neovim" })

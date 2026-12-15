@@ -27,10 +27,12 @@ let
     ps.pillow
   ]);
   # A project shell must not shadow the programs used for privileged operations.
-  app = pkgs.writeShellScriptBin "framework-settings" ''
-    export PATH=/run/wrappers/bin:/run/current-system/sw/bin:"$PATH"
-    exec ${appPython}/bin/python -I ${source}/main.py "$@"
-  '';
+  command =
+    name: args:
+    pkgs.writeShellScriptBin name ''
+      export PATH=/run/wrappers/bin:/run/current-system/sw/bin:"$PATH"
+      exec ${appPython}/bin/python -I ${source}/main.py ${args} "$@"
+    '';
   # Do not recursively copy the clone, user profiles or unselected imports.
   asset =
     id:
@@ -91,7 +93,11 @@ in
         ;
     };
   };
-  environment.systemPackages = [ app ];
+  environment.systemPackages = [
+    (command "framework-settings" "")
+    (command "framework-config" "--config")
+    (command "framework-window" "--window")
+  ];
   environment.etc = {
     "framework/settings.json".source = "${generated}/settings.json";
     "framework/repository".text = toString ../.;
