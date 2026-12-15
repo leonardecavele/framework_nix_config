@@ -21,8 +21,8 @@ class Projects(ModalScreen[str]):
     BINDINGS: ClassVar[list[BindingType]] = [
         ("escape", "dismiss", "Close"),
         ("down", "down", "Results"),
-        ("ctrl+e", "command('editor')", "Editor"),
-        ("ctrl+n", "command('add')", "Add"),
+        ("f4", "command('editor')", "Editor"),
+        ("f3", "command('add')", "Add"),
         ("ctrl+f", "search", "Search"),
     ]
 
@@ -47,8 +47,8 @@ class Projects(ModalScreen[str]):
         yield List(markup=False)
         with HorizontalScroll(classes="buttons", can_focus=False):
             for name, label in (
-                ("editor", "Ctrl+E Editor"),
-                ("add", "Ctrl+N Add"),
+                ("editor", "F4 Editor"),
+                ("add", "F3 Add"),
                 ("roots", "Search roots"),
                 ("forget", "Forget"),
             ):

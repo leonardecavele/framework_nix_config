@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from framework_settings import ideavim, projects
 from framework_settings.daily import Daily
+from framework_settings.dialogs import Menu
 from framework_settings.local import Local
 
 
@@ -54,7 +55,10 @@ async def test_project_input_never_triggers_actions(repo, monkeypatch):
     app = Daily("projects")
     async with app.run_test() as pilot:
         await pilot.pause()
-        await pilot.press("q", "h", "r", "j", "enter")
+        await pilot.press("q", "h", "r", "j", "f4")
+        await pilot.pause()
+        assert isinstance(app.screen, Menu)
+        await pilot.press("escape", "enter")
         await pilot.pause()
     assert calls == [(path, "nvim")]
     assert Local("projects").data["recent"] == [str(path)]
