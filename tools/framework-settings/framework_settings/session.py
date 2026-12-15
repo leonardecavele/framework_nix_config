@@ -9,11 +9,13 @@ from pathlib import Path
 from typing import Any
 
 
-def run(*argv: str, timeout: int = 5) -> str:
+def run(*argv: str, timeout: int = 5, capture: bool = True) -> str:
     try:
         proc = subprocess.run(
             argv,
-            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             check=False,
             text=True,
             errors="replace",
@@ -26,7 +28,7 @@ def run(*argv: str, timeout: int = 5) -> str:
         raise RuntimeError(
             f"{argv[0]} failed. Check the device, permission and session service."
         )
-    return proc.stdout.strip()
+    return (proc.stdout or "").strip()
 
 
 def query(*argv: str) -> str:

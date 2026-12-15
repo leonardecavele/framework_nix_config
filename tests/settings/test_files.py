@@ -1,3 +1,4 @@
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -47,3 +48,26 @@ def test_refuse_unsafe(tmp_path, monkeypatch):
         "https://example.org",
     )
     assert files.resolve(str(tmp_path), {})[0] == "inode/directory"
+
+
+def test_gio_launch_does_not_wait_for_viewer(monkeypatch, tmp_path):
+    entry = tmp_path / "applications" / "test.desktop"
+    entry.parent.mkdir()
+    entry.touch()
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-test")
+    monkeypatch.setattr(Path, "read_text", lambda self: "{}")
+    monkeypatch.setattr(files, "handlers", lambda mime: [entry.name])
+    seen = []
+
+    def launch(argv, **kwargs):
+        seen.append(argv)
+        for stream in ("stdin", "stdout", "stderr"):
+            assert kwargs[stream] == subprocess.DEVNULL
+        return subprocess.CompletedProcess(argv, 0 if len(seen) == 1 else 1)
+
+    monkeypatch.setattr(subprocess, "run", launch)
+    files.open_target([str(tmp_path)])
+    assert seen == [("gio", "launch", str(entry), str(tmp_path))]
+    with pytest.raises(RuntimeError, match="gio failed"):
+        files.open_target([str(tmp_path)])

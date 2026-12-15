@@ -82,6 +82,7 @@ def open_target(args: list[str]) -> None:
     for root in roots:
         entry = Path(root) / "applications" / selected[0]
         if entry.is_absolute() and entry.is_file():
-            run("gio", "launch", str(entry), target)
+            # The viewer inherits GIO's streams. A pipe would wait until the window closes.
+            run("gio", "launch", str(entry), target, capture=False)
             return
     raise ValueError("Missing desktop entry for " + selected[0])
