@@ -236,3 +236,97 @@ def test_git_branch_and_external_work(session: Session, remote: Path) -> None:
     with pytest.raises(ValueError, match="main"):
         vcs.review(session.raw)
     assert (repo / "new-file").read_text() == "private\n"
+
+
+def installed(repo: Path) -> Session:
+    running = repo.parent / "running"
+    profile = repo.parent / "profile"
+    active = running / "etc/framework/settings.json"
+    active.parent.mkdir(parents=True, exist_ok=True)
+    active.write_text('{"version":1,"values":{}}')
+    profile.symlink_to(running)
+    return Session(repo, active=active, profile=profile)
+
+
+def test_decision_survives_reopen_and_reverting_a_queued_change(repo: Path) -> None:
+    from framework_settings.plan import plan
+
+    s = installed(repo)
+    assert plan(s).action == "none"
+    s.edit({"neovim.column": 96})
+    assert plan(s).action == "switch"
+    assert plan(s, embedded=True).action == "boot"
+    s.edit({"bootloader.theme": "minegrub"})
+    s.save()
+    s = Session(repo, active=s.active_path, profile=s.profile)
+    decision = plan(s)
+    assert decision.action == "boot" and len(decision.keys) == 2
+    assert "Minimal GRUB Theme  →  Minegrub" in decision.summary(s)
+    future = repo.parent / "future/etc/framework/settings.json"
+    future.parent.mkdir(parents=True)
+    future.write_bytes(s.raw)
+    s.profile.unlink()
+    s.profile.symlink_to(future.parents[2])
+    s.refresh_active()
+    assert plan(s).action == "none" and "next boot" in plan(s).effect
+    s.edit({"bootloader.theme": "minimal"})
+    assert plan(s).action == "boot" and "Replaces next boot" in plan(s).summary(s)
+
+
+def test_partial_switch_requires_verified_retry(
+    repo: Path, system: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from framework_settings.plan import plan
+
+    current = repo.parent / "original"
+    current.mkdir()
+    operations.CURRENT.symlink_to(current)
+    s = installed(repo)
+    s.edit({"neovim.column": 91})
+    ops = Operations(s, lambda: None)
+    fail = True
+
+    def command(argv: list[str], cwd: Path) -> None:
+        if argv[0] != "sudo":
+            (system / "etc/framework/settings.json").write_bytes(s.raw)
+            (cwd / "result").symlink_to(system)
+            return
+        for link in (operations.CURRENT, operations.PROFILE):
+            link.unlink()
+            link.symlink_to(system)
+        if fail:
+            raise ValueError("late activation error")
+
+    monkeypatch.setattr(ops, "command", command)
+    with pytest.raises(ValueError, match="partial"):
+        ops.run("switch")
+    assert s.values == s.saved and not ops.verified
+    reopened = Session(repo, active=s.active_path, profile=s.profile)
+    assert reopened.active == reopened.saved
+    assert reopened.last_phase == "failed" and plan(reopened).action == "switch"
+    assert reopened.receipt.stat().st_mode & 0o777 == 0o600
+    fail = False
+    s.refresh_active()
+    ops.run("switch")
+    s.refresh_active()
+    assert not s.unverified and plan(s).action == "none"
+
+
+def test_reject_profile_change_while_authenticating(
+    repo: Path, system: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = installed(repo)
+
+    def authenticate() -> None:
+        s.profile.unlink()
+        s.profile.symlink_to(system)
+
+    def command(argv: list[str], cwd: Path) -> None:
+        assert argv[0] != "sudo"
+        (cwd / "result").symlink_to(system)
+
+    ops = Operations(s, authenticate)
+    monkeypatch.setattr(ops, "command", command)
+    with pytest.raises(ValueError, match="profile changed"):
+        ops.run("boot")
+    assert not ops.verified

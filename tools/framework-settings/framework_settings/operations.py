@@ -116,20 +116,29 @@ class Operations:
             raise ValueError(
                 "Live changes are disabled in Neovim. Use a standalone TTY."
             )
+        applying = action in ("switch", "boot")
+        self.verified = self.log = None
+        if applying:
+            s.check_targets()
         if action in ("build", "switch", "boot"):
             s.save()
-        self.verified = None
         name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         self.log = private(s.state) / f"{name}-{action}.log"
         self.log.touch(mode=0o600, exist_ok=False)
+        if applying:
+            s.record_apply(action, "building")
         try:
             with tempfile.TemporaryDirectory() as work:
                 message = self.execute(action, Path(work))
+            if applying:
+                s.record_apply(action, "verified")
             self.note(message)
             return message
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             # Keep the activation error visible even when the log disk is full.
             try:
+                if applying:
+                    s.record_apply(action, "failed")
                 self.note(f"FAILED · {exc}")
             except OSError as log_error:
                 raise ValueError(f"{exc} Could not update log: {log_error}") from exc
@@ -189,9 +198,12 @@ class Operations:
         if action == "build":
             self.verified = s.raw
             return f"Built {result.name}. No activation."
+        s.check_targets()
         self.authenticate()
         s.trusted()
         s.current()
+        s.check_targets()
+        s.record_apply(action, "activating")
         self.note(
             f"Applying {result}. If interrupted, inspect the system profile from a TTY."
         )

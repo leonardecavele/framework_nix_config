@@ -92,7 +92,6 @@ class Session:
         self.profile_target: Path | None = None
         self.scheduled: Values | None = None
         self.active: Values | None = None
-        self.refresh_active()
         state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
         self.state = (
             state
@@ -101,6 +100,30 @@ class Session:
         )
         self.draft = self.state / f"draft-{os.getpid()}-{os.urandom(4).hex()}.json"
 
+        self.receipt = self.state / "last-apply"
+        self.refresh_active()
+
+    def targets(self) -> tuple[Path | None, Path | None]:
+        try:
+            running = self.active_path.parents[2].resolve(strict=True)
+            return running, self.profile.resolve(strict=True)
+        except (OSError, RuntimeError):
+            return None, None
+
+    def check_targets(self) -> None:
+        if self.targets() != (self.running_target, self.next_target):
+            raise ValueError(
+                "The running system or next boot profile changed. Review changes again."
+            )
+
+    def record_apply(self, action: str, phase: str) -> None:
+        # A failed switch can leave both profile links pointing to the result.
+        # Keep a private receipt so equality alone cannot turn it into success.
+        private(self.state)
+        previous = regular(self.receipt, 256) if self.receipt.exists() else None
+        digest = hashlib.sha256(self.raw).hexdigest()
+        atomic(self.receipt, f"{digest} {action} {phase}".encode(), previous)
+
     def snapshot(self, path: Path) -> Values | None:
         try:
             return self.schema.load(regular(path.resolve(), LIMIT))
@@ -108,16 +131,27 @@ class Session:
             return None
 
     def refresh_active(self) -> None:
+        self.running_target, self.next_target = self.targets()
         self.active = self.snapshot(self.active_path)
+        self.profile_available = self.next_target is not None
         self.profile_target = self.scheduled = None
-        try:
-            profile = self.profile.resolve(strict=True)
-            running = self.active_path.parent.parent.parent.resolve(strict=True)
-        except (OSError, RuntimeError):
-            return
-        if profile != running:
-            self.profile_target = profile
-            self.scheduled = self.snapshot(profile / "etc/framework/settings.json")
+        if self.next_target and self.next_target != self.running_target:
+            self.profile_target = self.next_target
+            self.scheduled = self.snapshot(
+                self.next_target / "etc/framework/settings.json"
+            )
+        self.unverified = ""
+        self.last_phase = ""
+        if self.receipt.exists():
+            try:
+                digest, action, phase = regular(self.receipt, 256).decode().split()
+                if (
+                    digest == hashlib.sha256(self.raw).hexdigest()
+                    and phase != "verified"
+                ):
+                    self.unverified, self.last_phase = action, phase
+            except (OSError, ValueError):
+                self.unverified, self.last_phase = "boot", "unknown"
 
     def writable(self) -> None:
         if self.readonly:
