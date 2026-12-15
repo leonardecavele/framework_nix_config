@@ -16,11 +16,13 @@ let
     mv IdeaVIM "$out"
   '';
   ides = {
-    clion = pkgs.clion;
-    pycharm = pkgs.pycharm;
+    inherit (pkgs)
+      clion
+      pycharm
+      goland
+      webstorm
+      ;
     rustrover = pkgs.rust-rover;
-    goland = pkgs.goland;
-    webstorm = pkgs.webstorm;
   };
   enabled = lib.attrValues (lib.filterAttrs (id: _: prefs."editors.${id}") ides);
   allowed = [
