@@ -1,10 +1,11 @@
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
 
 import pytest
-from framework_settings import audio, cli, desktop, palette, render
+from framework_settings import audio, cli, desktop, palette, render, session
 from framework_settings.storage import Session
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -167,3 +168,38 @@ def test_mixer(monkeypatch):
     ]
     with pytest.raises(ValueError):
         audio.set_device("sink-input", 1, "default")
+
+
+def test_quick_uses_its_own_workspace_after_mapping(monkeypatch):
+    commands = []
+    node = {
+        "id": 8,
+        "pid": os.getpid(),
+        "app_id": "framework-quick",
+        "rect": {"width": 485, "height": 465},
+    }
+    workspace = {
+        "type": "workspace",
+        "rect": {"width": 1440, "height": 854},
+        "floating_nodes": [node],
+    }
+    other = {
+        "type": "workspace",
+        "rect": {"width": 1024, "height": 722},
+        "floating_nodes": [dict(node, id=22, pid=0)],
+    }
+    answers = iter([None, {"nodes": [other]}, {"nodes": [other, workspace]}])
+
+    def run(*cmd):
+        if cmd[-1] == "get_tree":
+            value = next(answers)
+            if value is None:
+                raise RuntimeError("IPC interrupted")
+            return json.dumps(value)
+        commands.append(cmd)
+        return ""
+
+    monkeypatch.setattr(session, "run", run)
+    monkeypatch.setattr(session.time, "sleep", lambda _: None)
+    session.anchor_quick()
+    assert commands == [("swaymsg", "-q", "[con_id=8] move position 941 px 377 px")]

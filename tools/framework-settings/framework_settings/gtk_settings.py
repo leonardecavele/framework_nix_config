@@ -64,8 +64,8 @@ class Settings(Window):
             super().__init__(
                 "quick", "Quick settings", min(485, w - 24), min(465, h - 24)
             )
-            self.area = area
             self.page = page
+            self.win.connect("map", self.place)
             self.win.connect("notify::is-active", self.focus)
             top = box(
                 label(self.title, "headline", True),
@@ -125,29 +125,14 @@ class Settings(Window):
         if readonly:
             self.notice("Read only")
 
-    def place(self):
-        # Sway workspace rectangles exclude Waybar, including on scaled outputs.
-        if self.closed:
-            return False
-        width, height = self.win.get_default_size()
-        x = max(0, self.area["width"] - (self.win.get_width() or width) - 14)
-        y = max(0, self.area["height"] - (self.win.get_height() or height) - 12)
-        self.background(
-            lambda: session.run(
-                "swaymsg",
-                "-q",
-                f'[app_id="^framework-quick$"] move position {x} px {y} px',
-            ),
-            lambda _: None,
-        )
-        return False
+    def place(self, *_):
+        # A Wayland output can map a window before a keyboard gains focus.
+        self.background(session.anchor_quick, lambda _: None)
 
     def focus(self, *_):
-        if self.win.is_active() and not self.ready:
+        if self.win.is_active():
             self.ready = True
-            # Sway knows the surface only after the first configuration and focus.
-            GLib.idle_add(self.place)
-        elif not self.win.is_active() and self.ready and not self.busy:
+        elif self.ready and not self.busy:
             GLib.timeout_add(150, self.blur)
 
     def blur(self):
