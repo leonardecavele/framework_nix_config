@@ -508,6 +508,8 @@ class Config(Window):
                 actions |= OPERATIONS | {
                     "recover": "Recover draft",
                     "defaults": "Reset section",
+                    "import": "Import preferences",
+                    "export": "Export portable preferences",
                 }
                 if self.git.pending.is_file():
                     actions["retry"] = "Retry pending push"
@@ -548,6 +550,14 @@ class Config(Window):
                 revision = await self.choose("History", self.git.history())
                 if revision:
                     await self.restore(self.s.imported(self.git.version(revision)))
+            elif key == "export":
+                await self.deployment.export()
+            elif key == "import":
+                path = await self.pick("Import preferences")
+                if path:
+                    await self.restore(
+                        self.s.imported(resources.regular(path, LIMIT, importing=True))
+                    )
             elif key == "defaults":
                 await self.restore(
                     self.s.reset("" if self.page == "overview" else self.page)

@@ -315,3 +315,13 @@ async def test_review_navigation_stays_in_dialog(session: Session) -> None:
         assert ui.focused.id == "cancel"
         await pilot.press("enter")
         assert not session.state.exists()
+
+
+def test_review_follows_the_current_draft(session: Session) -> None:
+    ui = Settings(session, "desktop")
+    message = "Low battery must be above the critical threshold"
+    assert message not in ui.deployment.report()
+    session.edit({"desktop.batteryWarning": 9})
+    assert message in ui.deployment.report()
+    session.edit(session.saved)
+    assert message not in ui.deployment.report()

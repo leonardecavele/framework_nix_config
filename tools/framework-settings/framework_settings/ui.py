@@ -613,15 +613,7 @@ class Settings(App[None]):
                     data = resources.regular(s.state / name, LIMIT)
                     await self.replace("Recover draft", s.imported(data))
         elif action == "export":
-            path = await self.review(
-                "Export portable preferences",
-                "Local resource IDs are reset. Existing files are never replaced.",
-                "Export",
-                str(Path.home() / "framework-preferences.json"),
-            )
-            if path:
-                s.export(Path(path).expanduser())
-                self.notice("Exported " + path)
+            await self.deployment.export()
         elif action in ("import", "theme", "wallpaper"):
             await self.import_file(action)
         elif action == "preview":

@@ -93,8 +93,19 @@ class Deployment:
             )
         return (
             f"{s.repo}\n\nUnsaved\n{summary(s.saved, s.values)}\n\nCompared with running system\n{pending}\n\nValidation\n"
-            + ("\n".join(map(str, self.issues)) or "Valid")
+            + ("\n".join(map(str, self.schema.issues(s.values))) or "Valid")
         )
+
+    async def export(self) -> None:
+        path = await self.view.review(
+            "Export portable preferences",
+            "Local resource IDs are reset. Existing files are never replaced.",
+            "Export",
+            str(Path.home() / "framework-preferences.json"),
+        )
+        if path:
+            await asyncio.to_thread(self.s.export, Path(path).expanduser())
+            self.view.notice("Exported " + path)
 
     async def show_log(self, path: Path) -> None:
         data = resources.regular(path, 32 * 1024**2)
