@@ -76,6 +76,7 @@
     "applications.vimium": {"title": "Install Vimium in Firefox", "type": "boolean", "default": true, "help": "Firefox profiles may override normal extension installation."},
     "applications.lightWeb": {"title": "Request light websites in Firefox", "type": "boolean", "default": true},
     "applications.btop": {"title": "Install btop", "type": "boolean", "default": true},
+    "editors.alwaysLight": {"title": "JetBrains · Always light", "type": "boolean", "default": true, "help": "Initialize each compatible local IDE profile once, with a private backup. Reapply explicitly after a theme change or settings sync."},
     "editors.default": {"title": "Open projects with", "type": "choice", "default": "Neovim", "choices": ["Neovim", "JetBrains"], "help": "Super+P to open. Mixed projects ask which editor to use."},
     "editors.c": {"title": "C / C++ projects", "type": "choice", "default": "Default", "choices": ["Default", "Neovim", "JetBrains"], "ide": "CLion"},
     "editors.clion": {"title": "Install CLion", "type": "boolean", "default": false, "help": "Blocked on this pin by Nixpkgs security advisories. Leave off until a safe update."},

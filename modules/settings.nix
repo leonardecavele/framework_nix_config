@@ -126,6 +126,7 @@ in
 {
   _module.args = {
     inherit prefs generated xdgTemplates;
+    editorInit = command "framework-editor-defaults" "--jetbrains";
     backupJob = command "framework-backup" "--scheduled";
     grubTheme = import ./grub-theme.nix {
       inherit

@@ -2,6 +2,7 @@
   pkgs,
   lib,
   prefs,
+  editorInit,
   ...
 }:
 let
@@ -25,6 +26,18 @@ let
     rustrover = pkgs.rust-rover;
   };
   enabled = lib.attrValues (lib.filterAttrs (id: _: prefs."editors.${id}") ides);
+  packages = builtins.listToAttrs (
+    map (ide: lib.nameValuePair ide.pname (pkgs.jetbrains.plugins.addPlugins ide [ ideaVim ])) enabled
+  );
+  #Both upstream desktop entries and Super+P launch the executable by name.
+  launcher =
+    name: package:
+    lib.hiPrio (
+      pkgs.writeShellScriptBin name ''
+        ${editorInit}/bin/framework-editor-defaults ${name} || echo "Editor defaults unavailable" >&2
+        exec ${package}/bin/${name} "$@"
+      ''
+    );
   allowed = [
     "discord"
     "discord-unwrapped"
@@ -36,5 +49,10 @@ let
 in
 {
   nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) allowed;
-  environment.systemPackages = map (ide: pkgs.jetbrains.plugins.addPlugins ide [ ideaVim ]) enabled;
+  environment.etc."framework/editors.json".text = builtins.toJSON (
+    lib.mapAttrs (_: toString) packages
+  );
+  environment.systemPackages =
+    lib.attrValues packages
+    ++ lib.optionals prefs."editors.alwaysLight" (lib.mapAttrsToList launcher packages);
 }

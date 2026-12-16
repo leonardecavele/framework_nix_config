@@ -39,6 +39,13 @@ def parse(argv: list[str] | None = None) -> tuple[Session, str, str, bool]:
 
 def main() -> None:
     argv = sys.argv[1:]
+    if argv[:1] == ["--jetbrains"] and len(argv) == 2:
+        from . import jetbrains
+
+        status = jetbrains.prepare(jetbrains.installed()[argv[1]])
+        if status.startswith(("Skipped", "Deferred", "Interrupted")):
+            print(status, file=sys.stderr)
+        return
     if argv == ["--battery-check"]:
         from .hardware import check
 

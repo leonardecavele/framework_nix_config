@@ -563,7 +563,32 @@ class Config(Window):
         ):
             self.s.edit(new)
 
+    async def reapply(self):
+        from . import jetbrains
+
+        packages = jetbrains.installed()
+        if not packages:
+            await self.review(
+                "Editors", "No JetBrains IDE installed in this generation."
+            )
+            return
+        if await self.review(
+            "Reapply light appearance",
+            "Close these installed IDEs first. Their appearance files will be backed up locally.\n\n"
+            + ", ".join(sorted(packages)),
+            "Reapply",
+        ):
+            results = [
+                f"{name} · {jetbrains.prepare(root, reapply=True)}"
+                for name, root in packages.items()
+            ]
+            await self.review("Editors", "\n".join(results))
+
     def editor_actions(self):
+        if not self.s.readonly:
+            self.body.append(
+                button("Reapply light appearance", lambda: self.task(self.reapply))
+            )
         self.body.append(
             button(
                 "IdeaVim mappings",
