@@ -25,6 +25,15 @@ local function check_interface()
   assert(vim.g.colors_name == "catppuccin-latte" and vim.o.colorcolumn == "80")
   assert(vim.o.mouse == "a" and vim.o.undofile and vim.o.clipboard == "unnamedplus")
   assert(not vim.bo.expandtab and vim.bo.shiftwidth == 4 and vim.bo.tabstop == 4)
+  local palette = vim.g.framework_palette
+  for group, color in pairs({
+    LineNr = palette.textMuted,
+    CursorLineNr = palette.accent,
+    PmenuSel = palette.onAccent,
+  }) do
+    local hl = vim.api.nvim_get_hl(0, { name = group, link = false })
+    assert(hl.fg == tonumber(color:sub(2), 16), group)
+  end
   for _, name in ipairs({ "Normal", "NormalFloat", "Pmenu", "ColorColumn" }) do
     local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
     assert((hl.bg == nil) == (name == "Normal"), name)

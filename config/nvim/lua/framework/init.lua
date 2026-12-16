@@ -19,6 +19,9 @@ require("catppuccin").setup({
       overlay1 = palette.textMuted,
       overlay2 = palette.textMuted,
       blue = palette.accent,
+      lavender = palette.link,
+      rosewater = palette.clay,
+      flamingo = palette.red,
       sky = palette.link,
       sapphire = palette.link,
       teal = palette.aqua,
@@ -39,6 +42,8 @@ require("catppuccin").setup({
   custom_highlights = function(c)
     return {
       ColorColumn = { bg = palette.selection },
+      LineNr = { fg = palette.textMuted },
+      CursorLineNr = { fg = palette.accent, bold = true },
       Visual = { fg = c.text, bg = palette.selection },
       CursorLine = { bg = palette.surfaceAlt },
       WinSeparator = { fg = palette.line },
