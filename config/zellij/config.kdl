@@ -1,16 +1,75 @@
 themes {
     framework {
-        fg @kdl.text@
-        bg @kdl.surface@
-        black @kdl.text@
-        red @kdl.error@
-        green @kdl.accent@
-        yellow @kdl.warning@
-        blue @kdl.link@
-        magenta @kdl.purple@
-        cyan @kdl.aqua@
-        white @kdl.surfaceAlt@
-        orange @kdl.clay@
+        text_unselected {
+            base @kdl.text@; background @kdl.surface@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        text_selected {
+            base @kdl.text@; background @kdl.selection@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        ribbon_selected {
+            base @kdl.onAccent@; background @kdl.accent@
+            emphasis_0 @kdl.surface@; emphasis_1 @kdl.sidebar@; emphasis_2 @kdl.surface@; emphasis_3 @kdl.surfaceAlt@
+        }
+        ribbon_unselected {
+            base @kdl.text@; background @kdl.sidebar@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        ribbon_hover {
+            base @kdl.text@; background @kdl.selection@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        table_title {
+            base @kdl.accent@; background @kdl.surface@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        table_cell_selected {
+            base @kdl.text@; background @kdl.selection@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        table_cell_unselected {
+            base @kdl.text@; background @kdl.surface@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        list_selected {
+            base @kdl.text@; background @kdl.selection@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        list_unselected {
+            base @kdl.text@; background @kdl.surface@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        frame_selected {
+            base @kdl.accent@; background @kdl.surface@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        frame_unselected {
+            base @kdl.disabled@; background @kdl.surface@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        frame_highlight {
+            base @kdl.clay@; background @kdl.surface@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        exit_code_success {
+            base @kdl.success@; background @kdl.surface@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        exit_code_error {
+            base @kdl.error@; background @kdl.surface@
+            emphasis_0 @kdl.clay@; emphasis_1 @kdl.link@; emphasis_2 @kdl.accent@; emphasis_3 @kdl.purple@
+        }
+        terminal_colors {
+            black @kdl.ansi0@; bright_black @kdl.ansi8@
+            red @kdl.ansi1@; bright_red @kdl.ansi9@
+            green @kdl.ansi2@; bright_green @kdl.ansi10@
+            yellow @kdl.ansi3@; bright_yellow @kdl.ansi11@
+            blue @kdl.ansi4@; bright_blue @kdl.ansi12@
+            magenta @kdl.ansi5@; bright_magenta @kdl.ansi13@
+            cyan @kdl.ansi6@; bright_cyan @kdl.ansi14@
+            white @kdl.ansi7@; bright_white @kdl.ansi15@
+        }
     }
 }
 theme "framework"
