@@ -43,6 +43,14 @@ let
       gobject-introspection
     ]
   );
+  #Gtk.FileDialog needs the compiled schemas even without a settings portal.
+  gtkData = lib.concatMapStringsSep ":" pkgs.glib.getSchemaDataDirPath [
+    pkgs.gtk4
+    pkgs.gsettings-desktop-schemas
+  ];
+  gtkEnvironment = ''
+    export XDG_DATA_DIRS="${gtkData}:''${XDG_DATA_DIRS:-/run/current-system/sw/share}"
+  '';
   # A project shell must not shadow the programs used for privileged operations.
   command =
     name: args:
@@ -51,6 +59,7 @@ let
       export FRAMEWORK_PALETTE=${generated}/palette.json
       export FRAMEWORK_ASKPASS=${pkgs.openssh-askpass}/libexec/gtk-ssh-askpass
       export GI_TYPELIB_PATH=${typelibs}
+      ${lib.optionalString (name == "framework-settings" || name == "framework-config") gtkEnvironment}
       exec ${appPython}/bin/python -I ${source}/main.py ${args} "$@"
     '';
   desktop =
@@ -107,8 +116,13 @@ let
   ];
   generated = pkgs.runCommand "framework-config" { } ''
     #Test exactly the interpreter and GI paths used by the desktop launchers.
-    GI_TYPELIB_PATH=${typelibs} PYTHONPATH=${source} ${appPython}/bin/python -B \
-      -c 'from framework_settings import gtk_settings, gtk_config, gtk_projects'
+    ${gtkEnvironment}
+    GI_TYPELIB_PATH=${typelibs} PYTHONPATH=${source} ${appPython}/bin/python -B - <<'PY'
+    from framework_settings import gtk_settings, gtk_config, gtk_projects
+    from gi.repository import Gio
+    schemas = Gio.SettingsSchemaSource.get_default()
+    assert schemas and schemas.lookup("org.gtk.gtk4.Settings.FileChooser", True)
+    PY
     mkdir -p settings
     mkdir -p templates
     cp -r ${../config/icons} templates/icons
