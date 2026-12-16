@@ -82,7 +82,7 @@ def anchor_quick() -> None:
         time.sleep(0.1)
 
 
-def place_quick(area: dict, node: dict) -> None:
+def place_quick(area: dict[str, int], node: dict[str, Any]) -> None:
     # Sway uses logical workspace coordinates, excluding the bar.
     panel = node["rect"]
     x = max(0, area["width"] - panel["width"] - 14)

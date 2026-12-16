@@ -25,7 +25,7 @@
   },
   "battery": {
     "format": "{capacity}%", "tooltip-format": "{timeTo}  {power} W",
-    "states": {"critical": 12}, "format-critical": "! {capacity}%",
+    "states": {"critical": @desktop.batteryCritical@}, "format-critical": "! {capacity}%",
     "on-click": "framework-window quick"
   },
   "clock": {"format": "{:%H:%M}", "tooltip-format": "{:%A %d %B %Y}", "on-click": "framework-window quick"}
