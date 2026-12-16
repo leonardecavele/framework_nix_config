@@ -1,0 +1,576 @@
+"""Browse and edit the same typed draft used by the terminal settings browser."""
+
+import os
+import subprocess
+from pathlib import Path
+
+from . import files, palette, register, resources, session
+from .deployment import OPERATIONS, Deployment, summary
+from .gtk_window import Gdk, GLib, Gtk, Pango, Window, box, button, label
+from .model import changes
+from .operations import info
+from .storage import LIMIT
+
+ICONS = {
+    "overview": "House",
+    "general": "Globe",
+    "appearance": "Palette",
+    "desktop": "Monitor",
+    "terminal": "SquareTerminal",
+    "keybindings": "Keyboard",
+    "neovim": "Braces",
+    "editors": "CodeXml",
+    "applications": "AppWindow",
+    "development": "Braces",
+    "bootloader": "HardDrive",
+    "system": "Gauge",
+}
+
+
+class Config(Window):
+    def __init__(self, s, section, app, embedded, w, h):
+        super().__init__(
+            "config", "Framework Config", min(1160, w - 32), min(768, h - 30)
+        )
+        self.deployment = Deployment(self, s, embedded, self.authenticate)
+        self.s = self.deployment.s
+        self.schema = self.s.schema
+        self.git = self.deployment.git
+        self.ops = self.deployment.ops
+        self.issues = self.deployment.issues
+        self.app_filter = app
+        self.shell(
+            {
+                key: (register.name(key) if key != "overview" else "Overview", svg)
+                for key, svg in ICONS.items()
+            }
+        )
+        self.footer.append(button("Actions   F3", self.actions))
+        self.discard = button("Discard", self.drop)
+        self.apply = button(
+            "Save & Apply   F2", lambda: self.deploy("apply"), "primary"
+        )
+        self.footer.append(self.discard)
+        self.footer.append(self.apply)
+        self.go("appearance" if section == "overview" else section)
+
+    def authenticate(self):
+        # Use the distribution's GTK askpass helper. sudo owns the password and timestamp.
+        helper = os.environ.get("FRAMEWORK_ASKPASS")
+        if (
+            not helper
+            or subprocess.run(
+                ["sudo", "-A", "-v"],
+                env={**os.environ, "SUDO_ASKPASS": helper},
+                stdin=subprocess.DEVNULL,
+                timeout=120,
+                check=False,
+            ).returncode
+        ):
+            raise ValueError("Authentication cancelled or refused")
+
+    async def start_progress(self):
+        def tick():
+            if not self.busy:
+                return False
+            self.status.set_text(self.ops.status)
+            return True
+
+        timer = GLib.timeout_add(500, tick)
+        return lambda: GLib.source_remove(timer)
+
+    def close(self, *_):
+        if self.busy:
+            return True
+        if self.s.saved == self.s.values:
+            return super().close()
+
+        async def confirm():
+            choice = await self.review(
+                "Close with unsaved changes?",
+                "Keep a private recovery draft or discard it. F3 restores a saved draft.",
+                "Keep draft",
+                secondary="Discard",
+            )
+            if choice == "secondary":
+                self.s.edit(self.s.saved)
+            return choice
+
+        self.task(confirm, lambda ok: self.finish() if ok else None)
+        return True
+
+    def key(self, _, key, code, state):
+        if not self.busy:
+            actions = {
+                Gdk.KEY_F1: lambda: session.detached(
+                    "framework-settings",
+                    "--gui",
+                    "--page",
+                    "home",
+                    *(["--read-only"] if self.s.readonly else []),
+                ),
+                Gdk.KEY_F2: lambda: self.deploy("apply"),
+                Gdk.KEY_F3: self.actions,
+                Gdk.KEY_F8: lambda: self.deploy("build"),
+                Gdk.KEY_F6: lambda: self.change(
+                    "bootloader.theme"
+                    if self.page == "bootloader"
+                    else "appearance.wallpaper"
+                ),
+            }
+            if key in actions:
+                actions[key]()
+                return True
+        return super().key(_, key, code, state)
+
+    def deploy(self, action):
+        if not self.s.readonly:
+            self.task(lambda: self.deployment.operation(action), self.updated)
+
+    def drop(self):
+        self.replace("Discard changes?", self.s.saved)
+
+    def replace(self, title, new):
+        async def confirm():
+            diff = changes(self.s.values, new)
+            if not diff:
+                await self.review(title, "No differences")
+            elif await self.review(title, summary(self.s.values, diff), "Update draft"):
+                self.s.edit(diff)
+
+        self.task(confirm, self.updated)
+
+    def updated(self, value=None):
+        self.issues = self.schema.issues(self.s.values)
+        self.draw()
+
+    def draw(self):
+        if not hasattr(self, "apply"):
+            return
+        super().draw()
+        s = self.s
+        count = len(changes(s.saved, s.values))
+        errors = sum(i.level == "error" for i in self.issues)
+        self.apply.set_sensitive(not s.readonly)
+        self.discard.set_sensitive(not s.readonly and count != 0)
+        self.status.set_text(
+            "Read only"
+            if s.readonly
+            else f"{count} change"
+            + ("" if count == 1 else "s")
+            + (f" · {errors} errors" if errors else "")
+        )
+        query = self.search.get_text().strip()
+        section = self.page
+        if not query and section == "overview":
+            self.body.append(label(str(s.repo), "muted", True, True))
+            self.body.append(label(register.status(s), "strong", True, True))
+            self.body.append(
+                button(
+                    "Compare running, saved and next boot",
+                    lambda: self.task(
+                        lambda: self.review("Changes", self.deployment.report())
+                    ),
+                    "choice",
+                )
+            )
+            for k in self.schema.sections:
+                self.body.append(
+                    button(register.name(k), lambda key=k: self.go(key), "choice")
+                )
+            return
+        if not query and section == "appearance":
+            self.hero()
+            keys = list(palette.VISUAL) + ["appearance.lock"]
+        else:
+            keys = self.schema.select(
+                s.values,
+                section,
+                query,
+                self.app_filter if section == "keybindings" else "",
+                advanced=True,
+            )
+        if not query and section == "bootloader":
+            self.body.append(
+                button(
+                    "Preview and select theme",
+                    lambda: self.change("bootloader.theme"),
+                    "choice",
+                    "HardDrive",
+                )
+            )
+            self.body.append(
+                button("Import local GRUB theme", lambda: self.import_asset("theme"))
+            )
+        if not query and section == "keybindings":
+            self.body.append(button("Filter by application", self.filter_apps))
+        if not query and section == "editors":
+            self.editor_actions()
+        if errors:
+            self.body.append(
+                button(
+                    f"Review {errors} errors",
+                    lambda: self.task(
+                        lambda: self.review("Validation", self.deployment.report())
+                    ),
+                )
+            )
+        if not keys:
+            self.body.append(label("No matching settings", "muted"))
+        previous = ""
+        for k in keys:
+            spec = self.schema.fields[k]
+            group = spec.get("app", register.name(k.split(".")[0]))
+            if section == "appearance" and not query:
+                group = (
+                    "Floating terminal"
+                    if k.startswith(("terminal.float", "terminal.dense"))
+                    else {
+                        "terminal.size": "Terminal",
+                        "terminal.opacity": "Terminal",
+                        "appearance.font": "Terminal",
+                        "appearance.bar": "Desktop",
+                        "appearance.barHeight": "Desktop",
+                        "appearance.lock": "Desktop",
+                    }.get(k, "Appearance")
+                )
+            if group != previous:
+                self.body.append(label(group.title(), "section"))
+                previous = group
+            value = register.value(s, s.values, k)
+            if k == "appearance.size" and value == "13":
+                value = "Large · 13 pt"
+            if k == "appearance.paper" and value == "mars-express":
+                value = "Mars Express"
+            if k in ("terminal.opacity", "terminal.floatOpacity"):
+                value = f"{s.values[k] * 100:.0f}%"
+            dirty = s.saved[k] != s.values[k]
+            title = spec["title"] + ("  ·  Edited" if dirty else "")
+            b = button(title, lambda key=k: self.change(key), "choice")
+            text = box(label(title, "strong", True), vertical=True, gap=2)
+            problem = next((str(i) for i in self.issues if i.key == k), "")
+            if problem:
+                text.append(label(problem, "error", True, True))
+            elif dirty or s.active and s.active.get(k) != s.values[k]:
+                text.append(
+                    label(
+                        "Active  "
+                        + register.value(s, s.active, k)
+                        + "     Saved  "
+                        + register.value(s, s.saved, k),
+                        "muted",
+                        True,
+                    )
+                )
+            value_label = label(value, "strong")
+            value_label.set_max_width_chars(21)
+            value_label.set_ellipsize(Pango.EllipsizeMode.END)
+            b.set_child(box(text, value_label))
+            b.set_tooltip_text(self.details(k))
+            self.body.append(b)
+        if section == "appearance" and not query:
+            self.body.append(
+                button("Import local wallpaper", lambda: self.import_asset("wallpaper"))
+            )
+            self.body.append(
+                button(
+                    "Use Mars Express defaults",
+                    lambda: self.replace(
+                        "Use Mars Express defaults?",
+                        palette.visual_defaults(self.schema.defaults, s.values),
+                    ),
+                )
+            )
+
+    def hero(self):
+        values = self.s.values
+        swatches = box(gap=7)
+        for style in ("surface", "sage", "selection", "accent", "ink", "clay"):
+            color = box(style="swatch")
+            color.add_css_class(style)
+            swatches.append(color)
+        name = (
+            "Mars Express"
+            if values["appearance.paper"] == "mars-express"
+            else values["appearance.paper"].title()
+        )
+        header = box(
+            label(name, "strong", True),
+            label("Light palette", "muted", True),
+            swatches,
+            vertical=True,
+            gap=5,
+        )
+        image = Gtk.Picture()
+        image.set_size_request(136, 82)
+        image.set_content_fit(Gtk.ContentFit.COVER)
+        wallpaper = values["appearance.wallpaper"]
+        if wallpaper == "mars-express":
+            image.set_filename("/etc/wallpapers/mars-express.jpg")
+        else:
+            folder = self.schema.local / wallpaper
+            self.background(
+                lambda: (
+                    folder
+                    / next(iter(resources.verify(folder, wallpaper, "wallpaper")))
+                ),
+                lambda path: image.set_filename(str(path)),
+            )
+        self.body.append(
+            box(
+                image,
+                header,
+                button("Preview", lambda: self.change("appearance.wallpaper")),
+                style="card",
+                gap=16,
+            )
+        )
+
+    def details(self, key):
+        s = self.s
+        return (
+            self.schema.fields[key].get("help", "")
+            + "\n"
+            + "\n".join(
+                f"{name}    {register.value(s, values, key)}"
+                for name, values in (
+                    ("Default", self.schema.defaults),
+                    ("Active", s.active),
+                    ("Saved", s.saved),
+                    ("Draft", s.values),
+                    ("Next boot", s.scheduled or s.active),
+                )
+            )
+        )
+
+    def filter_apps(self):
+        apps = sorted(
+            {spec["app"] for spec in self.schema.fields.values() if "app" in spec}
+        )
+
+        def finish(choice):
+            if choice:
+                self.app_filter = "" if choice == "all" else choice
+            self.draw()
+
+        self.task(
+            lambda: self.choose(
+                "Application", {"all": "All applications"} | {k: k for k in apps}
+            ),
+            finish,
+        )
+
+    def change(self, key):
+        self.task(lambda: self.edit(key), self.updated)
+
+    async def edit(self, key):
+        s = self.s
+        spec = self.schema.fields[key]
+        title = spec["title"]
+        kind = spec["type"]
+        old = s.values[key]
+        if kind in ("theme", "wallpaper"):
+            return await self.image(key, kind)
+        if s.readonly or spec.get("native"):
+            await self.review(title, self.details(key))
+            return
+        if "mime" in spec:
+            heading, options = files.choices(spec, old)
+            value = await self.choose(heading, options)
+        elif kind == "choice":
+            value = await self.choose(
+                title,
+                {
+                    c: ("Current   ·   " if c == old else "") + c
+                    for c in spec["choices"]
+                },
+            )
+        elif kind == "boolean":
+            value = not old
+        else:
+            text = self.details(key)
+            if "min" in spec:
+                text += f"\nRange    {spec['min']} – {spec['max']}"
+            if kind == "binding":
+                text += (
+                    "\nSeparate shortcuts with commas. Empty removes optional bindings."
+                )
+            value = await self.review(
+                title,
+                text,
+                "Update draft",
+                ", ".join(old) if isinstance(old, list) else str(old),
+            )
+            if value is None:
+                return
+            if kind == "integer":
+                value = int(value)
+            elif kind == "number":
+                value = float(value)
+            elif kind == "binding":
+                value = [k.strip() for k in value.split(",") if k.strip()]
+        if value is not None:
+            self.schema.check(key, value)
+            if kind == "binding":
+                issues = self.schema.issues(s.values | {key: value})
+                if issues and not await self.review(
+                    "Check shortcuts", "\n".join(map(str, issues)), "Keep in draft"
+                ):
+                    return
+            s.edit({key: value})
+
+    async def image(self, key, kind):
+        theme = kind == "theme"
+        choices = (
+            {slug: m["name"] for slug, m in self.schema.themes.items()}
+            if theme
+            else {"mars-express": "Mars Express"}
+        )
+        for path in sorted(self.schema.local.glob("local-*")):
+            if (
+                resources.LOCAL.fullmatch(path.name)
+                and (path / "theme.txt").exists() == theme
+            ):
+                choices[path.name] = "Local " + path.name[6:16]
+        while True:
+            slug = await self.choose(self.schema.fields[key]["title"], choices)
+            if not slug:
+                return
+            if slug.startswith("local-"):
+                folder = self.schema.local / slug
+                data = resources.verify(folder, slug, kind)
+                image = None if theme else folder / next(iter(data))
+            else:
+                image = (
+                    resources.thumbnail(slug, self.s.values["bootloader.particle"])
+                    if theme
+                    else Path("/etc/wallpapers/mars-express.jpg")
+                )
+            text = (
+                self.details(key)
+                if not image
+                else (
+                    "Applies on the next boot."
+                    if theme
+                    else "The palette stays unchanged."
+                )
+            )
+            choice = await self.dialog(
+                lambda done, name=choices[slug], text=text, image=image: self.form(
+                    done,
+                    name,
+                    text,
+                    actions={"yes": "Use in draft"} if not self.s.readonly else {},
+                    preview=image,
+                )
+            )
+            if choice:
+                self.s.edit({key: slug})
+                return
+
+    def import_asset(self, kind):
+        async def run():
+            self.s.writable()
+            directory = False
+            if kind == "theme":
+                choice = await self.choose(
+                    "Import theme", {"file": "Archive", "folder": "Directory"}
+                )
+                if not choice:
+                    return
+                directory = choice == "folder"
+            path = await self.pick("Import " + kind, directory)
+            if path and await self.review(
+                "Import local asset?",
+                f"{path}\nOnly import trusted public assets. They enter the Nix store. Keep a separate backup. Git ignores imports.",
+                "Import",
+            ):
+                slug = resources.install(path, self.schema.local, kind)
+                self.s.edit(
+                    {
+                        "bootloader.theme"
+                        if kind == "theme"
+                        else "appearance.wallpaper": slug
+                    }
+                )
+
+        self.task(run, self.updated)
+
+    def actions(self):
+        async def run():
+            actions = {
+                "report": "Changes and validation",
+                "info": "System information",
+                "logs": "Previous operations",
+                "history": "Preference history",
+            }
+            if not self.s.readonly:
+                actions |= OPERATIONS | {
+                    "recover": "Recover draft",
+                    "defaults": "Reset section",
+                }
+                if self.git.pending.is_file():
+                    actions["retry"] = "Retry pending push"
+                elif self.ops.verified:
+                    actions["publish"] = "Review commit and push"
+            key = await self.choose("Actions", actions)
+            if key in OPERATIONS:
+                await self.deployment.operation(key)
+            elif key == "report":
+                await self.review("Changes", self.deployment.report())
+            elif key == "info":
+                await self.review("System information", info(self.s.repo))
+            elif key == "publish":
+                await self.deployment.publish()
+            elif key == "retry":
+                sha = resources.regular(self.git.pending, 128).decode()
+                if await self.review(
+                    "Retry push", f"Publish {sha} to origin/main?", "Push"
+                ):
+                    self.git.push(sha)
+                    self.notice("Pushed to main")
+            elif key in ("recover", "logs"):
+                paths = (
+                    self.s.drafts()
+                    if key == "recover"
+                    else sorted(self.s.state.glob("*.log"), reverse=True)
+                )
+                name = await self.choose(
+                    actions[key], {path.name: path.name for path in paths}
+                )
+                if name:
+                    p = self.s.state / name
+                    if key == "logs":
+                        await self.deployment.show_log(p)
+                    else:
+                        await self.restore(self.s.imported(resources.regular(p, LIMIT)))
+            elif key == "history":
+                revision = await self.choose("History", self.git.history())
+                if revision:
+                    await self.restore(self.s.imported(self.git.version(revision)))
+            elif key == "defaults":
+                await self.restore(
+                    self.s.reset("" if self.page == "overview" else self.page)
+                )
+
+        self.task(run, self.updated)
+
+    async def restore(self, new):
+        if await self.review(
+            "Compare preferences",
+            summary(self.s.values, new),
+            "" if self.s.readonly else "Update draft",
+        ):
+            self.s.edit(new)
+
+    def editor_actions(self):
+        self.body.append(
+            button(
+                "IdeaVim mappings",
+                lambda: self.task(
+                    lambda: self.review(
+                        "IdeaVim", Path("/etc/framework/ideavimrc").read_text()
+                    )
+                ),
+            )
+        )

@@ -34,6 +34,8 @@ in
           jq
           bluetuith
           wiremix
+          pulseaudio
+          adwaita-icon-theme
           bluez
           brightnessctl
           grim

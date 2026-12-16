@@ -38,6 +38,32 @@ in
       };
     };
 
+    framework-waybar = lib.mkIf prefs."appearance.bar" {
+      description = "Framework desktop bar";
+      wantedBy = [ "sway-session.target" ];
+      partOf = [ "sway-session.target" ];
+      path = [
+        "/run/current-system/sw"
+        pkgs.jq
+        config.programs.sway.package
+        pkgs.coreutils
+      ];
+      serviceConfig =
+        let
+          prepare = "${pkgs.runtimeShell} ${../config/sway/bar.sh}";
+        in
+        {
+          ExecStartPre = prepare;
+          ExecStart = "${pkgs.waybar}/bin/waybar -c %t/framework-waybar.json -s /etc/framework/waybar/style.css";
+          ExecReload = [
+            prepare
+            "${pkgs.coreutils}/bin/kill -USR2 $MAINPID"
+          ];
+          Restart = "on-failure";
+          RestartSec = 2;
+        };
+    };
+
     swayidle = {
       description = "Lock Sway on idle or before sleep";
       wantedBy = [ "sway-session.target" ];

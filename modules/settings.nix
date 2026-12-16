@@ -16,24 +16,51 @@ let
         type == "regular"
         && (
           lib.hasSuffix ".py" path
-          || builtins.baseNameOf path == "settings.tcss"
+          || builtins.elem (builtins.baseNameOf path) [
+            "settings.tcss"
+            "desktop.css"
+          ]
           || (builtins.baseNameOf (dirOf path) == "previews" && lib.hasSuffix ".png" path)
         )
       );
   };
   python = pkgs.python3.withPackages (ps: [ ps.pillow ]);
   appPython = pkgs.python3.withPackages (ps: [
+    ps.pygobject3
     ps.secretstorage
     ps.textual
     ps.pillow
   ]);
+  typelibs = lib.makeSearchPath "lib/girepository-1.0" (
+    with pkgs;
+    [
+      gtk4
+      (lib.getLib glib)
+      (lib.getLib pango)
+      gdk-pixbuf
+      graphene
+      harfbuzz
+      gobject-introspection
+    ]
+  );
   # A project shell must not shadow the programs used for privileged operations.
   command =
     name: args:
     pkgs.writeShellScriptBin name ''
       export PATH=/run/wrappers/bin:/run/current-system/sw/bin:"$PATH"
+      export FRAMEWORK_PALETTE=${generated}/palette.json
+      export FRAMEWORK_ASKPASS=${pkgs.openssh-askpass}/libexec/gtk-ssh-askpass
+      export GI_TYPELIB_PATH=${typelibs}
       exec ${appPython}/bin/python -I ${source}/main.py ${args} "$@"
     '';
+  desktop =
+    name: title: icon:
+    pkgs.makeDesktopItem {
+      inherit name icon;
+      desktopName = title;
+      exec = name;
+      categories = [ "Settings" ];
+    };
   # Do not recursively copy the clone, user profiles or unselected imports.
   asset =
     id:
@@ -72,12 +99,19 @@ let
   ];
   templates = xdgTemplates ++ [
     "kitty/floating.conf"
+    "waybar/config.json"
+    "waybar/style.css"
     "sway/config"
     "sway/watch-outputs.sh"
     "bash/interactive.bash"
   ];
   generated = pkgs.runCommand "framework-config" { } ''
+    #Test exactly the interpreter and GI paths used by the desktop launchers.
+    GI_TYPELIB_PATH=${typelibs} PYTHONPATH=${source} ${appPython}/bin/python -B \
+      -c 'from framework_settings import gtk_settings, gtk_config, gtk_projects'
     mkdir -p settings
+    mkdir -p templates
+    cp -r ${../config/icons} templates/icons
     cp -r ${../settings/palettes} settings/palettes
     cp ${../settings/schema.json} settings/schema.json
     cp ${../settings/themes.json} settings/themes.json
@@ -105,6 +139,8 @@ in
     };
   };
   environment.systemPackages = [
+    (desktop "framework-settings" "Framework Settings" "preferences-system")
+    (desktop "framework-config" "Framework Config" "preferences-desktop-theme")
     (command "framework-settings" "")
     (command "framework-config" "--config")
     (lib.hiPrio (command "open" "--open"))
@@ -112,6 +148,8 @@ in
   ];
   environment.etc = {
     "framework/palette.json".source = "${generated}/palette.json";
+    "framework/icons".source = "${generated}/icons";
+    "framework/waybar".source = "${generated}/waybar";
     "framework/kitty/floating.conf".source = "${generated}/kitty/floating.conf";
     "framework/ideavimrc".source = "${generated}/ideavimrc";
     "framework/settings.json".source = "${generated}/settings.json";

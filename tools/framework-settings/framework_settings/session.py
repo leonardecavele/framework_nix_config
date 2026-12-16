@@ -83,7 +83,7 @@ def toggle(args: list[str]) -> None:
         if window:
             target = f"[con_id={int(window['id'])}] "
             if window.get("focused"):
-                action = "move scratchpad"
+                action = "move scratchpad" if name == "floating" else "kill"
             elif window.get("visible"):
                 action = "focus"
             else:
@@ -94,12 +94,16 @@ def toggle(args: list[str]) -> None:
                     action += ", " + floating_geometry()
             run("swaymsg", "-q", target + action)
             return
-        command = (
-            ["--config", "/etc/framework/kitty/floating.conf"]
-            if name == "floating"
-            else ["framework-settings", "--page", name]
-        )
-        child = detached("kitty", "--class", identity, *command)
+        if name == "floating":
+            child = detached(
+                "kitty",
+                "--class",
+                identity,
+                "--config",
+                "/etc/framework/kitty/floating.conf",
+            )
+        else:
+            child = detached("framework-settings", "--gui", "--page", name)
         # Keep the launch lock until Sway maps the window, including on cold VM starts.
         deadline = time.monotonic() + 60
         while child.poll() is None and time.monotonic() < deadline:

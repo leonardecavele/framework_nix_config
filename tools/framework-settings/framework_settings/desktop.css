@@ -1,0 +1,47 @@
+* { font-family: Inter, sans-serif; font-size: @pixels@px; color: @color.text@; }
+window { background: transparent; }
+.side, .content, .panel, .dialog { padding: 22px; background-color: rgba(@rgb.surface@, 0.94); }
+.side { background-color: rgba(@rgb.sidebar@, 0.92); padding: 18px 13px; border-right: 1px solid rgba(@rgb.textMuted@, 0.23); }
+.content { padding: 18px 24px; }
+.panel { background: rgba(@rgb.surface@, 0.95); border: 1px solid @color.line@; border-radius: 17px; }
+.dialog { border-radius: 16px; background-color: @color.surface@; border: 1px solid @color.line@; padding: 24px; }
+.headline { font-size: 1.43em; font-weight: 720; letter-spacing: -0.5px; }
+.brand { font-size: 1.05em; font-weight: bold; margin: 11px 6px 21px; }
+.section { font-size: @small@px; font-weight: 700; color: @color.accent@; margin: 12px 0 3px; }
+.muted { font-size: @small@px; color: @color.textMuted@; }
+.copy { font-size: @pixels@px; }
+.strong { font-weight: 630; }
+.error { color: @color.error@; font-weight: bold; }
+button, entry, passwordentry, searchentry, spinbutton {
+  background: @color.surfaceAlt@; border: 1px solid transparent; border-radius: 9px;
+  min-height: 28px; padding: 6px 12px; box-shadow: none; text-shadow: none;
+}
+entry, passwordentry, searchentry { background: @color.field@; border: 1px solid @color.line@; }
+button { font-weight: 550; }
+button.nav { padding: 8px; }
+button.nav, button.flat { background-color: transparent; }
+button.flat { padding: 4px; }
+button.choice, .card { background: rgba(@rgb.field@, 0.61); padding: 12px 14px; border-radius: 10px; }
+button.current, button.chosen { background: @color.selection@; box-shadow: inset 3px 0 @color.accent@; }
+button.current label { color: @color.accent@; font-weight: 720; }
+button:hover { background-color: @color.hover@; }
+button.primary, switch:checked { background-color: @color.accent@; }
+button.primary label { color: @color.onAccent@; font-weight: 650; }
+button.primary:hover { background-color: @color.text@; }
+button:focus-visible, entry:focus-within, passwordentry:focus-within, searchentry:focus-within, scale:focus-visible { outline: 2px solid @color.focus@; outline-offset: -2px; }
+button:disabled label { color: @color.disabled@; }
+selection { background-color: @color.selection@; color: @color.text@; }
+scale { padding: 8px; min-width: 90px; }
+scale trough { background: @color.selection@; border-radius: 5px; min-height: 6px; border: none; }
+scale highlight { background: @color.accent@; border-radius: 5px; }
+scale slider { background: @color.accent@; border: 1px solid @color.surface@; min-width: 17px; min-height: 17px; box-shadow: none; }
+scrollbar, viewport, list { background-color: transparent; }
+scrollbar slider { background: @color.line@; min-width: 5px; }
+tooltip, popover contents { background: @color.field@; color: @color.text@; }
+.swatch { min-height: 23px; min-width: 23px; border-radius: 13px; border: 1px solid rgba(@rgb.text@,0.2); }
+.surface { background: @color.surface@; }
+.sage { background: @color.sidebar@; }
+.selection { background: @color.selection@; }
+.accent { background: @color.accent@; }
+.ink { background: @color.text@; }
+.clay { background: @color.clay@; }

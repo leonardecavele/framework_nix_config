@@ -70,12 +70,29 @@ def main() -> None:
         except (OSError, ValueError, RuntimeError) as exc:
             sys.exit(str(exc))
         return
-    if argv[:1] == ["--config"] or (
+    config = argv[:1] == ["--config"]
+    if config:
+        argv = argv[1:]
+    if "--tui" in argv and "--gui" in argv:
+        sys.exit("Choose either --gui or --tui")
+    display = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
+    gui = "--gui" in argv or (not argv and display and not os.environ.get("NVIM"))
+    gui = gui and "--embedded" not in argv
+    argv = [arg for arg in argv if arg not in ("--gui", "--tui")]
+    config = config or bool(
         argv and "--page" not in argv and argv[0] not in ("-h", "--help")
-    ):
+    )
+    if gui:
+        if not display:
+            sys.exit("No graphical display. Use --tui.")
+        from .desktop import open_window
+
+        open_window(config, argv, parse)
+        return
+    if config:
         from .ui import Settings
 
-        Settings(*parse(argv[1:] if argv[0] == "--config" else argv)).run()
+        Settings(*parse(argv)).run()
         return
     from .daily import PAGES, Daily
 
@@ -85,5 +102,7 @@ def main() -> None:
     )
     parser.add_argument("--page", choices=(*PAGES, "projects"), default="home")
     parser.add_argument("--read-only", action="store_true")
-    args = parser.parse_args()
+    parser.add_argument("--tui", action="store_true", help="Use terminal controls")
+    parser.add_argument("--gui", action="store_true", help="Use GTK on the desktop")
+    args = parser.parse_args(argv)
     Daily(args.page, args.read_only).run()

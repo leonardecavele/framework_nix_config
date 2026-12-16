@@ -1,12 +1,13 @@
 """Resolve one local, validated palette for native templates and Textual."""
 
 import json
+import os
 import re
 from pathlib import Path
 
 from .model import Values
 
-PALETTE = Path("/etc/framework/palette.json")
+PALETTE = Path(os.environ.get("FRAMEWORK_PALETTE", "/etc/framework/palette.json"))
 
 
 def colors(directory: Path, paper: str) -> dict[str, str]:
@@ -55,3 +56,23 @@ def textual_colors() -> dict[str, str]:
         band=c["selection"],
         soft=c["surfaceAlt"],
     )
+
+
+VISUAL = (
+    "appearance.wallpaper",
+    "appearance.paper",
+    "appearance.size",
+    "appearance.font",
+    "terminal.size",
+    "terminal.opacity",
+    "terminal.floatOpacity",
+    "terminal.dense",
+    "terminal.floatWidth",
+    "terminal.floatHeight",
+    "appearance.bar",
+    "appearance.barHeight",
+)
+
+
+def visual_defaults(defaults: Values, values: Values) -> Values:
+    return {k: defaults[k] for k in VISUAL if values[k] != defaults[k]}

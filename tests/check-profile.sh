@@ -15,7 +15,7 @@ for tool in framework-settings framework-config framework-window framework-clipb
   clangd clang-format gdb python3 basedpyright basedpyright-langserver ruff nixd nixfmt \
   lua-language-server stylua bash-language-server shellcheck shfmt rustc cargo rustfmt \
   cargo-clippy rust-analyzer rust-gdb kitty zellij yazi lazygit lazydocker btop notify-send \
-  sway swaymsg swaylock swayidle awww awww-daemon firefox feishin playerctl wofi mako jq grim slurp wpctl brightnessctl; do
+  sway swaymsg swaylock swayidle awww awww-daemon firefox feishin playerctl wofi mako jq grim slurp wpctl pactl brightnessctl; do
   command -v "$tool" >/dev/null || {
     echo "Missing $tool" >&2
     exit 1

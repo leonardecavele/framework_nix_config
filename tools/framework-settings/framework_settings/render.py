@@ -9,15 +9,17 @@ from . import bindings, palette, resources
 from .model import Schema, Values
 
 
-def expand(text: str, schema: Schema, values: Values) -> str:
+def expand(text: str, schema: Schema | None, values: Values) -> str:
     lines = []
     for line in text.splitlines():
-        if line.startswith("@if:"):
-            _, condition, line = line.split("@", 2)
+        if line.lstrip().startswith("@if:"):
+            indent, condition, content = line.split("@", 2)
+            line = indent + content.lstrip() if indent else content
             if not values[condition[3:]]:
                 continue
         token = re.search(r"@(keybindings\.[A-Za-z0-9.]+)@", line)
         if token:
+            assert schema is not None
             name = token[1]
             spec = schema.fields[name]
             if any(values[k] != v for k, v in spec.get("when", {}).items()):
@@ -65,6 +67,41 @@ fi""")
                 flag = "-x " if spec.get("shell") else ""
                 add.append(f"""bind -m emacs-standard {flag}'"{code}": {command}'""")
     return "\n".join(clear + add) + "\n"
+
+
+def bar(text: str, prefs: Values) -> str:
+    config = json.loads(text)
+    shortcuts = {
+        "terminal": (
+            "Kitty",
+            "kitty|framework-main|framework-floating",
+            "swaymsg -q '[app_id=\"^framework-main$\"] focus' || kitty",
+        ),
+        "browser": (
+            "Firefox",
+            "firefox",
+            "swaymsg -q '[app_id=\"^firefox$\"] focus' || firefox",
+        ),
+        "projects": ("Projects", "framework-projects", "framework-window projects"),
+        "settings": ("Settings", "framework-settings", "framework-settings"),
+        "config": ("Config", "framework-config", "framework-config"),
+    }
+    if prefs["applications.feishin"]:
+        shortcuts["music"] = (
+            "Feishin",
+            "[Ff]eishin",
+            "swaymsg -q '[app_id=\"(?i)^feishin$\"] focus' || feishin --ozone-platform=wayland",
+        )
+    # Use the focused app id on each output. Never pass window titles to a shell.
+    for name, (label, pattern, command) in shortcuts.items():
+        config["sway/window#" + name] = {
+            "format": "{app_id}",
+            "all-outputs": True,
+            "rewrite": {f"^({pattern})$": "━━", f"^(?!({pattern})$).*": " "},
+            "tooltip-format": label,
+            "on-click": command,
+        }
+    return json.dumps(config, indent=2) + "\n"
 
 
 def generate(
@@ -122,6 +159,8 @@ def generate(
         text = expand(path.read_text(), schema, values)
         if path.name in ("kitty.conf", "interactive.bash"):
             text += terminal_keys(schema, prefs, path.parent.name)
+        if path.name == "config.json":
+            text = bar(text, prefs)
         dest.write_text(text)
 
 

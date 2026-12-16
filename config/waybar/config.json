@@ -1,0 +1,32 @@
+{
+  "position": "bottom",
+  "layer": "bottom",
+  "exclusive": true,
+  "height": @appearance.barHeight@,
+  "fixed-center": true,
+  "modules-left": ["custom/launcher", "sway/workspaces"],
+  "modules-center": ["sway/window#terminal", "sway/window#browser", "sway/window#projects",
+@if:applications.feishin@    "sway/window#music",
+    "sway/window#settings", "sway/window#config"],
+  "modules-right": ["network", "pulseaudio", "battery", "clock"],
+  "custom/launcher": {"format": " ", "tooltip-format": "Applications", "on-click": "wofi --show drun"},
+  "sway/workspaces": {"disable-scroll": true, "format": "{name}", "max-length": 4},
+  "network": {
+    "format-wifi": " ", "format-ethernet": " ", "format-disconnected": "",
+    "tooltip-format-wifi": "{essid}  {signalStrength}%", "tooltip-format-ethernet": "{ifname}  {ipaddr}",
+    "on-click": "framework-window quick"
+  },
+  "pulseaudio": {
+    "format": "{volume}%", "format-muted": "Off", "tooltip-format": "{desc}",
+    "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    "on-click-middle": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-click": "framework-window quick"
+  },
+  "battery": {
+    "format": "{capacity}%", "tooltip-format": "{timeTo}  {power} W",
+    "states": {"critical": 12}, "format-critical": "! {capacity}%",
+    "on-click": "framework-window quick"
+  },
+  "clock": {"format": "{:%H:%M}", "tooltip-format": "{:%A %d %B %Y}", "on-click": "framework-window quick"}
+}

@@ -8,7 +8,18 @@
 {
   environment =
     let
-      c = builtins.fromJSON (builtins.readFile ../settings/palettes/mars-express.json);
+      paper = prefs."appearance.paper";
+      palette =
+        if
+          lib.elem paper [
+            "white"
+            "latte"
+          ]
+        then
+          "mars-express"
+        else
+          paper;
+      c = builtins.fromJSON (builtins.readFile (../settings/palettes + "/${palette}.json"));
     in
     {
       systemPackages =
