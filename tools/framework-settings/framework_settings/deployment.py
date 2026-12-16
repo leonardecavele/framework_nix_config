@@ -2,13 +2,11 @@
 
 import asyncio
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-
-from textual.app import App
-from textual.widgets import Static
+from typing import Protocol
 
 from . import resources
-from .dialogs import Progress, Review
 from .model import Values, changes, display
 from .operations import Operations
 from .plan import plan
@@ -44,32 +42,39 @@ def summary(old: Values, new: Values) -> str:
     )
 
 
-class DeploymentApp(App[None]):
-    """Shared review and deployment flow, independent of the settings browser."""
+class View(Protocol):
+    def notice(self, message: str) -> None: ...
 
-    def __init__(self, session: Session, embedded: bool):
-        super().__init__()
+    def authenticate(self) -> None: ...
+
+    async def review(
+        self,
+        title: str,
+        body: str,
+        confirm: str = "",
+        prompt: str | None = None,
+        secondary: str = "",
+    ) -> str | None: ...
+
+    async def start_progress(self) -> Callable[[], None]: ...
+
+
+class Deployment:
+    """One review path for both frontends. Views supply prompts and progress."""
+
+    def __init__(
+        self,
+        view: View,
+        session: Session,
+        embedded: bool,
+        authenticate: Callable[[], None],
+    ) -> None:
+        self.view = view
         self.s = session
         self.schema = session.schema
         self.issues = self.schema.issues(session.values)
         self.git = Git(session)
-        self.ops = Operations(
-            session, lambda: self.call_from_thread(self.authenticate), embedded
-        )
-
-    def notice(self, message: str) -> None:
-        self.query_one("#status", Static).update(message)
-
-    def authenticate(self) -> None:
-        with self.suspend():
-            result = subprocess.run(["sudo", "-v"], check=False)
-        if result.returncode:
-            raise ValueError("Authentication cancelled or refused")
-
-    async def review(
-        self, title: str, body: str, confirm: str = "", prompt: str | None = None
-    ) -> str | None:
-        return await self.push_screen_wait(Review(title, body, confirm, prompt))
+        self.ops = Operations(session, authenticate, embedded)
 
     def report(self) -> str:
         s = self.s
@@ -93,7 +98,7 @@ class DeploymentApp(App[None]):
 
     async def show_log(self, path: Path) -> None:
         data = resources.regular(path, 32 * 1024**2)
-        await self.review(path.name, data.decode(errors="replace")[-80000:])
+        await self.view.review(path.name, data.decode(errors="replace")[-80000:])
 
     async def operation(self, requested: str) -> None:
         s = self.s
@@ -110,10 +115,10 @@ class DeploymentApp(App[None]):
             if self.issues:
                 issues = "\n\n" + "\n".join(map(str, self.issues))
             if any(i.level == "error" for i in self.issues):
-                await self.review("Resolve errors first", issues)
+                await self.view.review("Resolve errors first", issues)
                 return
         if automatic and action == "none":
-            await self.review("No rebuild needed", decision.effect + issues)
+            await self.view.review("No rebuild needed", decision.effect + issues)
             return
         if automatic:
             title = (
@@ -152,13 +157,13 @@ class DeploymentApp(App[None]):
                 try:
                     candidates = await asyncio.to_thread(preview, s.values)
                 except (ValueError, OSError):
-                    if not await self.review(
+                    if not await self.view.review(
                         "Check protected generations",
                         "Reading GRUB requires administrator access. This preview cannot delete generations.",
                         "Read menu",
                     ):
                         return
-                    self.authenticate()
+                    self.view.authenticate()
                     candidates = await asyncio.to_thread(preview, s.values, True)
                 body += (
                     "\n\nWeekly retention   /   current profile before rebuild\n"
@@ -173,19 +178,16 @@ class DeploymentApp(App[None]):
             if automatic and action != "save" and s.values != s.saved
             else ""
         )
-        choice = await self.push_screen_wait(
-            Review(title, body, primary, secondary=secondary)
-        )
+        choice = await self.view.review(title, body, primary, secondary=secondary)
         if not choice:
             return
         if action == "save" or choice == "secondary":
             await asyncio.to_thread(s.save)
             s.refresh_active()
-            self.notice("Saved only. No rebuild or activation. F2 to review.")
+            self.view.notice("Saved only. No rebuild or activation. F2 to review.")
             return
 
-        progress = Progress(self.ops)
-        await self.push_screen(progress)
+        done = await self.view.start_progress()
         error = ""
         try:
             result = await asyncio.to_thread(self.ops.run, action)
@@ -193,7 +195,7 @@ class DeploymentApp(App[None]):
             error = str(exc)
             result = ""
         finally:
-            progress.dismiss()
+            done()
             s.refresh_active()
         if error:
             state = (
@@ -201,10 +203,10 @@ class DeploymentApp(App[None]):
                 if s.saved == s.values and action in ("switch", "boot")
                 else "Operation stopped."
             )
-            self.notice(state + "  F3 logs   ·   F2 review")
+            self.view.notice(state + "  F3 logs   ·   F2 review")
             log = self.ops.log
             if (
-                await self.review(
+                await self.view.review(
                     state,
                     error + "\n\nCorrect the issue, then review and retry.",
                     "View log" if log else "",
@@ -215,9 +217,9 @@ class DeploymentApp(App[None]):
             return
 
         applied = action in ("switch", "boot")
-        self.notice(result)
+        self.view.notice(result)
         if not applied and not (self.ops.verified and s.original != s.raw):
-            await self.review("Operation complete", result)
+            await self.view.review("Operation complete", result)
             return
         if action == "boot":
             result += "\n\nThe new configuration will be ready on the next NixOS boot."
@@ -229,20 +231,18 @@ class DeploymentApp(App[None]):
                 result += " Choose NixOS manually if Windows is the default."
         elif action == "switch":
             result += "\n\nReopen affected applications or start a new session to reload their settings."
-        choice = await self.push_screen_wait(
-            Review(
-                "Changes applied successfully" if applied else "Build complete",
-                result
-                + "\n\nGit is optional. Review the diff before committing and pushing preferences to main.",
-                "Review Git diff",
-                secondary="Restart now…"
-                if action == "boot" and not self.ops.embedded
-                else "",
-            )
+        choice = await self.view.review(
+            "Changes applied successfully" if applied else "Build complete",
+            result
+            + "\n\nGit is optional. Review the diff before committing and pushing preferences to main.",
+            "Review Git diff",
+            secondary="Restart now…"
+            if action == "boot" and not self.ops.embedded
+            else "",
         )
         if choice == "yes":
             await self.publish()
-        elif choice == "secondary" and await self.review(
+        elif choice == "secondary" and await self.view.review(
             "Restart this computer now?",
             "Save your work first. This will close the entire session. Git will stay unchanged.",
             "Restart now",
@@ -262,7 +262,7 @@ class DeploymentApp(App[None]):
     async def publish(self) -> None:
         try:
             review = await asyncio.to_thread(self.git.review, self.ops.verified or b"")
-            message = await self.review(
+            message = await self.view.review(
                 "Commit preferences on main",
                 review.diff
                 + "\n\nOnly settings/preferences.json will be committed. Check that the diff contains no private data.",
@@ -272,21 +272,21 @@ class DeploymentApp(App[None]):
             if not message:
                 return
             sha = await asyncio.to_thread(self.git.commit, review, message)
-            if not await self.review(
+            if not await self.view.review(
                 "Push to origin/main?",
                 f"Local commit {sha} is ready. You can also push later from Actions.",
                 "Push",
             ):
-                self.notice("Committed locally. Push later from Actions.")
+                self.view.notice("Committed locally. Push later from Actions.")
                 return
             await asyncio.to_thread(self.git.push, sha)
-            self.notice("Pushed " + sha[:10] + " to main")
+            self.view.notice("Pushed " + sha[:10] + " to main")
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             pending = (
                 "\nCommit kept locally. Use Actions → Retry pending push."
                 if self.git.pending.exists()
                 else ""
             )
-            await self.review(
+            await self.view.review(
                 "Git stopped   /   Local system unchanged", str(exc) + pending
             )

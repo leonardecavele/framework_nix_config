@@ -3,7 +3,6 @@
 import asyncio
 import base64
 import os
-import re
 import secrets
 import sys
 from pathlib import Path
@@ -26,14 +25,7 @@ from .storage import Session
 THEME = "bootloader.theme"
 
 
-def thumbnail(slug: str, layout: str) -> Path | None:
-    if slug == "particle" and layout == "window":
-        slug = "window"
-    if re.fullmatch("[a-z0-9-]+", slug):
-        path = Path(__file__).with_name("previews") / (slug + ".png")
-        if path.is_file():
-            return path
-    return None
+from .resources import thumbnail
 
 
 def blocks(path: Path, cols: int, rows: int) -> Text:

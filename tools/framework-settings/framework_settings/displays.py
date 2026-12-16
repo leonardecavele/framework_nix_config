@@ -4,9 +4,9 @@ import asyncio
 import json
 import re
 
-from .dialogs import Controls
 from .local import Local
 from .model import Values
+from .prompts import Prompts
 from .session import query, run
 from .storage import atomic, private
 
@@ -131,7 +131,7 @@ def keep(layout: Layout) -> None:
         raise
 
 
-async def configure(panel: Controls) -> None:
+async def configure(panel: Prompts) -> None:
     outputs = await asyncio.to_thread(connected)
     before = current(outputs)
     modes = {o["name"]: o["modes"] for o in outputs}

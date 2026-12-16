@@ -424,6 +424,16 @@ class Controls(ModalScreen[str]):
             return None
         return await self.app.push_screen_wait(Menu(title, items))
 
+    async def credentials(
+        self, title: str, fields: dict[str, tuple[str, str]]
+    ) -> dict[str, str] | None:
+        from .backup_ui import Credentials
+
+        return await self.app.push_screen_wait(Credentials(title, fields))
+
+    async def folder(self, title: str) -> Path | None:
+        return await self.app.push_screen_wait(Picker(title, directory=True))
+
     def native(self, *args: str) -> None:
         if not shutil.which(args[0]):
             raise ValueError(f"{args[0]} is not installed")

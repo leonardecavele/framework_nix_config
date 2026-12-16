@@ -60,7 +60,7 @@ async def test_key_editor(repo: Path) -> None:
         assert ui.s.values != ui.s.saved
         await pilot.press("f2")
         await pilot.click("#confirm")
-        await pilot.pause()
+        await ui.workers.wait_for_complete()
         assert (
             Session(repo).saved[ui.selected()][-1] == "<M-2>"
             and not ui.s.draft.exists()
@@ -144,7 +144,7 @@ async def test_profile_and_search_scope(repo: Path) -> None:
     async with ui.run_test(size=(60, 18)) as pilot:
         await pilot.press("slash", "h", "o", "s", "t", "enter")
         assert "Active  running" in ui.detail() and "Profile  future" in ui.detail()
-        assert "future" in ui.report() and "draft" in ui.report()
+        assert "future" in ui.deployment.report() and "draft" in ui.deployment.report()
         assert ui.query_one("#build").region.right <= 60
         ui.action_execute("section")
         await pilot.pause()
@@ -172,7 +172,7 @@ async def test_warning_requires_explicit_save(session: Session) -> None:
         assert Session(session.repo).saved[key] != ["q"]
         await pilot.press("f2")
         await pilot.click("#confirm")
-        await pilot.pause()
+        await ui.workers.wait_for_complete()
         assert Session(session.repo).saved[key] == ["q"]
 
 

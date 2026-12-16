@@ -7,22 +7,22 @@ from typing import ClassVar
 
 from rich.text import Text
 from textual import events, work
-from textual.app import ComposeResult
+from textual.app import App, ComposeResult
 from textual.binding import BindingType
 from textual.containers import Horizontal, HorizontalScroll
 from textual.widgets import Button, Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from . import register, resources
-from .deployment import OPERATIONS, WARNINGS, DeploymentApp, summary
-from .dialogs import Edit, List, Menu, Picker
+from .deployment import OPERATIONS, WARNINGS, Deployment, summary
+from .dialogs import Edit, List, Menu, Picker, Progress, Review
 from .model import Values, changes, display
 from .operations import info
 from .storage import LIMIT, Session
 from .themes_ui import THEME, ThemePicker
 
 
-class Settings(DeploymentApp):
+class Settings(App[None]):
     TITLE = "Framework Config"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[BindingType]] = [
@@ -47,7 +47,15 @@ class Settings(DeploymentApp):
         app: str = "",
         embedded: bool = False,
     ):
-        super().__init__(session, embedded)
+        super().__init__()
+        self.deployment = Deployment(
+            self, session, embedded, lambda: self.call_from_thread(self.authenticate)
+        )
+        self.s = self.deployment.s
+        self.schema = self.s.schema
+        self.git = self.deployment.git
+        self.ops = self.deployment.ops
+        self.issues = self.deployment.issues
         self.theme = "textual-light"
         self.animation_level = "none"
         self.section = section
@@ -62,6 +70,36 @@ class Settings(DeploymentApp):
             for k in dict.fromkeys([*register.CATEGORIES, *self.schema.sections])
             if k in self.schema.sections
         ]
+
+    def notice(self, message: str) -> None:
+        self.query_one("#status", Static).update(message)
+
+    def authenticate(self) -> None:
+        with self.suspend():
+            result = subprocess.run(["sudo", "-v"], check=False)
+        if result.returncode:
+            raise ValueError("Authentication cancelled or refused")
+
+    async def review(
+        self,
+        title: str,
+        body: str,
+        confirm: str = "",
+        prompt: str | None = None,
+        secondary: str = "",
+    ) -> str | None:
+        return await self.push_screen_wait(
+            Review(title, body, confirm, prompt, secondary)
+        )
+
+    async def start_progress(self):
+        progress = Progress(self.ops)
+        await self.push_screen(progress)
+
+        def done() -> None:
+            progress.dismiss()
+
+        return done
 
     def compose(self) -> ComposeResult:
         yield Static("Framework Config", id="top", markup=False)
@@ -445,7 +483,8 @@ class Settings(DeploymentApp):
         if action == "edit" and key.startswith(":"):
             action = key[1:]
         if action == "daily":
-            from .daily import Panel, page_for
+            from .controls import page_for
+            from .daily import Panel
 
             section = await self.push_screen_wait(
                 Panel(
@@ -534,7 +573,7 @@ class Settings(DeploymentApp):
             )
         elif action == "changes":
             s.refresh_active()
-            await self.review("Preferences", self.report())
+            await self.review("Preferences", self.deployment.report())
         elif action in ("reset", "section", "all", "discard"):
             if key not in self.schema.fields and action == "reset":
                 self.notice("Open a setting to reset it.")
@@ -569,7 +608,7 @@ class Settings(DeploymentApp):
             )
             if name:
                 if logs:
-                    await self.show_log(s.state / name)
+                    await self.deployment.show_log(s.state / name)
                 else:
                     data = resources.regular(s.state / name, LIMIT)
                     await self.replace("Recover draft", s.imported(data))
@@ -588,9 +627,9 @@ class Settings(DeploymentApp):
         elif action == "preview":
             await self.preview(key)
         elif action in OPERATIONS:
-            await self.operation(action)
+            await self.deployment.operation(action)
         elif action == "publish":
-            await self.publish()
+            await self.deployment.publish()
         elif action == "retry":
             sha = resources.regular(self.git.pending, 128).decode()
             if await self.review(

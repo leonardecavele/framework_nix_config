@@ -248,3 +248,13 @@ def install(source: Path, local: Path, kind: str) -> str:
             stage.rename(dest)
     verify(dest, uid, kind)
     return uid
+
+
+def thumbnail(slug: str, layout: str) -> Path | None:
+    if slug == "particle" and layout == "window":
+        slug = "window"
+    if re.fullmatch("[a-z0-9-]+", slug):
+        path = Path(__file__).with_name("previews") / (slug + ".png")
+        if path.is_file():
+            return path
+    return None

@@ -1,3 +1,4 @@
+import asyncio
 import subprocess
 from pathlib import Path
 
@@ -367,6 +368,13 @@ async def test_apply_ui_and_git_are_independent(
     monkeypatch.setattr(ui.ops, "command", fake)
     monkeypatch.setattr(ui.ops, "authenticate", lambda: calls.append("auth"))
     async with ui.run_test(size=(122, 34)) as pilot:
+
+        async def wait_review(confirm):
+            async with asyncio.timeout(6):
+                while not isinstance(ui.screen, Review) or ui.screen.confirm != confirm:
+                    await pilot.pause(0.04)
+            await pilot.pause()
+
         if theme:
             await pilot.press("enter", "j", "enter")
         else:
@@ -379,11 +387,11 @@ async def test_apply_ui_and_git_are_independent(
         assert not calls and s.saved != s.values
         await pilot.press("f2")
         await pilot.click("#secondary")
-        await pilot.pause()
+        await ui.workers.wait_for_complete()
         assert s.values == s.saved and not calls
         await pilot.press("f2")
         await pilot.click("#confirm")
-        await pilot.pause(0.2)
+        await wait_review("View log")
         assert (
             isinstance(ui.screen, Review)
             and "simulated rebuild failure" in ui.screen.body
@@ -395,17 +403,17 @@ async def test_apply_ui_and_git_are_independent(
         failure = False
         await pilot.press("escape", "f2")
         await pilot.click("#confirm")
-        await pilot.pause(0.2)
+        await wait_review("Review Git diff")
         assert calls == ["nixos-rebuild", "nixos-rebuild", "auth", "sudo"]
         assert isinstance(ui.screen, Review) and "successfully" in ui.screen.heading
         assert ui.screen.confirm == "Review Git diff"
         assert s.saved == (s.scheduled if theme else s.active)
         assert not s.unverified and git(repo, "rev-parse", "HEAD") == initial
         await pilot.click("#confirm")
-        await pilot.pause(0.2)
+        await wait_review("Commit")
         assert ui.screen.confirm == "Commit"
         await pilot.click("#confirm")
-        await pilot.pause(0.3)
+        await wait_review("Push")
         assert ui.screen.confirm == "Push"
         assert git(repo, "rev-parse", "HEAD") != initial
         assert git(remote, "rev-parse", "main") == initial

@@ -5,8 +5,8 @@ import json
 import os
 from pathlib import Path
 
-from .dialogs import Controls
 from .local import active
+from .prompts import Prompts
 from .session import battery, query, run
 from .storage import atomic, private
 
@@ -178,7 +178,7 @@ def devices() -> str:
     )
 
 
-async def handle(panel: Controls, key: str, embedded: bool) -> None:
+async def handle(panel: Prompts, key: str, embedded: bool) -> None:
     if key == "power":
         status, actions = await asyncio.to_thread(charge)
         if not await panel.review(

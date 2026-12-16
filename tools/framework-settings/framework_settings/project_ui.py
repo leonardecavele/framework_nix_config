@@ -8,16 +8,16 @@ from textual import work
 from textual.app import ComposeResult
 from textual.binding import BindingType
 from textual.containers import HorizontalScroll
-from textual.screen import ModalScreen
 from textual.widgets import Button, Input, OptionList, Static
 from textual.widgets.option_list import Option
 
 from . import projects
-from .dialogs import List, Menu, Picker, Review
+from .dialogs import Controls, List, Review
 from .local import Local, active
+from .project_actions import project_action
 
 
-class Projects(ModalScreen[str]):
+class Projects(Controls):
     BINDINGS: ClassVar[list[BindingType]] = [
         ("escape", "dismiss", "Close"),
         ("down", "down", "Results"),
@@ -106,86 +106,15 @@ class Projects(ModalScreen[str]):
             self.busy = False
 
     async def process(self, key: str) -> None:
+        root = (
+            self.results[self.query_one(List).highlighted or 0]
+            if self.results
+            else None
+        )
+        if await project_action(self, key, root):
+            self.dismiss("opened")
+            return
         data = self.local.data
-        show = self.app.push_screen_wait
-        if key in ("add", "roots"):
-            name = "roots" if key == "roots" else "manual"
-            saved = data.setdefault(
-                name, ["~/projects", "~/42"] if name == "roots" else []
-            )
-            remove = None
-            if key == "roots":
-                remove = await show(
-                    Menu(
-                        "Search roots",
-                        {"add": "Add root"}
-                        | {str(i): "Remove   " + p for i, p in enumerate(saved)},
-                    )
-                )
-                if remove is None:
-                    return
-            if remove and remove != "add":
-                saved.pop(int(remove))
-            else:
-                folder = await show(Picker("Choose directory", directory=True))
-                if not folder:
-                    return
-                path = str(projects.folder(folder))
-                if path not in saved:
-                    saved.insert(0, path)
-            self.local.save()
-        elif key != "scan":
-            if not self.results:
-                return
-            root = self.results[self.query_one(List).highlighted or 0]
-            path = str(root)
-            exceptions = data.setdefault("exceptions", {})
-            if key == "forget":
-                if not await show(
-                    Review(
-                        "Forget project?",
-                        path
-                        + "\nRemove recent, manual and editor preferences. Files and automatic discovery are unchanged.",
-                        "Forget",
-                    )
-                ):
-                    return
-                exceptions.pop(path, None)
-                for k in ("recent", "manual"):
-                    data[k] = [p for p in data.get(k, []) if p != path]
-                self.local.save()
-            else:
-                choice = self.preferred(root)
-                if key == "editor" or choice not in self.editors:
-                    options = {name: "Once   /   " + name for name in self.editors}
-                    options.update(
-                        {
-                            "save-" + name: "Always for this folder   /   " + name
-                            for name in self.editors
-                        }
-                    )
-                    answer = await show(Menu(f"{root.name}   /   {choice}", options))
-                    if not answer:
-                        return
-                    choice = answer.removeprefix("save-")
-                    if answer.startswith("save-"):
-                        exceptions[path] = choice
-                try:
-                    await asyncio.to_thread(projects.launch, root, self.editors[choice])
-                except ValueError as exc:
-                    if not await show(
-                        Review("Project environment", str(exc), "Open without direnv")
-                    ):
-                        return
-                    await asyncio.to_thread(
-                        projects.launch, root, self.editors[choice], False
-                    )
-                data["recent"] = [path] + [
-                    p for p in data.get("recent", []) if p != path
-                ][:19]
-                self.local.save()
-                self.dismiss("opened")
-                return
         self.found = await asyncio.to_thread(projects.discover, data)
         self.query_one(Input).value = ""
         self.on_input_changed()
