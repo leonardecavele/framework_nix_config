@@ -4,6 +4,10 @@
 
 ## Framework Settings et Framework Config
 
+Dans les [fenêtres graphiques](desktop.md), `Ctrl+f` ou `/` donne accès à la recherche. Utiliser `Tab`, `Maj+Tab`, les flèches ou `j/k` entre contrôles, puis `Entrée` ou `Espace` pour agir. Le texte reste prioritaire dans une saisie. `Échap` annule un dialogue ou demande de fermer. `F5` actualise Settings. Config garde `F2` pour la revue, `F3` pour les actions, `F6` pour les images et `F8` pour la construction. Le bouton carré bascule le plein écran Sway. Dans le sélecteur de projets, `F3` ajoute et `F4` choisit l’éditeur.
+
+### Vue terminal
+
 `F1` relie la session et la configuration. Dans le panneau quotidien, `r` relit le statut, `j/k` ou les flèches sélectionnent, `Entrée` ouvre, `Échap` revient. Dans **Projects**, saisir directement le filtre, `Ctrl+f` revient au champ, `F3` ajoute un dossier et `F4` choisit l’éditeur. Dans **Framework Config**, `F3 → IdeaVim mappings` montre les actions du brouillon et le statut du lien. Les autres touches du registre sont ci-dessous.
 
 | Contexte | Touches |

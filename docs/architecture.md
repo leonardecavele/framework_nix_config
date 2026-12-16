@@ -29,13 +29,17 @@ Un poste, un point d’entrée et une version stable de NixOS. Depuis [configura
 
 [Framework Config](settings.md) édite le même [fichier](../settings/preferences.json) que lit Nix. Le [schéma](../settings/schema.json) porte type, défaut, contraintes et métadonnées. Le JSON versionné contient les écarts. Une installation neuve fonctionne avec un objet `values` vide. Le [catalogue GRUB](../settings/themes.json) appartient au dépôt. Une importation personnelle est adressée par son empreinte et sauvegardée séparément.
 
-Dans [framework_settings](../tools/framework-settings/framework_settings), les dépendances vont des points d’entrée vers des composants indépendants de Textual.
+Dans [framework_settings](../tools/framework-settings/framework_settings), les dépendances vont des points d’entrée vers des composants indépendants des vues GTK et Textual.
 
 | Composants | Responsabilité |
 |---|---|
-| `cli.py`, `daily.py`, `session.py` | Aiguillage, pages de session et appels bornés aux commandes natives. `F1` empile une vue ou suspend le terminal parent pendant la configuration. |
-| `local.py`, `project_ui.py`, `projects.py` | État privé sous `$XDG_STATE_HOME/framework`, interface, détection et lancement séparés. `files.py` interroge GIO pour les associations XDG. |
-| `backup_ui.py`, `backup.py` | Formulaires et décisions humaines séparés des opérations SMB, Restic et Secret Service. Le minuteur réutilise la même opération et le même verrou. |
+| `cli.py`, `desktop.py` | Choix explicite du mode et du contexte. GTK ne se charge que dans la branche graphique de la commande. |
+| `gtk_window.py`, `gtk_settings.py`, `gtk_config.py`, `gtk_projects.py` | Boucle GLib, dialogues, navigation et vues. Les traitements longs rendent la main à GTK. `audio.py` utilise le serveur Pulse de PipeWire. La vue écoute les événements seulement pendant l’affichage du mixeur. |
+| `daily.py`, `controls.py`, `session.py` | Pages Textual, actions partagées et appels bornés aux commandes natives. Les vues adaptent les dialogues de `prompts.py`. |
+| `palette.py`, `render.py` | Rôles issus de `settings/palettes/`, paramètres du schéma et fichiers natifs générés. Le service utilisateur Waybar lit les sorties via `config/sway/bar.sh`. Le watcher Sway existant lui signale les changements. |
+| `jetbrains.py` | Préparation locale des options d’apparence depuis les métadonnées des IDE installés. Seuls les lanceurs et la liste des paquets proviennent de Nix. |
+| `local.py`, `project_ui.py`, `project_actions.py`, `projects.py` | État privé sous `$XDG_STATE_HOME/framework`, interface, détection et lancement séparés. `files.py` interroge GIO pour les associations XDG. |
+| `backup_ui.py`, `backup_actions.py`, `backup.py` | Formulaires et décisions humaines séparés des opérations SMB, Restic et Secret Service. Le minuteur réutilise la même opération et le même verrou. |
 | `hardware.py`, `displays.py` | Lecture des capacités, actions explicites et retour d’affichage indépendant du terminal. |
 | `maintenance.py`, `generations.py` | Rapport sans écriture et inventaire vérifié du profil. Le service d’entretien appelle directement le code immuable du store en mode Python isolé. |
 | `model.py`, `bindings.py`, `resources.py` | Lecture et migration du contrat, contrôle des valeurs et conflits, validation et copie des ressources. |
@@ -54,7 +58,7 @@ Un changement de génération ne demande aucune migration des préférences. `Se
 ### Étendre sans dupliquer les valeurs
 
 - **Réglage** — Ajouter `section.nom` dans `schema.json` avec `title`, `type`, `default`, bornes ou choix. Utiliser `advanced` ou `when` si nécessaire. Lire `prefs."desktop.lock"` dans un module Nix, `@desktop.gaps@` dans un modèle déclaré ou `vim.g.framework_settings` en Lua. Ne jamais injecter une commande libre. Tester un écart au défaut dans le résultat natif.
-- **Section** — Ajouter son identifiant anglais à `sections` et ses champs avec le même préfixe. La barre latérale et `--section` suivent le schéma. Regrouper les actions clavier par `app`, `category` et `mode`. Pour un nouveau type ou une migration, faire évoluer ensemble le lecteur Nix, le modèle, le dialogue et les tests des versions acceptées et refusées.
+- **Section** — Ajouter son identifiant anglais à `sections` et ses champs avec le même préfixe. Vérifier le libellé et l’icône dans `gtk_config.py` ainsi que le registre texte. Regrouper les actions clavier par `app`, `category` et `mode`. Pour un nouveau type ou une migration, faire évoluer ensemble le lecteur Nix, le modèle, le dialogue et les tests des versions acceptées et refusées.
 - **Application** — Déclarer ses actions et leurs modes. Pour un vocabulaire différent, compléter `normalize`, `recorded`, `render` et les contextes de conflit dans `bindings.py`. Raccorder le modèle à `modules/settings.nix` et à son module de déploiement. Tester les alternatives et la suppression. Les raccourcis purement natifs portent `native`.
 - **Thème GRUB** — Examiner la source et sa licence, vérifier les octets et le SHA-256, renseigner version, auteur, aperçu, notes et archive dans `themes.json`. Réutiliser la variante `default` si possible. Limiter les particularités d’arborescence à `themes.py` et la sélection à `grub-theme.nix`. Déposer une capture 1080p réduite à 540 pixels de large dans `previews/<identifiant>.png`. Tester le menu UEFI à deux et trois entrées, les générations et les modes réduits avant tout déploiement. Aucun script d’installation tiers.
 - **Défaut ou contrainte** — Modifier le schéma et tester valeur omise, valeur explicite, bornes et erreur. Une préférence enregistrée égale à l’ancien défaut peut ne plus figurer dans le JSON. Pour un contrôle transversal, compléter `Schema.issues()` et vérifier le rendu avec `tests/settings-generated.sh`.

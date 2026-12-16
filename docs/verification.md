@@ -1,5 +1,7 @@
 # Vérification et dépannage
 
+Voir aussi les [tests du bureau Mars Express](desktop-verification.md), des lanceurs et des deux interfaces de réglages.
+
 ## Relire le code
 
 Depuis la racine du dépôt Git, lancer `bash tests/quality.sh`. Le script compare le Nixpkgs du shell à `nixpkgs-channel` puis utilise un `nix-shell --pure` temporaire. Pour tester une autre copie de la publication, passer `NIX_PATH=nixpkgs=/chemin/vers/nixpkgs` devant la commande. Le premier passage peut télécharger des outils. Le profil installé reste inchangé.

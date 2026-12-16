@@ -22,6 +22,8 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 
 ## Dès la première connexion
 
+[Bureau Mars Express](docs/desktop.md) · [Essais et limites](docs/desktop-verification.md)
+
 Ouvrir **Framework Settings** avec `Super+i` pour la session, ou taper `framework-settings` pour toutes les pages du [guide quotidien](docs/daily.md). Utiliser `framework-config` pour les préférences reproductibles et `framework-config --read-only` pour les consulter. `F2` ouvre **Save & Apply** et explique l’effet des changements avant confirmation. `F3` propose notamment **Save only**. `F8` construit sans activation. Dans Neovim, `:Settings` ouvre les préférences et `:Settings keybindings` ses raccourcis. Pour consulter sans modifier, utiliser `:Settings!` ou `:Settings! keybindings`. Le [guide](docs/settings.md) décrit le déploiement, la publication Git et le secours depuis un TTY. Les exemples ci-dessous utilisent les valeurs par défaut.
 
 Le système fournit GCC, Clang, Make, CMake, Bear, pkg-config, Python, Go, Node.js et la chaîne Rust complète. Neovim charge les extensions, les parseurs, les serveurs de langage et les adaptateurs de débogage depuis le store Nix. Ouvrir un fichier avec `nvim` suffit. Aucun gestionnaire de plugins, téléchargement de compilateur ou paquet Python global à installer.

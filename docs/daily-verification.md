@@ -1,5 +1,7 @@
 # Vérifications du poste au quotidien
 
+La [vérification du bureau graphique](desktop-verification.md) complète cet état historique du parcours terminal.
+
 Travail local du 15 décembre 2026 à partir de `d899543` sur `main`. Publication `26.11.2320.ff8c1669a92f`. Aucun changement de canal sur le poste, de partition, de swap, d’EFI, de firmware ou de génération personnelle. Les vérifications système utilisent un matériel de test hors dépôt. Les parcours de l’utilisateur sont dans [le guide quotidien](daily.md).
 
 ## Construction et contrôles reproductibles

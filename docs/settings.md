@@ -1,5 +1,7 @@
 # Framework Config
 
+Sous Sway, les commandes sans argument ouvrent les [fenêtres GTK](desktop.md). Ajouter `--gui` pour ouvrir une page précise, par exemple `framework-config --gui --section editors`. Les appels historiques avec arguments et les exemples ci-dessous gardent la vue terminal. Ajouter `--tui` pour la demander explicitement. Les deux vues partagent la validation, les brouillons, les journaux et les opérations.
+
 `framework-settings` pilote la [session et les appareils](daily.md) sans avoir besoin du clone. Les anciennes commandes avec `--section`, `--app`, `--repo`, `--embedded` ou `--read-only` restent compatibles. `framework-settings --page quick --read-only` consulte la session. `F1` passe à la vue associée. `Échap` referme le panneau superposé et conserve le brouillon.
 
 `framework-config` ouvre en anglais les préférences du poste. La commande est fournie par la génération NixOS qui inclut ce dépôt. La lancer avec son compte habituel. La consultation, l’édition, Git et la construction se font sans sudo. Fermer la fenêtre ne déclenche aucune reconstruction.
@@ -44,14 +46,14 @@ Le [schéma](../settings/schema.json) définit les préférences et les actions 
 |---|---|
 | `overview` | Accueil, accès aux catégories et compte des modifications. |
 | `general` | Nom du poste, langue, clavier console et Sway, fuseau parmi les choix proposés. Vérifier la saisie du mot de passe avant de changer de disposition. |
-| `appearance` | Image du bureau, verrou sur fond identique ou uni, police et taille du bureau, fond clair de Kitty. |
+| `appearance` | Fond, verrouillage, palette, tailles, opacités, géométrie du flottant et barre. **Use Mars Express defaults** propose uniquement les écarts visuels. |
 | `bootloader` | Thème, délai, résolution, système par défaut, nombre de générations affichées, texte Minegrub et disposition Particle. |
 | `keybindings` | Sway, Kitty, Zellij, Bash/Readline et Neovim, y compris panneaux, LSP, débogage et Codex. [Édition et limites](shortcuts.md#framework-settings-et-framework-config). |
 | `neovim` | Transparence, numéros, guide, souris, indentation, annulation persistante, diagnostics et complétion initiaux, explorateur, indicateurs Git, dimensions des panneaux et aperçu de refactorisation. |
 | `terminal` | Taille, opacité, marges et ligatures de Kitty, cadres et persistance Zellij, accueil Macchina, branche Git et historique Bash. |
 | `desktop` | Bordures, intervalles, séparation, démarrage du terminal, disposition de Firefox, notifications et délai de verrouillage. Le verrou avant veille reste obligatoire. |
 | `applications` | Default apps par famille de fichiers, Feishin et son thème initial, Vimium, préférence claire des sites dans Firefox, btop. Un profil Feishin existant conserve ses choix. |
-| `editors` | Éditeur global ou par langage, activation individuelle des IDE JetBrains avec IdeaVim. |
+| `editors` | Éditeur global ou par langage, activation individuelle des IDE, IdeaVim et [apparence JetBrains](desktop.md#jetbrains). |
 | `development` | Rust, Clang, outils Python, attachement LSP, Bear, Docker et Codex. GCC, Python et debugpy restent disponibles. Les shells de projet gardent leurs propres dépendances. |
 | `system` | Maintenance, conservation des générations système, collecte des chemins inutilisés, fréquence et déduplication. Les actions donnent accès aux versions installées, générations, révision Nixpkgs, journaux et opérations système. |
 

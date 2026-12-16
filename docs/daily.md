@@ -1,11 +1,11 @@
 # Le poste au quotidien
 
-Ouvrir `framework-settings` pour agir sur la session. Le dépôt peut être hors ligne. `framework-config` édite les choix à reproduire à l’installation. `F1` relie les pages associées. Revenir avec `Échap`, choisir avec les flèches ou `j/k`, puis `Entrée` ou un clic. Dans un champ, taper normalement. Les confirmations s’ouvrent sur **Cancel**.
+Sous Sway, la [barre inférieure](desktop.md) donne accès aux fenêtres GTK. Ouvrir `framework-settings` pour agir sur la session. En console, ou avec `--tui`, on retrouve les pages Textual. Le dépôt peut être hors ligne. `framework-config` édite les choix à reproduire à l’installation. `F1` relie les pages associées. Revenir avec `Échap`, choisir avec les flèches ou `j/k`, puis `Entrée` ou un clic. Dans un champ, taper normalement. Les confirmations s’ouvrent sur **Cancel**.
 
 | Besoin | Parcours par défaut |
 |---|---|
-| Ouvrir un projet | `Super+p`, quelques lettres et `Entrée`. `F4` change l’éditeur une fois ou pour ce dossier. `F3` ajoute un dossier. **Search roots** règle les racines locales. |
-| Choisir une sortie audio | `Super+i` → **Audio output & apps**. Sélectionner la sortie dans Wiremix, puis `q`. **Microphone** ouvre les entrées. Les touches multimédias restent disponibles. |
+| Ouvrir un projet | `Super+p`, quelques lettres et `Entrée`. `F4` change l’éditeur une fois ou pour ce dossier. `F3` ajoute un dossier. **Roots** règle les racines locales. |
+| Choisir une sortie audio | `Super+i` pour le volume. Ouvrir **Framework Settings → Sound** pour choisir la sortie, le micro et les niveaux des applications. **Advanced mixer** ouvre Wiremix. Les touches multimédias restent disponibles. |
 | Reprendre un terminal | `Super+t` masque le terminal flottant ou le rappelle sur le bureau courant. Fermer le shell termine ses processus. `Super+Entrée` ouvre toujours une autre fenêtre. |
 | Restaurer un texte ou une image | `Super+Maj+v`, chercher, valider, puis coller dans l’application cible. `Super+v` conserve la séparation verticale. |
 | Modifier une préférence durable | `framework-config`, `/` pour chercher, `F2` pour examiner les effets. Voir [enregistrement, construction et activation](settings.md). |
@@ -14,7 +14,7 @@ Les combinaisons sont [modifiables](shortcuts.md). Les quatre nouvelles valeurs 
 
 ## Session et connexions
 
-- `Super+i` affiche l’heure et les états disponibles. `r` relit les appareils. Choisir **Power profile** ou **Brightness** pour un changement immédiat. La VM peut n’avoir ni batterie, ni radio, ni rétroéclairage.
+- `Super+i` affiche les états disponibles. `F5` les relit dans la fenêtre graphique. La TUI utilise `r`. Ouvrir **Power** dans la grille ou régler la luminosité si le matériel le permet. La VM peut n’avoir ni batterie, ni radio, ni rétroéclairage.
 - **Wi-Fi & Ethernet** ouvre NetworkManager. Dans **Activate a connection**, choisir le réseau ou le déconnecter. Dans **Edit a connection**, sélectionner le profil, puis **Delete** et confirmer pour l’oublier. Pour Bluetooth, activer le contrôleur, rechercher à la demande puis appairer ou retirer dans Bluetuith. Son aide donne les touches de la version installée. Les accès restent chez NetworkManager et BlueZ.
 - **Removable USB drives** propose le montage, le démontage puis l’éjection avec confirmation. Démonter toutes les partitions avant d’éjecter. Seuls les disques signalés amovibles et USB sont éligibles. Un SSD USB signalé fixe peut donc manquer. Aucun montage automatique des disques internes.
 - **Accounts & Connections** ouvre `passwd` pour le compte Linux, Feishin pour Navidrome et le [profil SMB](backups.md) pour le NAS. Dans Feishin, choisir **Add server → Navidrome** ou modifier le serveur existant. L’état de connexion et la déconnexion appartiennent à Feishin. `Super+m` rejoint le lecteur.
