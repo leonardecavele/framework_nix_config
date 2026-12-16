@@ -90,9 +90,15 @@ def toggle(args: list[str]) -> None:
                 action = (
                     "move container to workspace current, move position center, focus"
                 )
+                if name == "floating":
+                    action += ", " + floating_geometry()
             run("swaymsg", "-q", target + action)
             return
-        command = [] if name == "floating" else ["framework-settings", "--page", name]
+        command = (
+            ["--config", "/etc/framework/kitty/floating.conf"]
+            if name == "floating"
+            else ["framework-settings", "--page", name]
+        )
         child = detached("kitty", "--class", identity, *command)
         # Keep the launch lock until Sway maps the window, including on cold VM starts.
         deadline = time.monotonic() + 60
@@ -178,3 +184,14 @@ def removable() -> dict[str, str]:
         if not any(any(p["mountpoints"]) for p in parts):
             result["power-off " + disk["path"]] = "Eject   " + disk["path"]
     return result
+
+
+def floating_geometry() -> str:
+    from .local import active
+
+    values = active()
+    width, height = (
+        int(values.get("terminal.float" + key, default))
+        for key, default in (("Width", 86), ("Height", 82))
+    )
+    return f"resize set width {width} ppt height {height} ppt, move position center"

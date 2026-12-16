@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/settings"
 cp -r config modules tools "$tmp/"
+cp -r settings/palettes "$tmp/settings/"
 cp settings/{schema,themes}.json "$tmp/settings/"
 prefs="$tmp/settings/preferences.json"
 cat >"$prefs" <<'JSON'
@@ -42,7 +43,7 @@ grep -Fxq "bindsym \$mod+Shift+o exec firefox" "$out/sway/config"
 grep -Fxq "bindsym \$mod+o exec firefox" "$out/sway/config"
 if grep -qi feishin "$out/sway/config"; then exit 1; fi
 grep -Fxq 'map ctrl+shift+p paste_from_clipboard' "$out/kitty/kitty.conf"
-grep -Fq 'transparent_background_colors #ffffff@0.75' "$out/kitty/kitty.conf"
+grep -Fq 'transparent_background_colors #f6f4ea@0.75' "$out/kitty/kitty.conf"
 grep -Fq '"\er": __fzf_history__' "$out/bash/interactive.bash"
 grep -Fq 'bind "Ctrl b"' "$out/zellij/config.kdl"
 grep -Fq 'no-unlock-indicator' "$out/swaylock/config"

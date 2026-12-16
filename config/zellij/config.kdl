@@ -1,4 +1,19 @@
-theme "default-light"
+themes {
+    framework {
+        fg @kdl.text@
+        bg @kdl.surface@
+        black @kdl.text@
+        red @kdl.error@
+        green @kdl.accent@
+        yellow @kdl.warning@
+        blue @kdl.link@
+        magenta @kdl.purple@
+        cyan @kdl.aqua@
+        white @kdl.surfaceAlt@
+        orange @kdl.clay@
+    }
+}
+theme "framework"
 default_layout "compact"
 default_mode "locked"
 show_release_notes false

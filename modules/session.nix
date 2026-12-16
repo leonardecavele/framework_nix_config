@@ -22,7 +22,7 @@ in
   # Keep the default available for local preview after a custom import.
   environment.etc = {
     "wallpapers/mars-express.jpg".source = mars;
-    "framework/sway/watch-outputs.sh".source = ../config/sway/watch-outputs.sh;
+    "framework/sway/watch-outputs.sh".source = "${generated}/sway/watch-outputs.sh";
   }
   // lib.optionalAttrs custom { "wallpapers/custom".source = wallpaper; };
 

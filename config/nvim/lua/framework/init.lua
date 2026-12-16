@@ -2,7 +2,35 @@ local p = vim.g.framework_settings
 vim.g.mapleader = " "
 vim.opt.termguicolors = true
 vim.opt.background = "light"
+local palette = vim.g.framework_palette
 require("catppuccin").setup({
+  color_overrides = {
+    latte = {
+      text = palette.text,
+      subtext0 = palette.textMuted,
+      subtext1 = palette.textMuted,
+      base = palette.surface,
+      mantle = palette.surfaceAlt,
+      crust = palette.sidebar,
+      surface0 = palette.selection,
+      surface1 = palette.line,
+      surface2 = palette.disabled,
+      overlay0 = palette.disabled,
+      overlay1 = palette.textMuted,
+      overlay2 = palette.textMuted,
+      blue = palette.accent,
+      sky = palette.link,
+      sapphire = palette.link,
+      teal = palette.aqua,
+      green = palette.success,
+      red = palette.error,
+      yellow = palette.warning,
+      peach = palette.clay,
+      mauve = palette.purple,
+      pink = palette.plum,
+      maroon = palette.red,
+    },
+  },
   flavour = "latte",
   transparent_background = p["neovim.transparent"],
   kitty = false,
@@ -10,10 +38,17 @@ require("catppuccin").setup({
   integrations = { blink_cmp = { enabled = true }, gitsigns = true, treesitter = true },
   custom_highlights = function(c)
     return {
-      ColorColumn = { bg = "#f4c1c6" },
+      ColorColumn = { bg = palette.selection },
+      Visual = { fg = c.text, bg = palette.selection },
+      CursorLine = { bg = palette.surfaceAlt },
+      WinSeparator = { fg = palette.line },
+      FloatBorder = { fg = palette.accent, bg = c.mantle },
+      NormalNC = { link = "Normal" },
+      NeoTreeNormal = { link = "Normal" },
+      NeoTreeNormalNC = { link = "Normal" },
       NormalFloat = { fg = c.text, bg = c.mantle },
       Pmenu = { link = "NormalFloat" },
-      PmenuSel = { fg = c.base, bg = c.blue },
+      PmenuSel = { fg = palette.onAccent, bg = c.blue },
     }
   end,
 })

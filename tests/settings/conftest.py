@@ -15,6 +15,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (root / "configuration.nix").touch()
     source = Path(__file__).resolve().parents[2]
     (root / "settings").mkdir()
+    shutil.copytree(source / "settings/palettes", root / "settings/palettes")
     for name in ("schema.json", "themes.json"):
         shutil.copyfile(source / "settings" / name, root / "settings" / name)
     (root / "settings/preferences.json").write_text('{"version":1,"values":{}}\n')

@@ -5,7 +5,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import bindings, resources
+from . import bindings, palette, resources
 from .model import Schema, Values
 
 
@@ -101,19 +101,26 @@ def generate(
         if prefs["appearance.wallpaper"] == "mars-express"
         else "custom"
     )
-    values = prefs | {
-        "lock": "color=25282a"
-        if prefs["appearance.lock"] == "solid"
-        else "image=/etc/wallpapers/" + image,
-        "paper": "#ffffff" if prefs["appearance.paper"] == "white" else "#eff1f5",
-        "ligatures": "never" if prefs["terminal.ligatures"] else "always",
-        "historyFile": 2 * prefs["terminal.history"],
-    }
-    for path in templates.glob("*/*"):
+    colors = palette.colors(directory, prefs["appearance.paper"])
+    (out / "palette.json").write_text(json.dumps(colors, sort_keys=True))
+    values = (
+        prefs
+        | palette.tokens(colors, prefs)
+        | {
+            "lock": "color=25282a"
+            if prefs["appearance.lock"] == "solid"
+            else "image=/etc/wallpapers/" + image,
+            "ligatures": "never" if prefs["terminal.ligatures"] else "always",
+            "historyFile": 2 * prefs["terminal.history"],
+        }
+    )
+    for path in templates.rglob("*"):
+        if not path.is_file():
+            continue
         dest = out / path.relative_to(templates)
-        dest.parent.mkdir(exist_ok=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
         text = expand(path.read_text(), schema, values)
-        if path.parent.name in ("kitty", "bash"):
+        if path.name in ("kitty.conf", "interactive.bash"):
             text += terminal_keys(schema, prefs, path.parent.name)
         dest.write_text(text)
 

@@ -10,11 +10,6 @@ let
   files = xdgTemplates ++ [
     "zellij/layouts/dev.kdl"
     "macchina/macchina.toml"
-    "macchina/themes/Framework.toml"
-    "wofi/style.css"
-    "btop/btop.conf"
-    "lazygit/config.yml"
-    "yazi/theme.toml"
   ];
   links = pkgs.writeText "framework-links.bash" ''
     ${pkgs.bash}/bin/bash ${../migrations/rename-links.bash}

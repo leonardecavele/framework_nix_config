@@ -135,6 +135,11 @@ class Daily(App[None]):
             else Panel(page, readonly, bool(os.environ.get("NVIM")))
         )
 
+    def get_css_variables(self) -> dict[str, str]:
+        from .palette import textual_colors
+
+        return super().get_css_variables() | textual_colors()
+
     def on_mount(self) -> None:
         self.push_screen(self.panel, lambda _: self.exit())
 

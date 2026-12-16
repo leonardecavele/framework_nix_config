@@ -2,7 +2,7 @@ hide_ascii = true
 padding = 0
 spacing = 2
 separator = ""
-key_color = "Blue"
+key_color = "Green"
 
 [palette]
 type = "Full"

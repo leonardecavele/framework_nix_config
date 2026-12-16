@@ -126,7 +126,7 @@ def test_repeated_toggles_preserve_one_window(monkeypatch, tmp_path):
         live.toggle(["floating"])
     assert actions == [
         "[con_id=13] move scratchpad",
-        "[con_id=13] move container to workspace current, move position center, focus",
+        "[con_id=13] move container to workspace current, move position center, focus, resize set width 86 ppt height 82 ppt, move position center",
     ]
 
 

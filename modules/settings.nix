@@ -60,16 +60,25 @@ let
       };
   xdgTemplates = [
     "kitty/kitty.conf"
+    "wofi/style.css"
+    "btop/btop.conf"
+    "lazygit/config.yml"
+    "yazi/theme.toml"
+    "macchina/themes/Framework.toml"
+    "btop/themes/framework.theme"
     "zellij/config.kdl"
     "mako/config"
     "swaylock/config"
   ];
   templates = xdgTemplates ++ [
+    "kitty/floating.conf"
     "sway/config"
+    "sway/watch-outputs.sh"
     "bash/interactive.bash"
   ];
   generated = pkgs.runCommand "framework-config" { } ''
     mkdir -p settings
+    cp -r ${../settings/palettes} settings/palettes
     cp ${../settings/schema.json} settings/schema.json
     cp ${../settings/themes.json} settings/themes.json
     cp ${../settings/preferences.json} settings/preferences.json
@@ -102,6 +111,8 @@ in
     (command "framework-window" "--window")
   ];
   environment.etc = {
+    "framework/palette.json".source = "${generated}/palette.json";
+    "framework/kitty/floating.conf".source = "${generated}/kitty/floating.conf";
     "framework/ideavimrc".source = "${generated}/ideavimrc";
     "framework/settings.json".source = "${generated}/settings.json";
     "framework/repository".text = toString ../.;

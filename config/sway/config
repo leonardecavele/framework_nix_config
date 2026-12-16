@@ -1,5 +1,5 @@
 set $mod Mod4
-font pango:@appearance.font@ @appearance.size@
+font pango:Inter @appearance.size@
 include /etc/sway/config.d/nixos.conf
 # wallpaper.service owns the background layer.
 swaybg_command -
@@ -12,8 +12,8 @@ default_floating_border pixel @desktop.border@
 gaps inner @desktop.gaps@
 gaps outer @desktop.outer@
 default_orientation @desktop.split@
-client.focused #526778 #526778 #ffffff #526778 #526778
-client.unfocused #d8dadd #d8dadd #25282a #d8dadd #d8dadd
+client.focused @color.accent@ @color.accent@ @color.onAccent@ @color.accent@ @color.accent@
+client.unfocused @color.line@ @color.line@ @color.text@ @color.line@ @color.line@
 
 @if:desktop.launch@exec kitty --class framework-main zellij attach --create dev
 exec sh /etc/framework/sway/watch-outputs.sh
@@ -21,7 +21,11 @@ exec sh /etc/framework/sway/watch-outputs.sh
 exec mako
 exec soteria
 bindsym @keybindings.sway.terminal@ exec kitty
-for_window [app_id="^framework-(quick|floating|projects)$"] floating enable, resize set width 72 ppt height 72 ppt, move position center
+client.focused_inactive @color.line@ @color.sidebar@ @color.text@ @color.line@ @color.line@
+client.urgent @color.clay@ @color.clay@ @color.onAccent@ @color.clay@ @color.clay@
+for_window [app_id="^framework-floating$"] floating enable, border pixel 2, resize set width @terminal.floatWidth@ ppt height @terminal.floatHeight@ ppt, move position center
+for_window [app_id="^framework-projects$"] floating enable, resize set width 74 ppt height 68 ppt, move position center
+for_window [app_id="^framework-quick$"] floating enable, resize set width 58 ppt height 72 ppt, move position center
 bindsym --no-repeat @keybindings.sway.quick@ exec framework-window quick
 bindsym --no-repeat @keybindings.sway.floating@ exec framework-window floating
 bindsym --no-repeat @keybindings.sway.clipboard@ exec framework-clipboard pick

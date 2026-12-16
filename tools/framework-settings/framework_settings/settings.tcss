@@ -1,10 +1,4 @@
-/* Only Kitty's configured default background reveals the wallpaper. */
-$ink: #22364e;
-$accent: #285981;
-$band: #dce8f5;
-$soft: #eff4fa;
-$line: #9fb6cd;
-Screen {background: #ffffff; color: $ink; padding: 1 4; scrollbar-size: 1 1; scrollbar-color: $line; scrollbar-background: $soft;}
+Screen {background: $paper; color: $ink; padding: 1 4; scrollbar-size: 1 1; scrollbar-color: $line; scrollbar-background: $soft;}
 #top {height: 2; text-style: bold;}
 #nav {height: 1; scrollbar-size-horizontal: 0;}
 #nav, #bar, .buttons {width: 100%; background: $soft;}
@@ -15,32 +9,32 @@ Screen {background: #ffffff; color: $ink; padding: 1 4; scrollbar-size: 1 1; scr
 #search:focus, #theme-search:focus {border: none; background: $band;}
 .legend {height: 1; background: $band; color: $ink; text-style: bold; padding: 0 1;}
 #rows {height: 1fr; margin-top: 1;}
-OptionList, OptionList:focus {background-tint: transparent; border: none; color: $ink; background: #ffffff; padding: 0;}
+OptionList, OptionList:focus {background-tint: transparent; border: none; color: $ink; background: $paper; padding: 0;}
 OptionList > .option-list--option {padding: 0 1;}
 OptionList > .option-list--option-highlighted {background: $soft; color: $accent; text-style: bold;}
-OptionList:focus > .option-list--option-highlighted {background: #e5f0fd; color: #174e82; text-style: bold;}
+OptionList:focus > .option-list--option-highlighted {background: $band; color: $accent; text-style: bold;}
 OptionList > .option-list--option-hover {background: $band; color: $ink;}
 #detail {height: 7; padding: 1; border-top: solid $line; color: $ink; overflow-y: auto;}
 #status {height: 2; border-top: solid $line; color: $accent;}
 #bar {height: 1; align-horizontal: left;}
 Button {min-width: 5; margin-right: 1; color: $ink; background: $soft; padding: 0 1;}
-Button.-primary, Button.chosen {background: $accent; color: white; text-style: bold;}
+Button.-primary, Button.chosen {background: $accent; color: $onAccent; text-style: bold;}
 Button:hover {background: $band; color: $ink;}
 Button:focus {text-style: bold underline;}
-ModalScreen {align: center middle; padding: 0; background: #142a43 24%;}
-.dialog {width: 80; max-width: 98%; height: auto; max-height: 98%; padding: 1 2; background: white; border: solid $line; overflow-y: auto;}
+ModalScreen {align: center middle; padding: 0; background: $ink 24%;}
+.dialog {width: 80; max-width: 98%; height: auto; max-height: 98%; padding: 1 2; background: $field; border: solid $line; overflow-y: auto;}
 .heading {height: auto; color: $accent; text-style: bold; margin-bottom: 1;}
 .buttons {margin-top: 1; height: 1; scrollbar-size-horizontal: 0;}
 Menu .dialog, Picker .dialog, Review .dialog {height: 82%;}
 #review {height: 1fr; border-top: solid $line; padding-top: 1;}
-#problem {color: #972e29; height: auto;}
+#problem {color: $error; height: auto;}
 #problem.valid {color: $accent;}
 #choice {height: auto; max-height: 7; margin-top: 1;}
 Edit.binding {align: right middle; background: transparent;}
 Edit.binding .dialog {width: 58; margin-right: 2; background: $soft;}
-Edit Input {border: tall $band; background: #ffffff;}
+Edit Input {border: tall $band; background: $paper;}
 Edit Input:focus {border: tall $accent;}
-ThemePicker {background: #ffffff; padding: 1 4;}
+ThemePicker {background: $paper; padding: 1 4;}
 #themes {width: 100%; height: 100%;}
 #theme-compare {height: 1fr;}
 #theme-list {width: 48%; height: 100%;}
@@ -64,7 +58,6 @@ ThemePicker {background: #ffffff; padding: 1 4;}
 .small-theme #theme-list {height: 50%; width: 100%;}
 .small-theme #theme-side {height: 1fr; width: 100%; padding: 0;}
 .small-theme #picture {display: none;}
-.latte Screen, .latte OptionList, .latte OptionList:focus, .latte ThemePicker {background: #eff1f5;}
 #bar, #nav, .buttons {overflow-x: hidden;}
 .compact #bar #preview, .compact #nav #tab-desktop, .compact #nav #tab-terminal {display: none;}
 .tiny #nav #tab-appearance, .tiny #nav #tab-neovim, .tiny #bar #build {display: none;}
@@ -75,11 +68,11 @@ Review .dialog {width: 94; max-height: 26;}
 .short #detail {height: 3;}
 .short #top {text-style: none;}
 .short .dialog {border: none;}
-Panel {background: white; padding: 1 3; align: left top;}
+Panel {background: $paper; padding: 1 3; align: left top;}
 #today {height: 2; text-style: bold;}
 #controls {height: 1fr; margin-top: 1;}
 #summary {height: 1;}
-Projects {background: white; padding: 1 3; align: left top;}
+Projects {background: $paper; padding: 1 3; align: left top;}
 Projects #search {width: 100%; margin-bottom: 1;}
 Credentials Input {margin-bottom: 1; background: $soft; color: $ink;}
 Credentials Input:focus {background: $band;}

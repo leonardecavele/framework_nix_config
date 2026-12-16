@@ -71,6 +71,7 @@ in
         settings."org/gnome/desktop/interface" = {
           color-scheme = "prefer-light";
           gtk-theme = "Adwaita";
+          font-name = "Inter ${toString prefs."appearance.size"}";
         };
       }
     ];
@@ -140,6 +141,7 @@ in
   };
 
   fonts.packages = with pkgs; [
+    inter
     cascadia-code
     noto-fonts-cjk-sans
   ];

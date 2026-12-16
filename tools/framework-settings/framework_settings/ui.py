@@ -89,10 +89,12 @@ class Settings(DeploymentApp):
             yield Button("Help ?", id="help", compact=True)
             yield Button("Quit", id="quit", compact=True)
 
+    def get_css_variables(self) -> dict[str, str]:
+        from .palette import textual_colors
+
+        return super().get_css_variables() | textual_colors()
+
     def on_mount(self) -> None:
-        self.set_class(
-            (self.s.active or self.s.saved)["appearance.paper"] == "latte", "latte"
-        )
         self.populate()
         self.query_one("#rows").focus()
         self.hint()

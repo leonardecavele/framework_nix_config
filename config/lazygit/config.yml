@@ -1,7 +1,7 @@
 gui:
   nerdFontsVersion: ""
   theme:
-    activeBorderColor: [blue, bold]
-    inactiveBorderColor: [black]
-    selectedLineBgColor: [reverse]
+    activeBorderColor: ["@color.accent@", bold]
+    inactiveBorderColor: ["@color.textMuted@"]
+    selectedLineBgColor: ["@color.selection@"]
     defaultFgColor: [default]

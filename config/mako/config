@@ -1,7 +1,7 @@
-font=@appearance.font@ @appearance.size@
-background-color=#f8f9fa
-text-color=#27292c
-border-color=#86939b
+font=Inter @appearance.size@
+background-color=@color.surface@
+text-color=@color.text@
+border-color=@color.accent@
 border-size=1
 default-timeout=@desktop.notification@000
 max-visible=@desktop.visible@

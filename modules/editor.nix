@@ -35,6 +35,7 @@ in
         vim.g.framework_debug_python = "${debugPython}/bin/python"
         vim.g.framework_native_keys = "${generated}/native.json"
         vim.g.framework_settings = vim.json.decode(table.concat(vim.fn.readfile("${generated}/settings.json"))).values
+        vim.g.framework_palette = vim.json.decode(table.concat(vim.fn.readfile("${generated}/palette.json")))
         require("framework")
       '';
       packages.framework.start = with pkgs.vimPlugins; [
