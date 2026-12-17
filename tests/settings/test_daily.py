@@ -130,6 +130,28 @@ def test_repeated_toggles_preserve_one_window(monkeypatch, tmp_path):
     ]
 
 
+def test_floating_start_keeps_lock_during_transient_ipc_failure(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setattr(live.time, "sleep", lambda _: None)
+    lookup = Mock(
+        side_effect=[
+            "{}",
+            RuntimeError("swaymsg unavailable or timed out"),
+            '{"app_id":"framework-floating"}',
+        ]
+    )
+    child = Mock()
+    child.poll.side_effect = [None, None, 0]
+    launch = Mock(return_value=child)
+    monkeypatch.setattr(live, "detached", launch)
+    monkeypatch.setattr(live, "run", lookup)
+    live.toggle(["floating"])
+    launch.assert_called_once()
+    assert lookup.call_count == 3
+
+
 def test_system_snapshot_can_be_linked_but_local_state_cannot(repo):
     from framework_settings.local import Local, active
 

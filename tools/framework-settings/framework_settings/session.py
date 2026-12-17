@@ -97,8 +97,13 @@ def toggle(args: list[str]) -> None:
         deadline = time.monotonic() + 60
         while child.poll() is None and time.monotonic() < deadline:
             time.sleep(0.2)
-            if find():
-                return
+            try:
+                if find():
+                    return
+            except RuntimeError:
+                # Keep the launch lock if a busy compositor misses a single reply.
+                if time.monotonic() >= deadline:
+                    raise
 
 
 def battery(root: Path = Path("/sys/class/power_supply")) -> dict[str, tuple[str, int]]:
