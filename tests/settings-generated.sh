@@ -13,6 +13,7 @@ cat >"$prefs" <<'JSON'
 {
   "version": 1,
   "values": {
+    "appearance.motion": false,
     "terminal.opacity": 0.75,
     "desktop.gaps": 8,
     "general.keyboard": "fr",
@@ -37,6 +38,10 @@ build() {
     in assert args.prefs."bootloader.theme" != "standard" || args.grubTheme == null; args.generated'
 }
 out=$(build)
+grep -Fxq "bindsym --no-repeat \$mod+Shift+d exec framework-window more" "$out/sway/config"
+grep -Fq '"motion": "off"' "$out/waybar/config.json"
+grep -Fq '"cffi/clock"' "$out/waybar/config.json"
+grep -Fq 'background-color 0ms' "$out/waybar/style.css"
 grep -Fxq 'gaps inner 8' "$out/sway/config"
 grep -q 'xkb_layout fr' "$out/sway/config"
 grep -Fxq "bindsym \$mod+Shift+o exec firefox" "$out/sway/config"

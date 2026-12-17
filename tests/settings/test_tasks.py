@@ -273,3 +273,22 @@ def test_counter_ignores_stale_owner_and_private_fields():
     assert counter.lost(":1.24")
     counter.update(":1.24", 0, {"count": 5, "count-visible": True})
     assert not counter.badge and not counter.props
+
+
+def test_urgency_is_not_an_unread_count_and_ide_ids_remain_distinct(repo):
+    catalog = Catalog(
+        [entry("jetbrains-goland"), entry("jetbrains-rustrover"), entry("discord")]
+    )
+    tasks = Tasks(catalog, Local("taskbar"))
+    a = replace(window(1), identity="GoLand", urgent=True)
+    b = replace(window(2), identity="jetbrains-RustRover", native=False)
+    tasks.update([a, b])
+    badges = {key: badge for key, _, _, _, badge in tasks.rows()}
+    assert badges == {
+        "jetbrains-goland.desktop": "•",
+        "jetbrains-rustrover.desktop": "",
+        "discord.desktop": "",
+    }
+    tasks.update([replace(a, urgent=False), b])
+    assert not any(badge for *_, badge in tasks.rows())
+    assert catalog.identify("sun-awt-X11-XFramePeer") is None

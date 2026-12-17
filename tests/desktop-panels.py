@@ -51,13 +51,16 @@ def exercise(stream, app):
 
     show("settings", "Framework Settings")
     show(
-        "menu quick projects search settings menu projects settings quick search",
+        " ".join(
+            ["menu quick projects search settings menu projects settings quick search"]
+            * 2
+        ),
         "Framework",
     )
     show("search", None)
     if visible:
         raise AssertionError("The launcher did not toggle off")
-    print("Sway panel replacement, ten requests and final toggle passed")
+    print("Sway panel replacement, twenty requests and final toggle passed")
 
 
 if __name__ == "__main__":
