@@ -42,6 +42,8 @@ Le détecteur ne connaît pas les raccourcis de l’hôte VirtualBox, tous les a
 | Action | Touches |
 |---|---|
 | Ouvrir Kitty / Firefox / le menu Framework | `Super+Entrée` / `Super+b` / `Super+d` |
+| Parcourir les tâches | `Super+Maj+d` puis Gauche ou Droite. Haut ouvre les cartes d’une application en cours. |
+| Choisir une fenêtre ou un groupe | Gauche, Droite, Entrée. Tab atteint aussi la fermeture individuelle. Échap ferme le sélecteur. |
 | Chercher un projet / contrôles rapides | `Super+p` / `Super+i` |
 | Basculer entre pavage et flottant | `Super+Maj+Espace` ou bouton près des bureaux |
 | Déplacer ou redimensionner | `Super` et glisser avec le bouton gauche ou droit |

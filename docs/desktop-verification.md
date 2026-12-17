@@ -1,4 +1,80 @@
-# Vérification de Framework Desktop V4
+# Vérification de Framework Desktop V5
+
+Campagne du 17 décembre 2026 sur `main`, depuis `2f69c4b`. Sur GitHub, l’implémentation est dans `034f259` et les tests dans `081352d`. Les commits correspondants du bundle hors ligne sont `ccba2ce` et `db32eba`. Le [guide du bureau](desktop.md) décrit les gestes. Les résultats V4 conservés plus bas sont historiques.
+
+## Ce qui a été vérifié
+
+La maquette HTML a été ouverte hors ligne et la vidéo de référence examinée avant modification. Le logo, le survol de Firefox, le trajet vers les cartes, le choix du groupe et le calendrier ont été comparés au bureau Linux. Les preuves livrées séparément proviennent de `grim` et de `wf-recorder` dans Sway. La galerie et les données de démonstration ne sont pas installées.
+
+Sur la V4, un changement de focus passait par l’abonnement Sway, la publication GIO `tasks`, puis `changed → draw → gtk_container_foreach` dans `config/waybar/tasks.c`. La reconstruction supprimait le bouton sous le pointeur. Le module applique maintenant le dernier état par sortie au prochain cycle de rendu et garde le widget par identifiant. Le service GTK 4 prépare un premier menu hors écran, reporte la découverte des projets et envoie l’heure sur une action distincte.
+
+| Contrôle | Observation |
+|---|---|
+| Construction Nix | NixOS `26.11.2320.ff8c1669a92f`. Évaluation et simulation de la configuration avec les préférences versionnées. Construction réelle de `system` avec matériel temporaire et les quatre IDE JetBrains désactivés dans une copie, faute d’espace pour leurs archives et installations. Le système et ses dépendances représentent 14 048 316 328 octets dans le magasin Nix. Aucun changement de génération. |
+| Dépôt | `tests/quality.sh --inside` et `tests/settings.sh --inside` avec outils Nix temporaires, 144 tests Python réussis. `tests/settings-generated.sh` vérifie aussi le raccourci et le réglage sans animation. `tests/fresh-install.sh` réussi sur le système construit, avec un HOME temporaire. |
+| CFFI | Bibliothèque et test GTK 3 compilés avec `-Wall -Werror` et l’en-tête du Waybar fourni. Test lancé sous Wayland avec `G_DEBUG=fatal-criticals`. Identité, réordonnancement, badge pendant la pression, focus, annulation, relâchement unique, touches, mouvement désactivé et destruction vérifiés. |
+| Fenêtres | Deux Firefox réels côte à côte puis sur deux bureaux. Groupe intact retrouvé, deux rectangles de 640 × 748. Le choix de la deuxième fenêtre et la fermeture de la première ont visé les bons identifiants. Deux changements de focus pendant le survol ont laissé les cartes visibles. Des clients GTK jetables ont ensuite permis de fermer une cible sous le pointeur. Cliquer sur la carte invalidée n’a pas activé la voisine. |
+| Barre et panneaux | Annulation par sortie du logo, clic droit, trajet jusqu’à une carte, bord droit aller-retour, menu, recherche, Settings, Projects, Power et Échap. Le test Sway envoie vingt demandes GIO rapprochées, contrôle l’ordre fermeture/focus et la fermeture finale. Un brouillon de Config a conservé son objet et sa valeur après détour par le menu, préférences sur disque inchangées. |
+| Horloge | Minuit, midi, 13 h 05, 23 h 59, changement d’année et de fuseau testés. Rappel de reprise simulé dans GTK. Mois suivant puis Today ont rendu le même PNG qu’au départ. Le format construit AM et PM sans utiliser `%p`. |
+| Sorties | 1024 × 768, 1280 × 800, 1920 × 1080 et 1440 × 960 à 125 % (1152 × 768 logiques). Dix applications dont six clients GTK de test. Vérification du débordement, de deux sorties, du retrait d’une sortie, du redémarrage de Waybar et de son rechargement. Un seul Waybar après les essais. |
+| Services | Sway 1.12, Waybar 0.16.0, GTK 3 et GTK 4 dans deux processus. Le premier essai Settings a révélé l’absence de `pactl` dans le système de test minimal. Reprise avec le binaire du système construit. PipeWire 1.6.12 et sa sortie virtuelle `auto_null` ont fourni le volume. Aucun appareil audio physique. |
+
+## Latence observée
+
+VM QEMU TCG isolée, deux processeurs virtuels, 1 600 Mio, rendu Pixman et Cairo, magasin Nix partagé en 9p. Les automatismes utilisent un pointeur et un clavier Wayland virtuels. Les mesures de la première ouverture sont prises dans une session déjà démarrée. Il ne s’agit pas du démarrage complet du système.
+
+| Du début du geste à l’événement Sway `window::new` | V4 | V5 |
+|---|---:|---:|
+| Premier menu | 3,711 s | 1,136 s |
+| Ouvertures suivantes | 1,138 s | 1,221 s et 1,327 s |
+
+Même séquence de déplacement, pause de 300 ms, pression de 90 ms puis relâchement. L’intervalle inclut le démarrage du pilote de test. Pour reproduire, horodater le début du geste et tracer `swaymsg -mrt subscribe '["window"]' | jq --unbuffered 'select(.change=="new" and .container.app_id=="framework-panel") | [now,.container.id]'`. Le premier menu est apparu plus tôt dans cette trace Sway. Les ouvertures à chaud ne montrent pas de gain. Ces échantillons courts ne permettent pas d’estimer une latence habituelle.
+
+Sur un passage instrumenté séparé, trois relâchements ont atteint le gestionnaire GTK 4 en 22, 22 et 27 ms. Du relâchement à la première fin de rendu non transparente (`after-paint`), les délais ont été de 886, 1 026 et 860 ms. Les intervalles entre callbacks d’ouverture mesurés à l’horloge monotone ont été de 205 et 236 ms à froid puis de 133 et 136 ms à chaud. Tous dépassent 16,7 ms. La barre réagit localement en GTK 3. Ces mesures concernent le menu et ne mesurent pas la présentation physique du bouton. Les 60 Hz ne sont pas validés. La vidéo native de 32,57 s garde les 145 images reçues, avec leur cadence variable.
+
+Sur quatre secondes de repos entre deux changements de minute, les compteurs CPU de Waybar et du service n’ont pas progressé. La mémoire résidente après les interactions était d’environ 72 et 120 Mio respectivement. Les essais de performances, la vidéo et les captures principales précèdent la dernière restriction concernant les divisions imbriquées. Une seconde VM a revérifié le module C, le brouillon, les vingt demandes, le groupe direct et la disparition d’une fenêtre sur la version finale.
+
+## Limites et contrôle sur machine
+
+- Le scratchpad a transformé une fenêtre pavée de 640 × 746 en flottant de 642 × 561. Le clic sur l’application active reste donc un rappel de focus. Le bord droit utilise un espace libre. Le test de `Super+t` a masqué et rappelé le même client GTK de test portant l’identité du terminal, sans relancer Kitty ou Zellij.
+- Les cartes utilisent les rectangles de Sway. Elles ne lisent pas les pixels des applications. Le survol ne prend pas le clavier. Utiliser `Super+Maj+d`, puis Haut, pour le sélecteur clavier. Le verre utilise la transparence disponible dans Sway.
+- Vérifier sur le Framework la batterie, le Wi-Fi, les sorties sonores, le débranchement physique et la cadence réelle. Contrôler `swaymsg -t get_outputs`, `wpctl status`, `systemctl --user status framework-waybar.service` et `journalctl --user -b -u framework-waybar.service`.
+- Tester une vraie veille et un changement de fuseau, la locale française, le verrouillage avec cartes ouvertes, un vrai terminal flottant, les lancements de projets avec leurs environnements et les IDE installés. Aucun verrouillage, redémarrage ou changement d’heure du poste de travail n’a été déclenché. Les essais virtuels ne couvrent pas les pilotes VirtualBox ou Framework.
+
+## Importer et vérifier sans activer
+
+Sur un clone connecté à GitHub, utiliser `git pull --ff-only origin main` depuis `main` et passer directement aux tests. Les identifiants du bundle hors ligne diffèrent de ceux de GitHub. Éviter de combiner les deux historiques.
+
+Le bundle local contient les trois commits V5 à partir de `2f69c4b`. Depuis un clone sur `main`, vérifier les changements locaux avec `git status --short --branch`. Garder les préférences locales. Si l’historique a divergé, examiner les différences au lieu de forcer la mise à jour.
+
+```bash
+bundle="$HOME/Downloads/framework-desktop-v5.bundle"
+git bundle verify "$bundle"
+git fetch "$bundle" main
+git diff --stat HEAD FETCH_HEAD
+git merge --ff-only FETCH_HEAD
+bash tests/quality.sh
+bash tests/settings.sh
+bash tests/settings-generated.sh
+sudo nixos-rebuild build -I nixos-config="$PWD/configuration.nix"
+bash tests/fresh-install.sh ./result
+```
+
+La commande `build` produit un résultat sans activation. Les deux tests suivants nécessitent une session Sway de test, son bureau V5 démarré et aucun panneau ouvert.
+
+```bash
+check=$(nix-build --no-out-link tests/waybar.nix)
+G_DEBUG=fatal-criticals "$check/bin/check-waybar"
+nix-shell -p gobject-introspection glib 'python3.withPackages (ps: [ ps.pygobject3 ])' \
+  --run 'python3 tests/desktop-panels.py'
+```
+
+Sans activation, aucun retour système n’est nécessaire. Pour annuler les trois commits dans Git avec un arbre propre, utiliser `git revert --no-commit 2f69c4b..HEAD` uniquement si ce périmètre contient exactement ces trois commits, puis examiner `git diff --cached` avant `git commit -m "Revert Framework Desktop V5"`. Après une future activation volontaire, sélectionner l’ancienne génération depuis **NixOS — Previous generations** au démarrage. Conserver les générations et les fichiers d’état personnels.
+
+---
+
+## Archive de la campagne V4
+
 
 Campagne du 16 décembre 2026 à partir de `8809f4c` sur `main`. NixOS `26.11.2320.ff8c1669a92f`. Les préférences versionnées ne contenaient aucune dérogation. Le poste de l’utilisateur, ses chemins XDG et sa génération active ne sont pas accessibles depuis ce laboratoire.
 
@@ -90,7 +166,7 @@ swaymsg -mrt subscribe '["window"]' |
     select(.change=="new" or .change=="close") | [now,.change,.container.id]'
 ```
 
-Le scénario automatique [desktop-panels.py](../tests/desktop-panels.py) nécessite une session Sway de test déjà ouverte, sans panneau ni confirmation en cours. Il ouvre Settings, envoie dix demandes sur le bus de session, puis ferme la recherche en répétant la dernière demande. Ne pas interagir avec la VM durant la séquence.
+Le scénario automatique [desktop-panels.py](../tests/desktop-panels.py) nécessite une session Sway de test déjà ouverte, sans panneau ni confirmation en cours. Il ouvre Settings, envoie vingt demandes sur le bus de session, puis ferme la recherche en répétant la dernière demande. Ne pas interagir avec la VM durant la séquence.
 
 ```bash
 nix-shell -p gobject-introspection glib 'python3.withPackages (ps: [ ps.pygobject3 ])' \

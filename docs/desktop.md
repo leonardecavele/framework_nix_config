@@ -10,11 +10,16 @@
 | Épingler | Clic droit sur une application ouverte dans la barre → **Pin to taskbar**. Un autre clic droit propose **Unpin from taskbar**. Réordonner dans le lanceur ou **Config → Taskbar**. |
 | Fenêtre | Bouton près des bureaux ou `Super+Maj+Espace` pour détacher et réintégrer. **Super + glisser gauche** déplace le flottant ou réorganise le pavage. **Super + glisser droit** redimensionne. |
 | Terminal | `Super+Entrée` ouvre Kitty directement. `Super+t` masque ou rappelle la même fenêtre dédiée. |
-| Réglages rapides | `Super+i` ou clic sur la zone système. Molette sur le volume par pas de 5 %, clic central pour couper ou rétablir. |
+| Fenêtres ouvertes | Survoler une icône ou appuyer sur `Super+Maj+d`, sélectionner une application ouverte puis appuyer sur Haut. Gauche et Droite changent de carte, Entrée l’active, Tab atteint aussi la croix, Échap ferme le sélecteur. |
+| Bureau | Cliquer dans les 10 derniers pixels à droite de la barre. Cliquer à nouveau pour revenir au groupe précédent. |
+| Horloge | Cliquer sur l’heure locale pour ouvrir **Calendar**. Les flèches changent le mois ou l’année. **Today** revient au jour courant. |
+| Réglages rapides | `Super+i` ou clic sur le réseau, le volume ou la batterie. Molette sur le volume par pas de 5 %, clic central pour couper ou rétablir. |
 | Session | **Power** dans le menu ou les contrôles rapides. Échap ferme d’abord le petit menu. Les options non disponibles expliquent le blocage au survol. |
 | Settings et Config | Roue dentée à droite ou boutons du menu. `F1` relie les réglages de session et la configuration du dépôt. |
 
-La barre réserve 54 pixels logiques par défaut. Un petit trait marque une application ouverte, un trait plus large la fenêtre active. Une épingle sans trait lance une nouvelle instance. Les bureaux actifs sont accessibles à gauche. Le champ se réduit sous 980 px, puis devient une loupe sous 700 px. **More apps** donne accès aux fenêtres et épingles excédentaires. Wofi reste disponible pour le presse-papiers.
+La barre réserve 52 pixels logiques par défaut. Les bureaux restent à gauche. **Search** se contracte en dessous de 1 100 px et devient une loupe sur les petites sorties. **More apps** donne accès à toutes les tâches lorsque les icônes débordent. L’horloge affiche par exemple `7:04 PM` puis `17/12/2026`, même avec une locale française. Wofi reste disponible pour le presse-papiers.
+
+Les couleurs suivent la palette de Config. Sur Sway, le fond translucide reste lisible sans flou. Pour un rendu sans transitions sur une VM lente, désactiver **Desktop animations** dans **Config → Taskbar** (`appearance.motion`). Le réglage est déclaratif. Il prend effet avec la configuration construite et la nouvelle session. Les épingles s’appliquent immédiatement.
 
 Un seul panneau principal est visible sur l’ensemble des sorties. Config masqué garde son brouillon en mémoire. Les commandes `--repo` et `--read-only` conservent leurs contextes distincts. Un dialogue sensible doit être terminé ou annulé avant de changer de panneau. Les fenêtres ordinaires, le terminal flottant et les TUI restent indépendants.
 
@@ -22,11 +27,16 @@ Un seul panneau principal est visible sur l’ensemble des sorties. Config masqu
 
 Le premier Firefox rejoint la gauche du terminal principal si les deux sont les seuls voisins horizontaux de cet espace. Le marqueur du terminal empêche de rejouer le placement. **Config → Windows** regroupe les gestes, le placement, le pavage et les raccourcis. Les réglages de clavier restent modifiables dans **Shortcuts**. Un déplacement normal sans Super appartient à l’application.
 
-- Cliquer sur un logo rappelle la dernière fenêtre connue, y compris sur un autre bureau. Une entrée XDG invisible ne devient pas une commande du lanceur. Pour une identité inconnue, choisir explicitement une entrée installée.
+- Sans trait, l’application est fermée. Un clic sur une épingle lance l’application. Un second clic rapproché est ignoré pendant le démarrage, au plus cinq secondes. Un petit trait marque une application ouverte et le trait long signale le focus. Une application sans fenêtre dans la zone de notification ne suffit pas à créer une tâche.
+- Une seule fenêtre revient au premier plan sur son bureau. Si elle est déjà active, le clic conserve le focus. Le scratchpad de Sway a transformé une fenêtre pavée en flottant lors des essais. Cette barre laisse donc `Super+t` et les fenêtres déjà masquées tranquilles.
+- Plusieurs fenêtres ouvrent un choix. Le survol affiche les mêmes cartes sans saisir le clavier. Waybar ne demande pas le focus clavier à Sway, d’où le sélecteur `Super+Maj+d`. La croix vise une seule fenêtre. Une carte périmée devient inactive. Sur les longues listes, défiler horizontalement ou utiliser le sélecteur clavier.
+- Les cartes utilisent le titre, le bureau et la géométrie des fenêtres. Aucune capture d’écran ni copie du contenu. **Snap group** rappelle les voisins directs d’une division horizontale ou verticale encore intacte. Aucune reconstruction si le groupe a changé. Les flottants, onglets et groupes imbriqués ne sont pas fusionnés.
+- Le bord droit visite un espace libre sur la sortie courante. Le retour reste disponible tant qu’on reste sur cet espace et que le service de bureau garde sa mémoire. Si la fenêtre a été fermée, le retour cherche une autre fenêtre du bureau d’origine.
+- Une entrée XDG invisible ne devient pas une commande du lanceur. Pour une identité inconnue, choisir explicitement une entrée installée.
 - **Close window** demande une fermeture normale au conteneur choisi. Avec plusieurs fenêtres, vérifier le titre et le bureau. Une application peut refuser ou rester en arrière-plan.
 - **End task** peut faire perdre des modifications. Après confirmation, seules les fenêtres Wayland identifiées et les processus de l’utilisateur vérifiés sont concernés. L’action utilise des descripteurs de processus Linux. Une fenêtre partagée, un processus protégé ou une identité XWayland incertaine peut rendre cette action indisponible. **Force end** exige une deuxième confirmation. Aucun signal collectif.
 - Les épingles et associations sont enregistrées immédiatement sous `$XDG_STATE_HOME/framework/taskbar.json` (par défaut `~/.local/state/framework/taskbar.json`). Ce fichier privé contient les identifiants, sans historique des titres. Un retour à une ancienne génération laisse ces préférences locales intactes.
-- Le badge Discord dépend d’une émission locale compatible de `com.canonical.Unity.LauncherEntry.Update` pour `application://discord.desktop`, avec propriétaire du bus identifié. Le nombre suit le compteur visible de l’émetteur, plafonné visuellement à `9+`. Le point indique une demande d’attention. Aucun accès aux messages, aucun total calculé depuis les notifications. Sans signal attribuable à une fenêtre Discord native, aucun badge.
+- Le badge Discord dépend d’une émission locale compatible de `com.canonical.Unity.LauncherEntry.Update` pour `application://discord.desktop`, avec propriétaire du bus identifié. Le nombre suit le compteur visible de l’émetteur, plafonné visuellement à `9+`. Un point seul signale une urgence déclarée par Sway ou une demande d’attention. Aucun accès aux messages, aucun total calculé depuis les notifications. Sans signal attribuable à une fenêtre Discord native, aucun compteur Discord.
 
 ## Accès de secours
 
