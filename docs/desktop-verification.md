@@ -26,7 +26,7 @@ Les treize vues du fichier HTML de référence ont été exercées hors ligne so
 
 ## Mesures et portée
 
-Les deux laboratoires utilisent un compte jetable, Sway sur sorties virtuelles, un bus de session, des paquets du système construit et un noyau dans QEMU TCG sans réseau. Les services utiles sont démarrés explicitement dans un démarrage minimal. Pas de test du gestionnaire de connexion, du démarrage UEFI ou de la session systemd complète dans cette campagne. Les délais sous émulation logicielle et partage du store en 9p ne prédisent pas ceux du Framework.
+Les laboratoires utilisent un compte jetable, Sway sur sorties virtuelles, un bus de session, des paquets du système construit et un noyau dans QEMU TCG sans réseau. Les services utiles sont démarrés explicitement dans un démarrage minimal. Pas de test du gestionnaire de connexion, du démarrage UEFI ou de la session systemd complète dans cette campagne. Les délais sous émulation logicielle et partage du store en 9p ne prédisent pas ceux du Framework.
 
 - Sur la première version de travail à 1440 × 900, le menu de mpv lancé hors de la barre passe de **Pin to taskbar** à **Unpin from taskbar**. Échap dans **End task** laisse deux processus de test vivants. Après confirmation, seul le PID indiqué disparaît. L’autre reste actif. La proposition de forçage est apparue pendant une sortie lente. Aucun forçage validé. La version suivante attend trois secondes et invalide le menu si la cible disparaît.
 - Dans **Appearance**, les clics sur les préréglages et la saisie de `#235E8D` au clavier ont produit un aperçu Custom. Un clic sur le logo, puis le rappel de Config, retrouve le même brouillon. La capture montre l’aperçu local. Elle ne démontre pas une activation des couleurs sur tout le poste.
@@ -38,16 +38,24 @@ Les deux laboratoires utilisent un compte jetable, Sway sur sorties virtuelles, 
 
 - Troisième session, sortie de 1024 × 768 et barre de 54 px. Le lanceur mesure 680 × 632, les commandes basses sont visibles et **More apps** remplace les épingles excédentaires. La première capture le montre encore centré verticalement. Le placement s’effectue après le premier événement Sway et peut être tardif sous charge. L’absence de batterie ne produit pas de pourcentage fictif.
 - Le test d’intégration `tests/desktop-panels.py` a réussi dans cette session avec le Python et les dépendances GI du lanceur Nix. Les événements réels confirment la fermeture de Settings avant l’ouverture du lanceur et le dernier appui referme ce dernier. La rafale est transmise par Gio sur une seule sortie. La série de dix commandes shell synchrones sur deux sorties n’a pas été validée.
-- La fenêtre principale Kitty occupe 1024 × 714. Le terminal flottant est centré en (72, 64), de taille 880 × 585. Un changement de focus fait passer le même conteneur 9 de actif à inactif. Sous forte charge, un appel IPC après le lancement de Kitty a expiré. Le nouveau test a d’abord échoué en reproduisant ce cas, puis a réussi en conservant le verrou pendant une nouvelle tentative. La vérification avant lancement reste obligatoire. La correction est postérieure aux captures.
+- La fenêtre principale Kitty occupe 1024 × 714. Le terminal flottant est centré en (72, 64), de taille 880 × 585. Un changement de focus fait passer le même conteneur 9 d’actif à inactif. Sous forte charge, un appel IPC après le lancement de Kitty a expiré. Le nouveau test a d’abord échoué en reproduisant ce cas, puis a réussi en conservant le verrou pendant une nouvelle tentative. La vérification avant lancement reste obligatoire. La correction est postérieure aux captures.
+
+- Quatrième session, profil final sans IDE. Sway utilise une sortie 1440 × 960 à 125 % (1152 × 768 logiques) et une sortie 900 × 740. Waybar annonce une barre de 54 px sur chacune. Le panneau **Quick settings** s’ouvre sur la seconde sortie, à 14 px de son bord droit et à 12 px au-dessus de la barre. Après Échap et la désactivation de cette sortie par IPC, la génération de la barre et son rechargement ont été déclenchés dans le laboratoire. La barre restante reprend la largeur de 1152 px. Ce test ne valide pas le déclenchement automatique par systemd lors d’un débranchement physique.
+- Deux fenêtres de test mpv passent du pavage à la disposition libre. Le clavier virtuel envoie `Super+Maj+Espace` pour détacher la seconde. L’IPC règle les géométries et inverse le focus entre les deux fenêtres flottantes sans modifier leurs coordonnées. La première est réintégrée par IPC, la seconde avec le même raccourci. Chacune retrouve ses 576 × 714 px. Le geste de glissement physique reste à vérifier.
+- Une fois les lecteurs répartis entre les bureaux 1 et 3, l’action Gio ouvre le menu contextuel. Fin et Entrée ouvrent **Close one window**. Un clic virtuel sur le lecteur du bureau 1 ferme seulement le conteneur 7. Le conteneur 8 reste sur le bureau 3 avec son image. Il passe ensuite en plein écran sans barre et en ressort par IPC.
+
+- Sur le bureau 2 vide, `Super+T` lance Kitty. Le conteneur 14 apparaît d’abord à 644 × 404 en cours d’initialisation puis atteint 990 × 585 en (81, 64), centré dans les 1152 × 714 px disponibles. La première image sous émulation ne suffit donc pas pour mesurer la taille finale.
+
 ### Construction Nix
 
 Le laboratoire utilise une description matérielle temporaire, la sélection de paquets du dépôt et le canal épinglé. `nix-instantiate '<nixpkgs/nixos>' -A system` et la simulation de réalisation Nix ont réussi pour les préférences standard. Les trois archives manquantes de GoLand, PyCharm et RustRover représentent à elles seules 4,17 Go avant extraction et construction pour environ 5,7 Gio disponibles. Le profil complet n’a pas été réalisé.
 
 | Système | Taille avant V4 en octets | Taille V4 en octets |
 |---|---:|---:|
-| Sans les quatre IDE JetBrains | 14 083 029 016 | 14 083 121 264 |
+| Sans les quatre IDE JetBrains | 14 083 029 016 | 14 083 121 480 |
+| Avec WebStorm et IdeaVim | 17 831 369 912 | 17 831 462 384 |
 
-La différence est de 92 248 octets, soit environ 90 Kio. Les tailles de référence proviennent de la campagne archivée ci-dessous. La copie de construction désactive les quatre IDE dans les préférences de test. La commande de réalisation est `nix-store --realise -j1`, sans activation. Aucun changement de canal ni de préférences versionnées.
+Les différences sont respectivement de 92 464 et 92 472 octets, soit environ 90 Kio. Les tailles de référence proviennent de la campagne archivée ci-dessous. La première copie de construction désactive les quatre IDE dans les préférences de test. La seconde réactive uniquement WebStorm. Après des interruptions pour manque de mémoire, les deux variantes ont été réalisées séparément en limitant la mémoire du ramasse-miettes de l’évaluateur Nix. La commande de réalisation est `nix-store --realise -j1`, sans activation. Aucun changement de canal ni de préférences versionnées.
 
 
 ## Limites de la campagne
