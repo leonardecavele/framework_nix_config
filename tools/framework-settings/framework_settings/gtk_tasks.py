@@ -1,0 +1,397 @@
+"""Bridge GTK4, the installed desktop catalogue, Sway and Waybar's GTK3 group."""
+
+import asyncio
+from pathlib import Path
+
+from . import session, workspace
+from .applications import Catalog, DiscordCounter, Scope, Tasks, process
+from .gtk_window import Gdk, Gio, GLib, Gtk, Window, box, button, icon, label, scroll
+from .local import Local
+
+FORMAT = "a(sssss)"
+
+
+def logo(catalog, key, size=27):
+    image = Gtk.Image.new_from_gicon(Gio.Icon.new_for_string(catalog.image(key)))
+    image.set_pixel_size(size)
+    return image
+
+
+def secondary(widget, action):
+    click = Gtk.GestureClick(button=3)
+    click.connect("pressed", lambda *_: action())
+    widget.add_controller(click)
+    keys = Gtk.EventControllerKey()
+    keys.connect(
+        "key-pressed",
+        lambda _, key, code, state: (
+            (action() or True)
+            if key == Gdk.KEY_Menu
+            or (key == Gdk.KEY_F10 and state & Gdk.ModifierType.SHIFT_MASK)
+            else False
+        ),
+    )
+    widget.add_controller(keys)
+
+
+class Taskbar:
+    pending = 0
+
+    def __init__(self, desktop, app):
+        self.desktop = desktop
+        self.counter = DiscordCounter()
+        self.catalog = Catalog(Gio.AppInfo.get_all())
+        self.tasks = Tasks(self.catalog, Local("taskbar"))
+        self.monitor = Gio.AppInfoMonitor.get()
+        self.monitor.connect("changed", self.refresh)
+        self.action = Gio.SimpleAction.new_stateful(
+            "tasks", None, GLib.Variant(FORMAT, [])
+        )
+        self.action.set_enabled(False)
+        bar = Gio.SimpleAction.new("bar", GLib.VariantType.new("(sssi)"))
+        bar.connect("activate", self.clicked)
+        app.add_action(bar)
+        app.add_action(self.action)
+        bus = app.get_dbus_connection()
+        if bus:
+            bus.signal_subscribe(
+                None,
+                "com.canonical.Unity.LauncherEntry",
+                "Update",
+                None,
+                None,
+                0,
+                self.unread,
+            )
+            bus.signal_subscribe(
+                "org.freedesktop.DBus",
+                "org.freedesktop.DBus",
+                "NameOwnerChanged",
+                "/org/freedesktop/DBus",
+                None,
+                0,
+                self.lost,
+            )
+        self.update()
+
+    def refresh(self, *_):
+        self.catalog = Catalog(Gio.AppInfo.get_all())
+        self.tasks.catalog = self.catalog
+        self.update()
+
+    def changed(self, event):
+        if not self.pending and event.get("change") != "title":
+            self.pending = GLib.timeout_add(45, self.update)
+
+    def update(self):
+        self.pending = 0
+        try:
+            self.tasks.update(workspace.snapshot())
+        except RuntimeError:
+            self.tasks.update([])
+        if self.counter.pid and self.counter.pid not in self.discord_pids():
+            self.counter.lost(self.counter.owner)
+        self.publish()
+        view = self.desktop.visible
+        live = {item.target for item in self.tasks.windows}
+        if isinstance(view, Context) and any(
+            w.target not in live for w in view.windows
+        ):
+            if not view.busy:
+                view.finish()
+            elif view.modal:
+                view.modal.close()
+        return False
+
+    def discord_pids(self):
+        return {
+            win.pid
+            for win in self.tasks.groups.get("discord.desktop", [])
+            if win.native
+        }
+
+    def unread(self, bus, sender, path, iface, signal, payload):
+        if payload.get_type_string() != "(sa{sv})" or not self.discord_pids():
+            return
+        uri, props = payload.unpack()
+        if (
+            uri != "application://discord.desktop"
+            or not sender
+            or not sender.startswith(":")
+        ):
+            return
+        try:
+            pid = bus.call_sync(
+                "org.freedesktop.DBus",
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "GetConnectionUnixProcessID",
+                GLib.Variant("(s)", (sender,)),
+                None,
+                0,
+                350,
+                None,
+            ).unpack()[0]
+            if (
+                pid not in self.discord_pids()
+                or Path(process(pid)[1])
+                .name.lower()
+                .strip(".")
+                .removesuffix("-wrapped")
+                != "discord"
+            ):
+                return
+        except (GLib.Error, OSError, ValueError):
+            return
+        self.counter.update(sender, pid, props)
+        self.publish()
+
+    def lost(self, bus, sender, path, iface, signal, payload):
+        name, _old, new = payload.unpack()
+        if not new and self.counter.lost(name):
+            self.publish()
+
+    def publish(self):
+        field = ("!window", "", "", "float", "No active application")
+        for win in self.tasks.windows:
+            if (
+                win.active
+                and win.identity != workspace.PANEL
+                and not (self.desktop.visible and self.desktop.visible.busy)
+            ):
+                mode = "tile" if win.floating else "float"
+                keys = self.desktop.prefs.get("keybindings.sway.tile", [])
+                hint = mode.title() + " window  " + " / ".join(keys)
+                field = ("!window", str(win.id), win.output, mode, hint)
+        rows = [field, *self.tasks.rows(self.counter.badge)]
+        state = GLib.Variant(FORMAT, rows)
+        if not state.equal(self.action.get_state()):
+            self.action.set_state(state)
+
+    def change(self, key, action, identity=None):
+        self.tasks.change(key, action, identity)
+        self.publish()
+
+    def clicked(self, _, payload):
+        action, key, output, x = payload.unpack()
+        view = self.desktop.visible
+        if view and (view.busy or view.modal):
+            view.notice("Finish this operation first.")
+            (view.modal or view.win).present()
+            return
+        try:
+            if action == "mode":
+                target = next((w for w in self.tasks.windows if str(w.id) == key), None)
+                if target:
+                    workspace.toggle_mode(target, output)
+            elif action == "more":
+                self.desktop.dispatch(["more"], output, x)
+            elif key in self.tasks.groups:
+                if action == "context":
+                    self.desktop.dispatch(["context", key], output, x)
+                elif action == "open":
+                    self.open(key, output)
+        except (ValueError, RuntimeError, OSError, GLib.Error) as exc:
+            session.detached("notify-send", "Framework", str(exc))
+
+    def open(self, key, output=""):
+        if self.tasks.groups.get(key):
+            workspace.focus(self.tasks.recent(key))
+        else:
+            info = self.catalog.apps.get(key)
+            if not info:
+                raise ValueError("This application is no longer installed.")
+            if output:
+                workspace.workarea(output)
+            if key == "nvim.desktop":
+                session.detached("kitty", "--class", "framework-neovim", "nvim")
+            elif key in ("framework-settings.desktop", "framework-config.desktop"):
+                self.desktop.dispatch(
+                    ["settings" if key == "framework-settings.desktop" else "config"],
+                    output,
+                )
+                return
+            elif not info.launch(
+                [], Gdk.Display.get_default().get_app_launch_context()
+            ):
+                raise ValueError("Could not start " + self.catalog.title(key))
+        self.desktop.hide()
+
+
+class Context(Window):
+    def __init__(self, bar, key, h):
+        self.bar, self.target = bar, key
+        self.windows = list(bar.tasks.groups.get(key, []))
+        count = (4 if self.windows else 2) if key else len(bar.tasks.groups)
+        super().__init__("context", "Applications", 306, min(h - 22, 44 * count + 16))
+        items = box(vertical=True, gap=0, style="fly")
+        self.root.append(items if key else scroll(items))
+        self.rows = []
+
+        def row(title, image, fn):
+            b = button(title, fn, "nav", hint=title)
+            b.set_child(box(image, label(title, expand=True)))
+            items.append(b)
+            self.rows.append(b)
+            return b
+
+        for app in [key] if key else bar.tasks.groups:
+            b = row(
+                bar.catalog.title(app),
+                logo(bar.catalog, app, 21),
+                lambda k=app: self.open(k),
+            )
+            if not key:
+                if app == "discord.desktop" and bar.counter.badge:
+                    b.get_child().append(label(bar.counter.badge, "strong"))
+                secondary(
+                    b,
+                    lambda k=app: self.owner.dispatch(
+                        ["context", k], self.owner.output
+                    ),
+                )
+        if not key:
+            return
+        pinned = key in bar.tasks.pins
+        row(
+            "Unpin from taskbar" if pinned else "Pin to taskbar",
+            icon("PinOff" if pinned else "Pin"),
+            lambda: self.task(self.pin, self.complete),
+        )
+        if self.windows:
+            end = row(
+                "End task",
+                icon("Ban"),
+                lambda: self.task(self.terminate, self.complete),
+            )
+            try:
+                self.scope = Scope.inspect(self.windows, bar.tasks.windows)
+            except (OSError, ValueError) as exc:
+                end.set_sensitive(False)
+                end.set_tooltip_text(str(exc))
+            row(
+                "Close window",
+                icon("X"),
+                lambda: self.task(self.request_close, self.complete),
+            )
+
+    def key(self, _, key, code, state):
+        from .gtk_menu import move
+
+        return (not self.busy and move(self.rows, key)) or super().key(
+            _, key, code, state
+        )
+
+    def complete(self, result):
+        if result or (self.windows and self.target not in self.bar.tasks.groups):
+            self.finish()
+
+    def open(self, key):
+        try:
+            if key == self.target and self.windows:
+                workspace.focus(self.windows[0])
+                self.finish()
+                return
+            self.bar.open(key)
+        except (OSError, ValueError, RuntimeError, GLib.Error) as error:
+            message = str(error)
+            self.task(lambda: self.review("Application unavailable", message))
+
+    async def pin(self):
+        key = self.target
+        matching = None
+        if key.startswith("?"):
+            matching = key[1:]
+            key = await self.choose(
+                "Associate with an installed application",
+                {k: self.bar.catalog.title(k) for k in sorted(self.bar.catalog.apps)},
+            )
+            if not key:
+                return False
+        # All changes to the task list run on the GTK thread.
+        await self.dialog(lambda done: self.save_pin(done, key, matching))
+        return True
+
+    def save_pin(self, done, key, identity):
+        if identity:
+            workspace.resolve(self.windows[0], workspace.snapshot())
+        self.bar.change(
+            key,
+            "unpin" if key in self.bar.tasks.pins and not identity else "pin",
+            identity,
+        )
+        done(True)
+
+    async def request_close(self):
+        target = self.windows[0]
+        if len(self.windows) > 1:
+            selected = await self.choose(
+                "Close one window",
+                {
+                    str(w.id): f"{w.workspace} · {w.output}    {w.title}"
+                    for w in self.windows
+                },
+            )
+            if not selected:
+                return False
+            target = next(w for w in self.windows if str(w.id) == selected)
+        workspace.command(workspace.resolve(target, workspace.snapshot()), "kill")
+        return True
+
+    async def terminate(self):
+        text = f"{self.bar.catalog.title(self.target)} · {len(self.windows)} window(s)\nUnsaved work may be lost."
+        if await self.review("End task?", text, "End task") != "yes":
+            return False
+        if not await asyncio.to_thread(self.scope.send, self.windows):
+            if await self.review("Still running", text, "Force end") != "yes":
+                return False
+            await asyncio.to_thread(self.scope.send, self.windows, True)
+        return True
+
+
+def preferences(view):
+    bar = view.owner.bar
+
+    def change(key, action):
+        try:
+            bar.change(key, action)
+            view.draw()
+        except (ValueError, OSError) as exc:
+            view.notice(str(exc))
+
+    view.body.append(
+        label(
+            "Saved immediately for this account. Use All apps to add pins.",
+            "muted",
+            True,
+            True,
+        )
+    )
+    for key in bar.tasks.pins:
+        controls = box(
+            *(
+                button("", lambda k=key, a=action: change(k, a), "flat", img, hint)
+                for action, img, hint in [
+                    ("left", "ArrowLeft", "Move left"),
+                    ("right", "ArrowRight", "Move right"),
+                    ("unpin", "PinOff", "Unpin from taskbar"),
+                ]
+            )
+        )
+        controls.set_sensitive(not view.s.readonly)
+        view.body.append(
+            box(
+                logo(bar.catalog, key),
+                label(bar.catalog.title(key), expand=True),
+                controls,
+                style="card",
+            )
+        )
+    view.body.append(button("All apps", lambda: view.navigate("search")))
+    for key in ("appearance.bar", "appearance.barHeight"):
+        view.body.append(
+            button(
+                view.schema.fields[key]["title"] + "   ·   " + str(view.s.values[key]),
+                lambda k=key: view.change(k),
+            )
+        )

@@ -60,19 +60,7 @@ def windows(tree: dict[str, Any]):
 
 def toggle(args: list[str]) -> None:
     if args != ["floating"]:
-        if len(args) != 1 or args[0] not in (
-            "desktop",
-            "menu",
-            "search",
-            "quick",
-            "projects",
-            "settings",
-        ):
-            raise ValueError("Unknown desktop view")
-        from .desktop import open_window
-
-        open_window(False, ["--page", args[0]], None)
-        return
+        raise ValueError("Expected floating")
     identity = "framework-floating"
 
     def find():

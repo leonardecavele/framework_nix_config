@@ -7,6 +7,7 @@ import threading
 
 from . import audio, session
 from .controls import LINKS, PAGES, perform
+from .gtk_menu import power
 from .gtk_window import (
     GLib,
     Gtk,
@@ -105,7 +106,7 @@ class Settings(Window):
                 box(
                     top,
                     scroll(self.body),
-                    box(self.status, button("Power", self.power, "", "Power")),
+                    box(self.status, power(self)),
                     vertical=True,
                     gap=16,
                     style="panel",
@@ -170,6 +171,8 @@ class Settings(Window):
         self.body.append(self.bottom)
         if self.page in ("network", "bluetooth", "power", "display"):
             self.load()
+        if self.page == "power":
+            self.body.append(box(power(self), button("Log out", self.logout)))
         for key, title in ACTIONS.get(self.page, PAGES.get(self.page, {})).items():
             if key == "feishin" and not shutil.which("feishin"):
                 continue
@@ -283,33 +286,17 @@ class Settings(Window):
         if not self.readonly:
             self.task(change, lambda _: self.reload())
 
-    def power(self):
-        async def choose():
-            actions = {
-                "lock": "Lock screen",
-                "sleep": "Sleep options",
-                "reboot": "Restart",
-                "poweroff": "Power off",
-                "logout": "Log out",
-            }
-            key = await self.choose("Power", actions)
-            if key == "sleep":
-                await perform(self, key)
-            elif key == "lock":
-                session.run("systemctl", "--user", "start", "swaylock.service")
-            elif key and await self.review(
-                actions[key] + "?",
-                "Save your work. The current session will end.",
-                actions[key],
+    def logout(self):
+        async def run():
+            if (
+                await self.review("Log out?", "Save your work first.", "Log out")
+                == "yes"
             ):
-                if key == "logout":
-                    session.run("systemctl", "--user", "stop", "sway-session.target")
-                    session.run("swaymsg", "-q", "exit")
-                else:
-                    session.run("systemctl", key)
+                session.run("systemctl", "--user", "stop", "sway-session.target")
+                session.run("swaymsg", "-q", "exit")
 
         if not self.readonly:
-            self.task(choose)
+            self.task(run)
 
     def act(self, key):
         if key == "config":

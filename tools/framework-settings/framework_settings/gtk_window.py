@@ -225,6 +225,7 @@ class Window:
                 build(result.set_result)
             except (
                 RuntimeError,
+                OSError,
                 ValueError,
                 TypeError,
                 AttributeError,

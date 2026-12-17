@@ -1,6 +1,18 @@
 { pkgs, lib, ... }:
 let
   inherit (import ./preferences.nix { inherit lib; }) prefs catalog;
+  tasks = pkgs.stdenv.mkDerivation {
+    name = "framework-waybar-tasks";
+    dontUnpack = true;
+    nativeBuildInputs = [ pkgs.pkg-config ];
+    buildInputs = [ pkgs.gtk3 ];
+    buildPhase = ''
+      $CC -shared -fPIC -Wall -Werror -o tasks.so \
+        -I${pkgs.waybar.src}/resources/custom_modules/cffi_example \
+        ${../config/waybar/tasks.c} $(pkg-config --cflags --libs gtk+-3.0)
+    '';
+    installPhase = "install -Dm755 tasks.so $out/lib/tasks.so";
+  };
   source = lib.cleanSourceWith {
     src = ../tools/framework-settings;
     filter =
@@ -175,6 +187,7 @@ in
   environment.etc = {
     "framework/palette.json".source = "${generated}/palette.json";
     "framework/icons".source = "${generated}/icons";
+    "framework/tasks.so" = lib.mkIf prefs."appearance.bar" { source = "${tasks}/lib/tasks.so"; };
     "framework/waybar".source = "${generated}/waybar";
     "framework/kitty/floating.conf".source = "${generated}/kitty/floating.conf";
     "framework/ideavimrc".source = "${generated}/ideavimrc";

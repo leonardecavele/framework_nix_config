@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import Any
 
 from . import session, workspace
-from .cli import parse
-from .desktop import TRANSIENT
 from .gtk_window import Gdk, GLib, Gtk, Window, later
 from .local import active
 from .palette import current, tokens
 from .render import expand
+
+TRANSIENT = {"menu", "projects", "search", "quick", "context", "more"}
 
 
 class Desktop:
@@ -24,7 +24,8 @@ class Desktop:
     mode = ""
     pending = 0
 
-    def __init__(self, app):
+    def __init__(self, app, parse):
+        self.parse = parse
         self.loop = GLib.MainLoop()
         self.prefs = active()
         self.configs = {}
@@ -34,18 +35,26 @@ class Desktop:
             raise SystemExit("Display unavailable. Use --tui.")
         self.style = Gtk.CssProvider()
         self.css = Path(__file__).with_name("desktop.css").read_text()
+        self.running_colors = current()
+        self.last_colors = None
         self.paint()
         Gtk.StyleContext.add_provider_for_display(
             display, self.style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
         Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
+        from .gtk_tasks import Taskbar
+
+        self.bar = Taskbar(self, app)
         if os.getenv("SWAYSOCK"):
             threading.Thread(target=self.listen, daemon=True).start()
 
     def paint(self, colors=None):
-        self.style.load_from_string(
-            expand(self.css, None, tokens(colors or current(), self.prefs))
-        )
+        selected = colors or self.running_colors
+        if selected != self.last_colors:
+            self.style.load_from_string(
+                expand(self.css, None, tokens(selected, self.prefs))
+            )
+            self.last_colors = selected
 
     def listen(self):
         # One subscription, no idle polling. The compositor closes it at logout.
@@ -91,35 +100,34 @@ class Desktop:
             and event.get("change") == "new"
             and node.get("pid") == os.getpid()
         ):
-            area, role, center = self.placement
-            self.placement = None
-            try:
-                workspace.anchor(
-                    workspace.Client(
-                        node["id"],
-                        node["pid"],
-                        node.get("app_id"),
-                        "",
-                        self.output,
-                        "",
-                        True,
-                        True,
-                        False,
-                        node["rect"],
-                    ),
-                    area,
-                    role,
-                    center,
-                )
-            except RuntimeError as error:
-                if self.visible:
-                    self.visible.notice(str(error))
+            # Sway announces a zero-sized container before committing its layout.
+            GLib.timeout_add(35, self.anchor, self.visible, node["id"])
         if self.bar:
             self.bar.changed(event)
         if "current" in event and event.get("change") == "focus" and self.visible:
             self.visible.dismiss_child()
             if self.mode in TRANSIENT and not self.visible.busy and not self.placement:
                 self.visible.finish()
+
+    def anchor(self, view, identifier):
+        if view is not self.visible or not self.placement:
+            return False
+        area, role, center = self.placement
+        try:
+            panel = next(
+                (
+                    w
+                    for w in workspace.snapshot()
+                    if w.id == identifier and w.output == self.output
+                ),
+                None,
+            )
+            if panel and panel.active and panel.rect["width"] > 0:
+                workspace.anchor(panel, area, role, center)
+                self.placement = None
+        except RuntimeError as error:
+            view.notice(str(error))
+        return False
 
     def blur(self, view):
         if self.visible is view and not view.win.is_active() and not view.busy:
@@ -155,6 +163,8 @@ class Desktop:
 
     def visit(self, page, config=False, readonly=False):
         args = ["config", "--section", page] if config else [page]
+        if config and page == "overview":
+            args = ["config"]
         if readonly:
             args.append("--read-only")
         self.dispatch(args)
@@ -164,7 +174,7 @@ class Desktop:
             return
         if self.pending:
             GLib.source_remove(self.pending)
-        self.pending = GLib.idle_add(self.present, args, output, center)
+        self.pending = GLib.timeout_add(25, self.present, args, output, center)
 
     def present(self, args, output, center):
         self.pending = 0
@@ -182,6 +192,7 @@ class Desktop:
             self.hide()
             return
         self.hide()
+        Gdk.Display.get_default().flush()
         try:
             self.output, area = workspace.workarea(output)
         except (RuntimeError, ValueError, StopIteration):
@@ -214,21 +225,27 @@ class Desktop:
         if name == "config":
             from .gtk_config import Config
 
-            key, section, app, embedded = parse(options)
+            key, section, app, embedded = self.parse(options, graphical=True)
             context = (key.repo, key.readonly, embedded)
             config = self.configs.get(context)
             if config is None:
-                config = Config(key, section, app, embedded, w, h)
+                config = Config(key, section, app, embedded, w, h, self)
                 self.configs[context] = config
             elif "--section" in options:
                 config.app_filter = app
                 config.go(section)
+            width, height = config.win.get_default_size()
+            config.win.set_default_size(min(width, w - 32), min(height, h - 30))
             return config
         readonly = "--read-only" in options
         if name in ("menu", "search", "projects"):
             from .gtk_projects import Projects
 
-            return Projects(readonly, w, h)
+            return Projects(readonly, w, h, self.bar, name)
+        if name in ("context", "more"):
+            from .gtk_tasks import Context
+
+            return Context(self.bar, options[0] if options else "", h)
         from .gtk_settings import Settings
 
         return Settings("home" if name == "settings" else name, readonly, area)

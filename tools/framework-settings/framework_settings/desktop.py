@@ -7,7 +7,6 @@ import sys
 from .controls import PAGES
 
 BUS = "org.framework.Desktop"
-TRANSIENT = {"menu", "projects", "search", "quick", "context", "more"}
 PAGES_GUI = (
     *PAGES,
     "desktop",
@@ -57,7 +56,7 @@ def open_window(config: bool, argv: list[str], parse):
 
     from .gtk_desktop import Desktop
 
-    desktop = Desktop(app)
+    desktop = Desktop(app, parse)
     show.connect("activate", lambda _, payload: desktop.dispatch(payload.unpack()))
     desktop.dispatch(args)
     desktop.loop.run()

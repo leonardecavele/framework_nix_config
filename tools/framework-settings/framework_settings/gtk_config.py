@@ -16,6 +16,7 @@ ICONS = {
     "general": "Globe",
     "appearance": "Palette",
     "desktop": "Monitor",
+    "taskbar": "Grid2x2",
     "terminal": "SquareTerminal",
     "keybindings": "Keyboard",
     "neovim": "Braces",
@@ -28,7 +29,11 @@ ICONS = {
 
 
 class Config(Window):
-    def __init__(self, s, section, app, embedded, w, h):
+    editing_colors = False
+
+    def __init__(self, s, section, app, embedded, w, h, owner):
+        self.owner = owner
+        self.readonly = s.readonly
         super().__init__(
             "config", "Framework Config", min(1160, w - 32), min(768, h - 30)
         )
@@ -118,7 +123,7 @@ class Config(Window):
         return super().key(_, key, code, state)
 
     def deploy(self, action):
-        if not self.s.readonly:
+        if not self.s.readonly and self.apply.get_sensitive():
             self.task(lambda: self.deployment.operation(action), self.updated)
 
     def drop(self):
@@ -133,6 +138,23 @@ class Config(Window):
                 self.s.edit(diff)
 
         self.task(confirm, self.updated)
+
+    def go(self, page):
+        self.editing_colors = False
+        super().go(page)
+
+    def show(self):
+        if self.page == "taskbar":
+            self.draw()
+        from .gtk_colors import preview
+
+        preview(self)
+        super().show()
+
+    def edit_colors(self):
+        self.editing_colors = True
+        self.draw()
+        self.frame.get_vadjustment().set_value(0)
 
     def updated(self, value=None):
         self.issues = self.schema.issues(self.s.values)
@@ -173,9 +195,34 @@ class Config(Window):
                     button(register.name(k), lambda key=k: self.go(key), "choice")
                 )
             return
+        if not query and section == "taskbar":
+            from .gtk_tasks import preferences
+
+            preferences(self)
+            return
+        if not query and section == "desktop":
+            self.body.append(
+                button(
+                    "Window shortcuts",
+                    lambda: self.go("keybindings"),
+                    "choice",
+                    "Keyboard",
+                )
+            )
         if not query and section == "appearance":
+            from . import gtk_colors
+
+            if self.editing_colors:
+                gtk_colors.editor(self)
+                return
+            gtk_colors.preview(self)
             self.hero()
-            keys = list(palette.VISUAL) + ["appearance.lock"]
+            keys = [
+                k
+                for k in palette.VISUAL
+                if k not in ("appearance.paper", "appearance.wallpaper")
+                and k not in {"appearance." + r for r in palette.ROLES}
+            ] + ["appearance.lock"]
         else:
             keys = self.schema.select(
                 s.values,
@@ -268,9 +315,9 @@ class Config(Window):
             )
             self.body.append(
                 button(
-                    "Use Mars Express defaults",
+                    "Preview desktop defaults",
                     lambda: self.replace(
-                        "Use Mars Express defaults?",
+                        "Preview desktop defaults?",
                         palette.visual_defaults(self.schema.defaults, s.values),
                     ),
                 )
@@ -279,7 +326,7 @@ class Config(Window):
     def hero(self):
         values = self.s.values
         swatches = box(gap=7)
-        for style in ("surface", "sage", "selection", "accent", "ink", "clay"):
+        for style in ("accent", "surface", "ink"):
             color = box(style="swatch")
             color.add_css_class(style)
             swatches.append(color)
@@ -289,8 +336,8 @@ class Config(Window):
             else values["appearance.paper"].title()
         )
         header = box(
-            label(name, "strong", True),
-            label("Light palette", "muted", True),
+            label("Interface colors", "strong", True),
+            label(name, "muted", True),
             swatches,
             vertical=True,
             gap=5,
@@ -314,9 +361,18 @@ class Config(Window):
             box(
                 image,
                 header,
-                button("Preview", lambda: self.change("appearance.wallpaper")),
+                button("Edit colors", self.edit_colors),
                 style="card",
                 gap=16,
+            )
+        )
+
+        self.body.append(
+            button(
+                "Desktop wallpaper   ·   " + wallpaper,
+                lambda: self.change("appearance.wallpaper"),
+                "choice",
+                "Palette",
             )
         )
 

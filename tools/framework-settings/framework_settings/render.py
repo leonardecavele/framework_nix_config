@@ -69,41 +69,6 @@ fi""")
     return "\n".join(clear + add) + "\n"
 
 
-def bar(text: str, prefs: Values) -> str:
-    config = json.loads(text)
-    shortcuts = {
-        "terminal": (
-            "Kitty",
-            "kitty|framework-main|framework-floating",
-            "swaymsg -q '[app_id=\"^framework-main$\"] focus' || kitty",
-        ),
-        "browser": (
-            "Firefox",
-            "firefox",
-            "swaymsg -q '[app_id=\"^firefox$\"] focus' || firefox",
-        ),
-        "projects": ("Projects", "framework-projects", "framework-window projects"),
-        "settings": ("Settings", "framework-settings", "framework-settings"),
-        "config": ("Config", "framework-config", "framework-config"),
-    }
-    if prefs["applications.feishin"]:
-        shortcuts["music"] = (
-            "Feishin",
-            "[Ff]eishin",
-            "swaymsg -q '[app_id=\"(?i)^feishin$\"] focus' || feishin --ozone-platform=wayland",
-        )
-    # Use the focused app id on each output. Never pass window titles to a shell.
-    for name, (label, pattern, command) in shortcuts.items():
-        config["sway/window#" + name] = {
-            "format": "{app_id}",
-            "all-outputs": True,
-            "rewrite": {f"^({pattern})$": "━━", f"^(?!({pattern})$).*": " "},
-            "tooltip-format": label,
-            "on-click": command,
-        }
-    return json.dumps(config, indent=2) + "\n"
-
-
 def generate(
     directory: Path, templates: Path, out: Path, local: dict[str, Path]
 ) -> None:
@@ -160,8 +125,10 @@ def generate(
         text = expand(path.read_text(), schema, values)
         if path.name in ("kitty.conf", "interactive.bash"):
             text += terminal_keys(schema, prefs, path.parent.name)
-        if path.name == "config.json":
-            text = bar(text, prefs)
+        if path.name == "Framework.svg":
+            dest.with_name("FrameworkActive.svg").write_text(
+                text.replace(colors["text"], colors["onAccent"])
+            )
         dest.write_text(text)
 
 

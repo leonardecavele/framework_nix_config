@@ -3,8 +3,8 @@ window { background: transparent; }
 .side, .content, .panel, .dialog { padding: 22px; background-color: rgba(@rgb.surface@, 0.94); }
 .side { background-color: rgba(@rgb.sidebar@, 0.92); padding: 18px 13px; border-right: 1px solid rgba(@rgb.textMuted@, 0.23); }
 .content { padding: 18px 24px; }
-.panel { background: rgba(@rgb.surface@, 0.95); border: 1px solid @color.line@; border-radius: 17px; }
-.dialog { border-radius: 16px; background-color: @color.surface@; border: 1px solid @color.line@; padding: 24px; }
+.panel { background: rgba(@rgb.surface@, 0.95); border: 1px solid @color.line@; border-radius: 7px; }
+.dialog { border-radius: 7px; background-color: @color.surface@; border: 1px solid @color.line@; padding: 24px; }
 .headline { font-size: 1.43em; font-weight: 720; letter-spacing: -0.5px; }
 .brand { font-size: 1.05em; font-weight: bold; margin: 11px 6px 21px; }
 .section { font-size: @small@px; font-weight: 700; color: @color.accent@; margin: 12px 0 3px; }
@@ -13,7 +13,7 @@ window { background: transparent; }
 .strong { font-weight: 630; }
 .error { color: @color.error@; font-weight: bold; }
 button, entry, passwordentry, searchentry, spinbutton {
-  background: @color.surfaceAlt@; border: 1px solid transparent; border-radius: 9px;
+  background: @color.surfaceAlt@; border: 1px solid transparent; border-radius: 4px;
   min-height: 28px; padding: 6px 12px; box-shadow: none; text-shadow: none;
 }
 entry, passwordentry, searchentry { background: @color.field@; border: 1px solid @color.line@; }
@@ -21,7 +21,7 @@ button { font-weight: 550; }
 button.nav { padding: 8px; }
 button.nav, button.flat { background-color: transparent; }
 button.flat { padding: 4px; }
-button.choice, .card { background: rgba(@rgb.field@, 0.61); padding: 12px 14px; border-radius: 10px; }
+button.choice, .card { background: rgba(@rgb.field@, 0.61); padding: 12px 14px; border-radius: 4px; }
 button.current, button.chosen { background: @color.selection@; box-shadow: inset 3px 0 @color.accent@; }
 button.current label { color: @color.accent@; font-weight: 720; }
 button:hover { background-color: @color.hover@; }
@@ -45,3 +45,21 @@ tooltip, popover contents { background: @color.field@; color: @color.text@; }
 .accent { background: @color.accent@; }
 .ink { background: @color.text@; }
 .clay { background: @color.clay@; }
+window.framework { background-color: transparent; }
+window.framework > box { border-radius: 7px; margin: 7px; box-shadow: 0 4px 11px -3px rgba(0,0,0,.24), 0 2px 5px -1px rgba(0,0,0,.16); }
+window.framework:backdrop > box { box-shadow: 0 2px 5px rgba(0,0,0,.10); }
+.side { border-radius: 7px 0 0 7px; }
+.content { border-radius: 0 7px 7px 0; }
+.panel { border-radius: 7px; background-color: rgba(@rgb.surface@,.92); box-shadow: inset 0 1px rgba(255,255,255,.55); }
+searchentry { border-radius: 5px; }
+button.current, button.chosen { box-shadow: inset 3px 0 @color.focus@; }
+button.current label, .section { color: @color.text@; }
+button.primary:hover label { color: @color.surface@; }
+.foot { padding-top: 12px; border-top: 1px solid rgba(@rgb.text@,.18); }
+.projects button.nav { padding: 6px 10px; }
+.fly { padding: 5px; background: rgba(@rgb.surface@,.94); border: 1px solid @color.line@; border-radius: 8px; }
+.fly button { padding: 4px 10px; min-height: 32px; }
+.fly label { font-size: 16px; }
+popover contents { padding: 0; background-color: transparent; border: 0; border-radius: 8px; box-shadow: 0 6px 15px -4px rgba(0,0,0,.25), 0 2px 4px rgba(0,0,0,.15); }
+window.tiled > box, window.fullscreen > box, window.maximized > box { margin: 0; box-shadow: none; }
+window.tiled .side, window.tiled .content, window.fullscreen .side, window.fullscreen .content, window.maximized .side, window.maximized .content { border-radius: 0; }

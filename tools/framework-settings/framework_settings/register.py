@@ -19,7 +19,7 @@ CATEGORIES = {
         "appearance.wallpaper",
     ),
     "terminal": ("Terminal", "Kitty, Zellij and Bash", "terminal.size"),
-    "desktop": ("Desktop", "Windows, notifications and idle lock", "desktop.lock"),
+    "desktop": ("Windows", "Windows, notifications and idle lock", "desktop.lock"),
     "neovim": ("Neovim", "Navigation, formatting and panels", "neovim.indent"),
     "general": (
         "General",
