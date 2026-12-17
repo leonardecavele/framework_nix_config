@@ -22,7 +22,7 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 
 ## Dès la première connexion
 
-[Bureau Mars Express](docs/desktop.md) · [Essais et limites](docs/desktop-verification.md)
+[Framework Desktop](docs/desktop.md) · [Essais et limites](docs/desktop-verification.md)
 
 Ouvrir **Framework Settings** avec `Super+i` pour la session, ou taper `framework-settings` pour toutes les pages du [guide quotidien](docs/daily.md). Utiliser `framework-config` pour les préférences reproductibles et `framework-config --read-only` pour les consulter. `F2` ouvre **Save & Apply** et explique l’effet des changements avant confirmation. `F3` propose notamment **Save only**. `F8` construit sans activation. Dans Neovim, `:Settings` ouvre les préférences et `:Settings keybindings` ses raccourcis. Pour consulter sans modifier, utiliser `:Settings!` ou `:Settings! keybindings`. Le [guide](docs/settings.md) décrit le déploiement, la publication Git et le secours depuis un TTY. Les exemples ci-dessous utilisent les valeurs par défaut.
 
@@ -32,7 +32,7 @@ Neovim reste l’éditeur initial. La configuration complète installe aussi PyC
 
 Le premier shell de la session de travail affiche un résumé Macchina. Dans un dépôt, l’invite ressemble à `0 leona@framework project (main) $ `. Utiliser `bat fichier` pour lire du code en couleur, `cat` pour la sortie ordinaire et `nvim` pour éditer. Aucun alias `vim` n’est créé.
 
-Utiliser `Super+p` pour ouvrir un projet, `Super+t` pour retrouver le terminal flottant et `Super+Maj+v` pour le presse-papiers. Depuis le shell du projet, lancer `nvim .`. `Alt+1` ouvre l’arbre, `Alt+6` les problèmes, `Alt+7` la structure et `Alt+9` Lazygit. `Espace oz` masque les outils. Voir le [guide des projets, tests et configurations de lancement](docs/development.md#travailler-dans-un-projet) et les [raccourcis](docs/shortcuts.md#panneaux-et-fichiers).
+Ouvrir le menu avec `Super+d`. Le clic droit sur une application permet de l’épingler. `Super+Maj+Espace` bascule entre pavage et flottant. Utiliser `Super+p` pour ouvrir un projet, `Super+t` pour retrouver le terminal flottant et `Super+Maj+v` pour le presse-papiers. Depuis le shell du projet, lancer `nvim .`. `Alt+1` ouvre l’arbre, `Alt+6` les problèmes, `Alt+7` la structure et `Alt+9` Lazygit. `Espace oz` masque les outils. Voir le [guide des projets, tests et configurations de lancement](docs/development.md#travailler-dans-un-projet) et les [raccourcis](docs/shortcuts.md#panneaux-et-fichiers).
 
 Dans Neovim, `Espace ?` cherche un raccourci et `Espace fa` une commande. [Codex](docs/development.md#codex-dans-neovim) est installé avec le système. Seule son utilisation nécessite une authentification personnelle.
 

@@ -34,6 +34,9 @@ Dans [framework_settings](../tools/framework-settings/framework_settings), les d
 | Composants | Responsabilité |
 |---|---|
 | `cli.py`, `desktop.py` | Choix explicite du mode et du contexte. GTK ne se charge que dans la branche graphique de la commande. |
+| `gtk_desktop.py`, `workspace.py` | Une application de session sur le bus utilisateur reçoit les demandes et garde les brouillons par contexte. Un abonnement Sway et des lectures de l’arbre réconcilient placement, focus et groupes. |
+| `applications.py`, `gtk_tasks.py`, `config/waybar/tasks.c` | Le catalogue XDG et les épingles sont séparés des fenêtres. L’action GIO `tasks` publie des instantanés sans titres. Le petit module GTK 3 de Waybar dessine les boutons et renvoie le geste, la sortie et la position à GTK 4. Il est compilé avec l’en-tête du Waybar épinglé. |
+| `gtk_menu.py`, `gtk_colors.py` | Menus enfants, disponibilité via `hardware.py` et aperçu local via `palette.py`. |
 | `gtk_window.py`, `gtk_settings.py`, `gtk_config.py`, `gtk_projects.py` | Boucle GLib, dialogues, navigation et vues. Les traitements longs rendent la main à GTK. `audio.py` utilise le serveur Pulse de PipeWire. La vue écoute les événements seulement pendant l’affichage du mixeur. |
 | `daily.py`, `controls.py`, `session.py` | Pages Textual, actions partagées et appels bornés aux commandes natives. Les vues adaptent les dialogues de `prompts.py`. |
 | `palette.py`, `render.py` | Rôles issus de `settings/palettes/`, paramètres du schéma et fichiers natifs générés. Le service utilisateur Waybar lit les sorties via `config/sway/bar.sh`. Le watcher Sway existant lui signale les changements. |

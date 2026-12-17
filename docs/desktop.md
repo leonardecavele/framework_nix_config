@@ -1,19 +1,34 @@
-# Bureau Mars Express
+# Framework Desktop
 
-À la connexion sur TTY1, Sway ouvre Kitty et la session Zellij `dev`. Le terminal occupe la zone de travail disponible, sans marge supplémentaire. La règle qui place Firefox à gauche reste en place. La barre du bas réserve 46 pixels logiques par défaut. Le plein écran reprend cet espace.
+## Essayer les gestes
 
-## Les entrées du bureau
+| Action | Accès |
+|---|---|
+| Menu | Logo Framework ou `Super+d`. Répéter pour fermer. **Search** accepte immédiatement un nom, des mots ou une partie de chemin. |
+| Projet | `Super+p` ouvre **Projects**. `F3` ajoute un dossier et `F4` choisit son éditeur. Les racines, exceptions et environnements de projet restent locaux. |
+| Naviguer | Flèches, Entrée, Tab, Maj+Tab et Échap. Clic droit, Menu ou Maj+F10 sur une application du lanceur pour modifier son épingle. |
+| Épingler | Clic droit sur une application ouverte dans la barre → **Pin to taskbar**. Un autre clic droit propose **Unpin from taskbar**. Réordonner dans le lanceur ou **Config → Taskbar**. |
+| Fenêtre | Bouton près des bureaux ou `Super+Maj+Espace` pour détacher et réintégrer. **Super + glisser gauche** déplace le flottant ou réorganise le pavage. **Super + glisser droit** redimensionne. |
+| Terminal | `Super+Entrée` ouvre Kitty directement. `Super+t` masque ou rappelle la même fenêtre dédiée. |
+| Réglages rapides | `Super+i` ou clic sur la zone système. Molette sur le volume par pas de 5 %, clic central pour couper ou rétablir. |
+| Session | **Power** dans le menu ou les contrôles rapides. Échap ferme d’abord le petit menu. Les options non disponibles expliquent le blocage au survol. |
+| Settings et Config | Roue dentée à droite ou boutons du menu. `F1` relie les réglages de session et la configuration du dépôt. |
 
-| Action | Accès | Portée |
-|---|---|---|
-| Ouvrir les réglages rapides | `Super+i` ou clic sur une icône système à droite | Sortie active, volume, radios, écran, alimentation selon le matériel |
-| Régler le volume | Molette sur le volume ou curseur du panneau | Par pas de 5 % dans la barre, limite à 100 %. Clic central pour couper ou rétablir le son |
-| Ouvrir Settings | Roue dentée, Wofi ou `framework-settings` | Session et appareils, même sans clone |
-| Ouvrir Config | Curseurs de la barre, Wofi ou `framework-config` | Préférences du clone. La page Appearance s’ouvre en premier |
-| Rappeler le terminal flottant | `Super+t` | Conserve le shell, le dossier et les processus. Répéter pour le masquer quand il a le focus |
-| Ouvrir un projet | `Super+p`, saisir un nom puis Entrée | `F3` ajoute un dossier. `F4` propose un éditeur pour cette fois ou pour ce projet |
+La barre réserve 54 pixels logiques par défaut. Un petit trait marque une application ouverte, un trait plus large la fenêtre active. Une épingle sans trait lance une nouvelle instance. Les bureaux actifs sont accessibles à gauche. Le champ se réduit sous 980 px, puis devient une loupe sous 700 px. **More apps** donne accès aux fenêtres et épingles excédentaires. Wofi reste disponible pour le presse-papiers.
 
-La barre indique la fenêtre au premier plan par un trait sous son raccourci. Les espaces utilisés sont à gauche. Sur une petite sortie, les raccourcis centraux se réduisent avant les commandes essentielles. Un périphérique absent peut faire disparaître son indicateur. `Échap` ferme le panneau rapide, tout comme une deuxième invocation ou le passage du focus à une autre fenêtre. Un clic sur le fond seul ne transfère pas toujours le focus sous Sway.
+Un seul panneau principal est visible sur l’ensemble des sorties. Config masqué garde son brouillon en mémoire. Les commandes `--repo` et `--read-only` conservent leurs contextes distincts. Un dialogue sensible doit être terminé ou annulé avant de changer de panneau. Les fenêtres ordinaires, le terminal flottant et les TUI restent indépendants.
+
+## Fenêtres et processus
+
+Le premier Firefox rejoint la gauche du terminal principal si les deux sont les seuls voisins horizontaux de cet espace. Le marqueur du terminal empêche de rejouer le placement. **Config → Windows** regroupe les gestes, le placement, le pavage et les raccourcis. Les réglages de clavier restent modifiables dans **Shortcuts**. Un déplacement normal sans Super appartient à l’application.
+
+- Cliquer sur un logo rappelle la dernière fenêtre connue, y compris sur un autre bureau. Une entrée XDG invisible ne devient pas une commande du lanceur. Pour une identité inconnue, choisir explicitement une entrée installée.
+- **Close window** demande une fermeture normale au conteneur choisi. Avec plusieurs fenêtres, vérifier le titre et le bureau. Une application peut refuser ou rester en arrière-plan.
+- **End task** peut faire perdre des modifications. Après confirmation, seules les fenêtres Wayland identifiées et les processus de l’utilisateur vérifiés sont concernés. L’action utilise des descripteurs de processus Linux. Une fenêtre partagée, un processus protégé ou une identité XWayland incertaine peut rendre cette action indisponible. **Force end** exige une deuxième confirmation. Aucun signal collectif.
+- Les épingles et associations sont enregistrées immédiatement sous `$XDG_STATE_HOME/framework/taskbar.json` (par défaut `~/.local/state/framework/taskbar.json`). Ce fichier privé contient les identifiants, sans historique des titres. Un retour à une ancienne génération laisse ces préférences locales intactes.
+- Le badge Discord dépend d’une émission locale compatible de `com.canonical.Unity.LauncherEntry.Update` pour `application://discord.desktop`, avec propriétaire du bus identifié. Le nombre suit le compteur visible de l’émetteur, plafonné visuellement à `9+`. Le point indique une demande d’attention. Aucun accès aux messages, aucun total calculé depuis les notifications. Sans signal attribuable à une fenêtre Discord native, aucun badge.
+
+## Accès de secours
 
 Les commandes sans option choisissent GTK 4 sous Wayland et Textual en console. Les appels historiques avec paramètres restent en mode texte. Pour choisir explicitement une interface, utiliser par exemple
 
@@ -30,10 +45,11 @@ framework-settings --tui
 
 Ouvrir **Config → Appearance**. Le préréglage Large correspond à Inter 13 pt, soit environ 17 pixels logiques. La taille Kitty est indépendante, 18 pt en Cascadia Mono. Le zoom de Kitty utilise `Ctrl+Maj+=`, `Ctrl+Maj+-`, puis `Ctrl+Maj+Retour arrière` pour revenir à la valeur de départ. Vérifier l’échelle avec `swaymsg -t get_outputs` avant de cumuler les zooms de VirtualBox, de Sway et du terminal.
 
-- Le fond principal ivoire a une opacité de 0,78. Le flottant sauge utilise 0,90 pour rester lisible sur une autre fenêtre. Régler à 0,84 pour mieux voir le décor sur un espace vide ou cocher **Dense floating background** pour garantir au moins 0,96. Seuls les fonds changent. La fenêtre mesure 86 % de la largeur et 82 % de la hauteur utile. Sway la recentre lors d’un changement de sortie.
+- Le fond principal gris perle a une opacité de 0,78. Le flottant gris utilise 0,88 pour rester lisible sur une autre fenêtre. Régler à 0,84 pour mieux voir le décor sur un espace vide ou cocher **Dense floating background** pour garantir au moins 0,96. Seuls les fonds changent. La fenêtre mesure 86 % de la largeur et 82 % de la hauteur utile. Le bureau limite les coordonnées hors écran après un retrait de sortie.
 - La densité est un choix fixe. Elle évite de surveiller les fenêtres ou d’ouvrir une commande distante Kitty. Masquer et rappeler le flottant conserve ses réglages et ses processus. Une nouvelle instance lit les nouvelles valeurs.
-- Le fond d’écran est indépendant de la [palette locale](../settings/palettes/mars-express.json). Modifier `accent` pour changer les rôles qui y font référence. Le générateur écrit les couleurs propres à chaque moteur. Les anciens choix `white` et `latte` restent disponibles. Atuin hérite des couleurs du terminal. Les couleurs explicites d’un programme tiers peuvent rester opaques.
-- **Use Mars Express defaults** présente les seuls écarts visuels avant de modifier le brouillon. Annuler laisse les choix intacts. La taille, l’opacité ou l’ancienne palette déjà enregistrées ne sont pas remplacées à la connexion.
+- **Edit colors** propose [Monochrome, Moss et Plum](../settings/palettes/interface.json). **Custom** accepte trois valeurs `#RRGGBB` et un sélecteur. L’aperçu reste dans Config. Corriger le contraste de Text et Surface avant d’appliquer. **Reset UI colors** rétablit uniquement les couleurs. **Discard** abandonne le brouillon après confirmation. Les anciens profils `mars-express`, `white` et `latte` restent disponibles.
+- Le fond Mars Express, les fichiers locaux et les logos restent en couleur. Les couleurs de diagnostic, de code et de terminal restent fonctionnelles. Les boutons et panneaux GTK du dépôt ont un filet et une ombre réduite en arrière-plan. Sway standard ne dessine ni ombres globales ni coins arrondis sur les fenêtres tierces. Le bureau ne filtre ni les images ni la sortie vidéo.
+- **Preview desktop defaults** présente les seuls écarts visuels avant de modifier le brouillon. Annuler laisse les choix intacts. La taille, l’opacité ou l’ancienne palette déjà enregistrées ne sont pas remplacées à la connexion.
 
 ## Enregistrer sans perdre une session
 
@@ -45,7 +61,7 @@ Un brouillon privé conservé à la fermeture est récupérable avec **F3 → Re
 
 ## JetBrains
 
-Le réglage **Config → Editors** active une initialisation par produit et par version. Les commandes des IDE, Wofi et le sélecteur de projets empruntent les mêmes lanceurs Nix. Fermer complètement WebStorm, puis le rouvrir depuis ces entrées. Le lanceur vérifie les métadonnées et le thème du produit installé, y compris pour un profil sombre existant. Il prépare **Islands Light**, le schéma **Light** et Cascadia Mono 18 pour le code et la console. L’option de détection automatique du thème est retirée du composant concerné. IdeaVim reste empaqueté avec chaque IDE autorisé. CLion reste soumis aux restrictions du dépôt.
+Le réglage **Config → Editors** active une initialisation par produit et par version. Les commandes des IDE, le lanceur et le sélecteur de projets empruntent les mêmes lanceurs Nix. Fermer complètement WebStorm, puis le rouvrir depuis ces entrées. Le lanceur vérifie les métadonnées et le thème du produit installé, y compris pour un profil sombre existant. Il prépare **Islands Light**, le schéma **Light** et Cascadia Mono 18 pour le code et la console. L’option de détection automatique du thème est retirée du composant concerné. IdeaVim reste empaqueté avec chaque IDE autorisé. CLion reste soumis aux restrictions du dépôt.
 
 La migration est ponctuelle. Un profil ouvert est différé et une version inconnue, un chemin personnalisé ou un format ambigu sont ignorés. Une modification ultérieure ou une synchronisation JetBrains peut changer le résultat. Fermer les IDE et choisir **Reapply light appearance** pour revoir la liste puis réappliquer les réglages vérifiés. Pour un profil non reconnu, utiliser **Settings → Appearance & Behavior → Appearance**, sélectionner un thème clair et désactiver la synchronisation avec le système. Contrôler ensuite **Editor → Color Scheme**, **Editor → Font** et **Editor → Color Scheme → Console Font**. Le zoom de l’interface et les préférences spécifiques au terminal intégré restent personnels.
 

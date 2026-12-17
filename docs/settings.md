@@ -46,7 +46,7 @@ Le [schéma](../settings/schema.json) définit les préférences et les actions 
 |---|---|
 | `overview` | Accueil, accès aux catégories et compte des modifications. |
 | `general` | Nom du poste, langue, clavier console et Sway, fuseau parmi les choix proposés. Vérifier la saisie du mot de passe avant de changer de disposition. |
-| `appearance` | Fond, verrouillage, palette, tailles, opacités, géométrie du flottant et barre. **Use Mars Express defaults** propose uniquement les écarts visuels. |
+| `appearance` | Fond, verrouillage, palette, tailles, opacités, géométrie du flottant et barre. **Preview desktop defaults** propose uniquement les écarts visuels. |
 | `bootloader` | Thème, délai, résolution, système par défaut, nombre de générations affichées, texte Minegrub et disposition Particle. |
 | `keybindings` | Sway, Kitty, Zellij, Bash/Readline et Neovim, y compris panneaux, LSP, débogage et Codex. [Édition et limites](shortcuts.md#framework-settings-et-framework-config). |
 | `neovim` | Transparence, numéros, guide, souris, indentation, annulation persistante, diagnostics et complétion initiaux, explorateur, indicateurs Git, dimensions des panneaux et aperçu de refactorisation. |

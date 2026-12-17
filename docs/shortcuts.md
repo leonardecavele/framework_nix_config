@@ -41,8 +41,11 @@ Le détecteur ne connaît pas les raccourcis de l’hôte VirtualBox, tous les a
 
 | Action | Touches |
 |---|---|
-| Ouvrir Kitty / Firefox / la recherche d'applications Wofi | `Super+Entrée` / `Super+b` / `Super+d` |
+| Ouvrir Kitty / Firefox / le menu Framework | `Super+Entrée` / `Super+b` / `Super+d` |
 | Chercher un projet / contrôles rapides | `Super+p` / `Super+i` |
+| Basculer entre pavage et flottant | `Super+Maj+Espace` ou bouton près des bureaux |
+| Déplacer ou redimensionner | `Super` et glisser avec le bouton gauche ou droit |
+| Épingler ou réordonner dans le lanceur | Clic droit, touche Menu ou `Maj+F10` |
 | Masquer ou reprendre le terminal flottant | `Super+t` |
 | Restaurer un élément du presse-papiers | `Super+Maj+v` |
 | Ouvrir Feishin ou rejoindre sa fenêtre | `Super+m` |
