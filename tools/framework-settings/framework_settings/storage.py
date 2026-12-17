@@ -191,7 +191,9 @@ class Session:
 
     def edit(self, updates: Values) -> None:
         self.writable()
-        result = self.values | updates
+        from .model import normalized
+
+        result = self.values | normalized(updates)
         for key, value in updates.items():
             self.schema.check(key, value)
         if result != self.saved:

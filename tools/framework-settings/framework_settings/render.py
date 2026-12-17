@@ -138,7 +138,7 @@ def generate(
         if prefs["appearance.wallpaper"] == "mars-express"
         else "custom"
     )
-    colors = palette.colors(directory, prefs["appearance.paper"])
+    colors = palette.colors(directory, prefs["appearance.paper"], prefs)
     (out / "palette.json").write_text(json.dumps(colors, sort_keys=True))
     values = (
         prefs

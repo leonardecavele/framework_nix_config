@@ -1,0 +1,17 @@
+{
+  "monochrome": {
+    "accent": "#292929",
+    "surface": "#F5F5F5",
+    "text": "#212121"
+  },
+  "moss": {
+    "accent": "#415F50",
+    "surface": "#F4F6F1",
+    "text": "#242C27"
+  },
+  "plum": {
+    "accent": "#72475E",
+    "surface": "#F7F4F6",
+    "text": "#33262D"
+  }
+}

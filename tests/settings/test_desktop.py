@@ -66,7 +66,7 @@ def test_accent_and_old_preferences(repo, tmp_path):
     s = Session(repo)
     diff = palette.visual_defaults(s.schema.defaults, s.values)
     assert diff == {
-        "appearance.paper": "mars-express",
+        "appearance.paper": "monochrome",
         "terminal.size": 18,
         "terminal.opacity": 0.78,
         "appearance.size": 13,

@@ -38,6 +38,16 @@ class Issue:
         return f"{self.level.upper()}  {self.key} · {self.message}"
 
 
+def normalized(values: Values) -> Values:
+    return {
+        k: v.upper()
+        if k in {"appearance.accent", "appearance.surface", "appearance.text"}
+        and isinstance(v, str)
+        else v
+        for k, v in values.items()
+    }
+
+
 def changes(old: Values, new: Values) -> Values:
     return {k: v for k, v in new.items() if old.get(k) != v}
 
@@ -83,7 +93,7 @@ class Schema:
         unknown = set(values) - self.fields.keys()
         if unknown:
             raise ValueError(f"Unknown settings: {', '.join(sorted(unknown))}")
-        result = self.defaults | values
+        result = self.defaults | normalized(values)
         for key in values:
             self.check(key, result[key])
         # An existing custom shortcut always wins over a newly introduced default.
@@ -171,6 +181,13 @@ class Schema:
                 issues.append(Issue(key, "error", str(exc)))
         if any(i.level == "error" for i in issues):
             return issues
+        if values.get("appearance.paper") == "custom":
+            from .palette import ROLES, derive
+
+            try:
+                derive(*(values["appearance." + role] for role in ROLES))
+            except ValueError as exc:
+                issues.append(Issue("appearance.text", "error", str(exc)))
         issues.extend(Issue(*args) for args in bindings.conflicts(self.fields, values))
         if values["desktop.batteryWarning"] <= values["desktop.batteryCritical"]:
             issues.append(

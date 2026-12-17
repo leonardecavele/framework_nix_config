@@ -1,3 +1,4 @@
+export FZF_DEFAULT_OPTS="--color=light,fg:@color.text@,bg:-1,fg+:@color.text@,bg+:@color.selection@,hl:@color.clay@,hl+:@color.clay@,info:@color.textMuted@,pointer:@color.accent@,prompt:@color.accent@,marker:@color.accent@,border:@color.line@"
 # Nix substitutes the store path when building the profile.
 # shellcheck disable=SC1091
 source @fzf@/share/fzf/key-bindings.bash
