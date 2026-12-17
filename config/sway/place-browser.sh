@@ -3,6 +3,6 @@ set -eu
 pair=$(swaymsg -rt get_tree | jq -r --argjson new "$1" '
   .. | objects | select(.layout? == "splith")
   | select([.nodes[]?.app_id] == ["framework-main", "firefox"])
-  | select(.nodes[1].id == $new and (.nodes[0].marks | index("_framework_paired") | not))
-  | "[con_id=\(.nodes[0].id)] mark --add _framework_paired; [con_id=\($new)] swap container with con_id \(.nodes[0].id)"')
+  | select(.nodes[1].id == $new and (.nodes[0].marks | any(startswith("_framework_paired_")) | not))
+  | "[con_id=\(.nodes[0].id)] mark --add _framework_paired_\(.nodes[0].id); [con_id=\($new)] swap container with con_id \(.nodes[0].id)"')
 if [ -n "$pair" ]; then swaymsg -q "$pair"; fi

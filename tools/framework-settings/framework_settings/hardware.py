@@ -241,3 +241,70 @@ async def handle(panel: Prompts, key: str, embedded: bool) -> None:
                     query, "fwupdmgr", "get-updates", "--no-unreported-check"
                 ),
             )
+
+
+def unavailable_power():
+    # Do not override inhibitors or guess missing logind capabilities.
+    manager = (
+        "busctl",
+        "call",
+        "org.freedesktop.login1",
+        "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager",
+    )
+    blocked = {}
+    if (
+        query(
+            "systemctl",
+            "--user",
+            "show",
+            "swaylock.service",
+            "-p",
+            "LoadState",
+            "--value",
+        )
+        != "loaded"
+    ):
+        blocked["lock"] = "Session lock unavailable"
+    inhibitors = query("busctl", "--json=short", *manager[1:], "ListInhibitors")
+
+    try:
+        held = {
+            what
+            for item in json.loads(inhibitors)["data"][0]
+            if item[3] == "block"
+            for what in item[0].split(":")
+        }
+    except (ValueError, TypeError, KeyError, IndexError):
+        held = {"sleep", "shutdown"}
+    for key, method in (
+        ("suspend", "Suspend"),
+        ("poweroff", "PowerOff"),
+        ("reboot", "Reboot"),
+    ):
+        if query(*manager, "Can" + method) != 's "yes"':
+            blocked[key] = "Unavailable or authorization required"
+    if "hibernate" not in sleep_info()[1]:
+        blocked["hibernate"] = (
+            "Check persistent swap, resume and permission in Power & battery."
+        )
+    for action in ("suspend", "hibernate", "poweroff", "reboot"):
+        if action in ("suspend", "hibernate") and (
+            "sleep" in held or "lock" in blocked
+        ):
+            blocked[action] = "Sleep inhibited or session lock unavailable"
+        if action in ("poweroff", "reboot") and "shutdown" in held:
+            blocked[action] = "Shutdown inhibited or session manager unavailable"
+    return blocked
+
+
+def power_action(key):
+    if (
+        key not in {"lock", "suspend", "hibernate", "poweroff", "reboot"}
+        or key in unavailable_power()
+    ):
+        raise ValueError("This action is no longer available.")
+    if key in ("lock", "suspend", "hibernate"):
+        run("systemctl", "--user", "start", "swaylock.service")
+    if key != "lock":
+        run("systemctl", "--check-inhibitors=yes", key, timeout=60)

@@ -24,6 +24,7 @@ class Client:
     floating: bool
     hidden: bool
     rect: Rect
+    native: bool = True
 
     @property
     def target(self):
@@ -55,6 +56,7 @@ def clients(tree: dict[str, Any]) -> list[Client]:
                         node.get("type") == "floating_con",
                         space["name"] == "__i3_scratch",
                         node["rect"],
+                        bool(node.get("app_id")) and node.get("shell") == "xdg_shell",
                     )
                 )
     return found
