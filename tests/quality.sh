@@ -31,8 +31,8 @@ luacheck config/nvim tests --std luajit --globals vim
 nixfmt --check "${nix_files[@]}"
 shfmt -d -i 2 -ci "${bash_files[@]}" "${sh_files[@]}"
 stylua --check --indent-type Spaces --indent-width 2 --column-width 110 config/nvim tests
-ruff check tools tests/settings tests/grub-resources.py
-ruff format --check tools tests/settings tests/grub-resources.py
+ruff check tools tests/settings tests/desktop-panels.py tests/grub-resources.py
+ruff format --check tools tests/settings tests/desktop-panels.py tests/grub-resources.py
 (cd tools/framework-settings && basedpyright --pythonpath "$(command -v python3)" --level error .)
 git diff --check
 echo "Quality checks passed"
