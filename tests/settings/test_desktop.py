@@ -1,11 +1,10 @@
 import json
-import os
 import shutil
 import sys
 from pathlib import Path
 
 import pytest
-from framework_settings import audio, cli, desktop, palette, render, session
+from framework_settings import audio, cli, desktop, palette, render
 from framework_settings.storage import Session
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -170,36 +169,13 @@ def test_mixer(monkeypatch):
         audio.set_device("sink-input", 1, "default")
 
 
-def test_quick_uses_its_own_workspace_after_mapping(monkeypatch):
-    commands = []
-    node = {
-        "id": 8,
-        "pid": os.getpid(),
-        "app_id": "framework-quick",
-        "rect": {"width": 485, "height": 465},
-    }
-    workspace = {
-        "type": "workspace",
-        "rect": {"width": 1440, "height": 854},
-        "floating_nodes": [node],
-    }
-    other = {
-        "type": "workspace",
-        "rect": {"width": 1024, "height": 722},
-        "floating_nodes": [dict(node, id=22, pid=0)],
-    }
-    answers = iter([None, {"nodes": [other]}, {"nodes": [other, workspace]}])
+def test_panel_position_and_output_resize():
+    from framework_settings.workspace import clamp, position
 
-    def run(*cmd):
-        if cmd[-1] == "get_tree":
-            value = next(answers)
-            if value is None:
-                raise RuntimeError("IPC interrupted")
-            return json.dumps(value)
-        commands.append(cmd)
-        return ""
-
-    monkeypatch.setattr(session, "run", run)
-    monkeypatch.setattr(session.time, "sleep", lambda _: None)
-    session.anchor_quick()
-    assert commands == [("swaymsg", "-q", "[con_id=8] move position 941 px 377 px")]
+    area = {"x": 1440, "y": 0, "width": 900, "height": 654}
+    assert position(area, {"width": 485, "height": 465}, "quick", 0) == (401, 177)
+    assert position(area, {"width": 300, "height": 178}, "context", 892) == (594, 468)
+    assert not clamp(area, {"x": 1500, "y": 42, "width": 680, "height": 300})
+    assert clamp(area, {"x": 1520, "y": 670, "width": 1000, "height": 300}).endswith(
+        "1440 px 354 px"
+    )

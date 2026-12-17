@@ -52,7 +52,6 @@ class Settings(Window):
     revision = 0
     writing = False
     generation = 0
-    ready = False
 
     def __init__(self, page, readonly, area):
         self.snapshot = {}
@@ -65,8 +64,6 @@ class Settings(Window):
                 "quick", "Quick settings", min(485, w - 24), min(465, h - 24)
             )
             self.page = page
-            self.win.connect("map", self.place)
-            self.win.connect("notify::is-active", self.focus)
             top = box(
                 label(self.title, "headline", True),
                 button(
@@ -125,43 +122,11 @@ class Settings(Window):
         if readonly:
             self.notice("Read only")
 
-    def place(self, *_):
-        # A Wayland output can map a window before a keyboard gains focus.
-        self.background(session.anchor_quick, lambda _: None)
-
-    def focus(self, *_):
-        if self.win.is_active():
-            self.ready = True
-        elif self.ready and not self.busy:
-            GLib.timeout_add(150, self.blur)
-
-    def blur(self):
-        if not self.busy and not self.win.is_active():
-            self.finish()
-        return False
-
     def open_settings(self, page):
-        session.detached(
-            "framework-settings",
-            "--gui",
-            "--page",
-            page,
-            *(["--read-only"] if self.readonly else []),
-        )
-        if self.quick:
-            self.finish()
+        self.navigate(page)
 
     def open_config(self):
-        section = LINKS.get(self.page, "desktop")
-        session.detached(
-            "framework-config",
-            "--gui",
-            "--section",
-            section,
-            *(["--read-only"] if self.readonly else []),
-        )
-        if self.quick:
-            self.finish()
+        self.navigate(LINKS.get(self.page, "desktop"), True)
 
     def key(self, _, key, code, state):
         from .gtk_window import Gdk

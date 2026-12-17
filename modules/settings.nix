@@ -59,7 +59,18 @@ let
       export FRAMEWORK_PALETTE=${generated}/palette.json
       export FRAMEWORK_ASKPASS=${pkgs.openssh-askpass}/libexec/gtk-ssh-askpass
       export GI_TYPELIB_PATH=${typelibs}
-      ${lib.optionalString (name == "framework-settings" || name == "framework-config") gtkEnvironment}
+      ${lib.optionalString (lib.elem name [
+        "framework-settings"
+        "framework-config"
+        "framework-window"
+      ]) gtkEnvironment}
+      ${lib.optionalString (name == "framework-window") ''
+        case "$1" in
+          menu|search|quick|projects|settings)
+            ${pkgs.glib.bin}/bin/gapplication action org.framework.Desktop show "['$1']" 2>/dev/null && exit 0
+            ;;
+        esac
+      ''}
       exec ${appPython}/bin/python -I ${source}/main.py ${args} "$@"
     '';
   desktop =

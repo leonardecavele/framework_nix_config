@@ -12,28 +12,28 @@ default_floating_border pixel @desktop.border@
 gaps inner @desktop.gaps@
 gaps outer @desktop.outer@
 default_orientation @desktop.split@
+floating_modifier @desktop.mouseModifier@ normal
+tiling_drag @tilingDrag@
 client.focused @color.accent@ @color.accent@ @color.onAccent@ @color.accent@ @color.accent@
 client.unfocused @color.line@ @color.line@ @color.text@ @color.line@ @color.line@
 
 @if:desktop.launch@exec kitty --class framework-main zellij attach --create dev
 exec sh /etc/framework/sway/watch-outputs.sh
-@if:desktop.placeBrowser@for_window [app_id="^firefox$" tiling] exec sh /etc/framework/sway/place-browser.sh
+exec framework-window desktop
 exec mako
 exec soteria
 bindsym @keybindings.sway.terminal@ exec kitty
 client.focused_inactive @color.line@ @color.sidebar@ @color.text@ @color.line@ @color.line@
 client.urgent @color.clay@ @color.clay@ @color.onAccent@ @color.clay@ @color.clay@
 for_window [app_id="^framework-floating$"] floating enable, border pixel 2, resize set width @terminal.floatWidth@ ppt height @terminal.floatHeight@ ppt, move position center
-for_window [app_id="^framework-projects$"] floating enable, border none, move position center
-for_window [app_id="^framework-quick$"] floating enable, border none
-for_window [app_id="^framework-(settings|config)$"] floating enable, border none, move position center
+for_window [app_id="^framework-panel$"] floating enable, border none, move position center
 bindsym --no-repeat @keybindings.sway.quick@ exec framework-window quick
 bindsym --no-repeat @keybindings.sway.floating@ exec framework-window floating
 bindsym --no-repeat @keybindings.sway.clipboard@ exec framework-clipboard pick
 bindsym --no-repeat @keybindings.sway.projects@ exec framework-window projects
 bindsym @keybindings.sway.browser@ exec firefox
 bindsym --no-repeat @keybindings.sway.player@ exec swaymsg -q '[app_id="(?i)^feishin$"] focus' || feishin --ozone-platform=wayland
-bindsym @keybindings.sway.launcher@ exec wofi --show drun
+bindsym --no-repeat @keybindings.sway.launcher@ exec framework-window menu
 bindsym @keybindings.sway.close@ kill
 bindsym @keybindings.sway.lock@ exec systemctl --user start swaylock.service
 bindsym @keybindings.sway.reload@ reload
@@ -53,6 +53,7 @@ bindsym @keybindings.sway.moveUp@ move up
 bindsym @keybindings.sway.moveRight@ move right
 bindsym @keybindings.sway.vertical@ splitv
 bindsym @keybindings.sway.horizontal@ splith
+bindsym @keybindings.sway.tile@ floating toggle
 bindsym @keybindings.sway.fullscreen@ fullscreen toggle
 bindsym @keybindings.sway.back@ workspace back_and_forth
 bindsym @keybindings.sway.outputLeft@ focus output left

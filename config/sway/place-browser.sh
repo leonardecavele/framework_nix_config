@@ -1,8 +1,8 @@
-# Only swap the original terminal and Firefox when they are horizontal siblings.
-swaymsg -r -t get_tree | jq -r '
+#Only the new Firefox may swap with its sole tiled sibling, once per terminal.
+set -eu
+pair=$(swaymsg -rt get_tree | jq -r --argjson new "$1" '
   .. | objects | select(.layout? == "splith")
   | select([.nodes[]?.app_id] == ["framework-main", "firefox"])
-  | "[con_id=\(.nodes[1].id)] swap container with con_id \(.nodes[0].id)"
-' | while IFS= read -r command; do
-  swaymsg "$command"
-done
+  | select(.nodes[1].id == $new and (.nodes[0].marks | index("_framework_paired") | not))
+  | "[con_id=\(.nodes[0].id)] mark --add _framework_paired; [con_id=\($new)] swap container with con_id \(.nodes[0].id)"')
+if [ -n "$pair" ]; then swaymsg -q "$pair"; fi

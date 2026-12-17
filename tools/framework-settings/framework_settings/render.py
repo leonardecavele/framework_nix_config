@@ -148,6 +148,7 @@ def generate(
             if prefs["appearance.lock"] == "solid"
             else "image=/etc/wallpapers/" + image,
             "ligatures": "never" if prefs["terminal.ligatures"] else "always",
+            "tilingDrag": "enable" if prefs["desktop.drag"] else "disable",
             "historyFile": 2 * prefs["terminal.history"],
         }
     )

@@ -58,43 +58,22 @@ def windows(tree: dict[str, Any]):
         yield from windows(node)
 
 
-def anchor_quick() -> None:
-    # An output reconfiguration can temporarily interrupt Sway IPC.
-    deadline = time.monotonic() + 8
-    while True:
-        try:
-            tree = json.loads(run("swaymsg", "-rt", "get_tree"))
-            for space in windows(tree):
-                if space.get("type") != "workspace":
-                    continue
-                for node in space.get("floating_nodes", []):
-                    if (
-                        node.get("pid") == os.getpid()
-                        and node.get("app_id") == "framework-quick"
-                    ):
-                        place_quick(space["rect"], node)
-                        return
-        except RuntimeError:
-            if time.monotonic() >= deadline:
-                raise
-        if time.monotonic() >= deadline:
-            raise RuntimeError("Quick settings could not be positioned on this output")
-        time.sleep(0.1)
-
-
-def place_quick(area: dict[str, int], node: dict[str, Any]) -> None:
-    # Sway uses logical workspace coordinates, excluding the bar.
-    panel = node["rect"]
-    x = max(0, area["width"] - panel["width"] - 14)
-    y = max(0, area["height"] - panel["height"] - 12)
-    run("swaymsg", "-q", f"[con_id={int(node['id'])}] move position {x} px {y} px")
-
-
 def toggle(args: list[str]) -> None:
-    if len(args) != 1 or args[0] not in ("quick", "floating", "projects"):
-        raise ValueError("Choose quick, projects or floating")
-    name = args[0]
-    identity = "framework-" + name
+    if args != ["floating"]:
+        if len(args) != 1 or args[0] not in (
+            "desktop",
+            "menu",
+            "search",
+            "quick",
+            "projects",
+            "settings",
+        ):
+            raise ValueError("Unknown desktop view")
+        from .desktop import open_window
+
+        open_window(False, ["--page", args[0]], None)
+        return
+    identity = "framework-floating"
 
     def find():
         return next(
@@ -113,30 +92,20 @@ def toggle(args: list[str]) -> None:
             return
         window = find()
         if window:
-            target = f"[con_id={int(window['id'])}] "
+            action = "focus"
             if window.get("focused"):
-                action = "move scratchpad" if name == "floating" else "kill"
-            elif window.get("visible"):
-                action = "focus"
-            else:
-                action = (
-                    "move container to workspace current, move position center, focus"
-                )
-                if name == "floating":
-                    action += ", " + floating_geometry()
-            run("swaymsg", "-q", target + action)
+                action = "move scratchpad"
+            elif not window.get("visible"):
+                action = "move container to workspace current, focus"
+            run("swaymsg", "-q", f"[con_id={int(window['id'])}] " + action)
             return
-        if name == "floating":
-            child = detached(
-                "kitty",
-                "--class",
-                identity,
-                "--config",
-                "/etc/framework/kitty/floating.conf",
-            )
-        else:
-            child = detached("framework-settings", "--gui", "--page", name)
-        # Keep the launch lock until Sway maps the window, including on cold VM starts.
+        child = detached(
+            "kitty",
+            "--class",
+            identity,
+            "--config",
+            "/etc/framework/kitty/floating.conf",
+        )
         deadline = time.monotonic() + 60
         while child.poll() is None and time.monotonic() < deadline:
             time.sleep(0.2)
@@ -220,14 +189,3 @@ def removable() -> dict[str, str]:
         if not any(any(p["mountpoints"]) for p in parts):
             result["power-off " + disk["path"]] = "Eject   " + disk["path"]
     return result
-
-
-def floating_geometry() -> str:
-    from .local import active
-
-    values = active()
-    width, height = (
-        int(values.get("terminal.float" + key, default))
-        for key, default in (("Width", 86), ("Height", 82))
-    )
-    return f"resize set width {width} ppt height {height} ppt, move position center"

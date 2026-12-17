@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from . import files, palette, register, resources, session
+from . import files, palette, register, resources
 from .deployment import OPERATIONS, Deployment, summary
 from .gtk_window import Gdk, GLib, Gtk, Pango, Window, box, button, label
 from .model import changes
@@ -102,13 +102,7 @@ class Config(Window):
     def key(self, _, key, code, state):
         if not self.busy:
             actions = {
-                Gdk.KEY_F1: lambda: session.detached(
-                    "framework-settings",
-                    "--gui",
-                    "--page",
-                    "home",
-                    *(["--read-only"] if self.s.readonly else []),
-                ),
+                Gdk.KEY_F1: lambda: self.navigate("home"),
                 Gdk.KEY_F2: lambda: self.deploy("apply"),
                 Gdk.KEY_F3: self.actions,
                 Gdk.KEY_F8: lambda: self.deploy("build"),

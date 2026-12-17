@@ -123,7 +123,7 @@ test "$(sed -n 's/^ExecStartPost=//p' "$unit")" = "$(sed -n 's/^ExecReload=//p' 
 grep -Fxq 'exec sh /etc/framework/sway/watch-outputs.sh' "$sway"
 test -r "$system/etc/framework/sway/watch-outputs.sh"
 grep -Fxq 'exec kitty --class framework-main zellij attach --create dev' "$sway"
-grep -Fq 'exec sh /etc/framework/sway/place-browser.sh' "$sway"
+grep -Fq 'exec framework-window desktop' "$sway"
 grep -Fq '["framework-main", "firefox"]' "$system/etc/framework/sway/place-browser.sh"
 grep -Fxq "image=$image" "$system$lock"
 grep -Fxq 'no-unlock-indicator' "$system$lock"

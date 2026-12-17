@@ -11,8 +11,9 @@ from typing import Any
 gi = import_module("gi")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-Gtk, Gdk, GLib, Pango = (
-    import_module("gi.repository." + mod) for mod in ("Gtk", "Gdk", "GLib", "Pango")
+Gtk, Gdk, GLib, Pango, Gio = (
+    import_module("gi.repository." + mod)
+    for mod in ("Gtk", "Gdk", "GLib", "Pango", "Gio")
 )
 
 ICONS = Path("/etc/framework/icons")
@@ -95,6 +96,9 @@ class Window:
     busy = False
     closed = False
     last_g = 0.0
+    owner: Any = None
+    popup: Any = None
+    active_once = False
     heading: Any = None
     top: Any = None
     body: Any = None
@@ -116,7 +120,9 @@ class Window:
             title=title, decorated=False, default_width=width, default_height=height
         )
         self.win.connect("close-request", self.close)
-        self.loop = GLib.MainLoop()
+        self.win.add_css_class("framework")
+        self.win.add_css_class(role)
+        self.win.connect("notify::is-active", self.focus_changed)
         self.status = label("", "muted", True)
         self.root = box(vertical=True, gap=0)
         self.win.set_child(self.root)
@@ -133,13 +139,24 @@ class Window:
         if self.sidebar is not None:
             self.sidebar.set_visible(self.win.get_default_size()[0] >= 850)
 
+    def focus_changed(self, *_):
+        if self.win.is_active():
+            self.active_once = True
+        elif self.active_once and self.owner is not None:
+            GLib.timeout_add(125, self.owner.blur, self)
+
+    def dismiss_child(self):
+        if self.popup:
+            self.popup.popdown()
+
+    def navigate(self, page, config=False):
+        self.owner.visit(page, config, self.readonly)
+
     def show(self):
         self.win.present()
         self.adapt()
         if self.search is not None:
             self.search.grab_focus()
-        self.loop.run()
-        self.executor.shutdown(wait=False, cancel_futures=True)
 
     def close(self, *_):
         if not self.busy:
@@ -150,8 +167,11 @@ class Window:
         if self.closed:
             return
         self.closed = True
+        self.dismiss_child()
         self.win.destroy()
-        self.loop.quit()
+        self.executor.shutdown(wait=False, cancel_futures=True)
+        if self.owner:
+            self.owner.finished(self)
 
     def notice(self, message):
         def set_text():
@@ -376,6 +396,8 @@ class Window:
     def key(self, _, key, code, state):
         if self.busy:
             return False
+        if self.popup is not None:
+            return False
         if key == Gdk.KEY_Escape:
             return self.close()
         if self.search is not None and (
@@ -389,7 +411,7 @@ class Window:
     def shell(self, nav):
         self.sidebar = box(vertical=True, style="side", gap=3)
         self.sidebar.set_size_request(234, -1)
-        self.sidebar.append(label(self.title, "brand"))
+        self.sidebar.append(box(icon("Framework"), label(self.title, "brand")))
         self.search = Gtk.SearchEntry(placeholder_text="Search settings")
         self.search.connect("search-changed", lambda _: self.draw())
         items = box(vertical=True, gap=4)
