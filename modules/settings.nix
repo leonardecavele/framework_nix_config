@@ -39,6 +39,7 @@ let
   python = pkgs.python3.withPackages (ps: [ ps.pillow ]);
   appPython = pkgs.python3.withPackages (ps: [
     ps.pygobject3
+    ps.pycairo
     ps.secretstorage
     ps.textual
     ps.pillow
@@ -47,6 +48,7 @@ let
     with pkgs;
     [
       gtk4
+      gtk4-layer-shell
       (lib.getLib glib)
       (lib.getLib pango)
       gdk-pixbuf
@@ -61,6 +63,7 @@ let
     pkgs.gsettings-desktop-schemas
   ];
   gtkEnvironment = ''
+    export FRAMEWORK_LAYER_SHELL=${pkgs.gtk4-layer-shell}/lib/libgtk4-layer-shell.so
     export XDG_DATA_DIRS="${gtkData}:''${XDG_DATA_DIRS:-/run/current-system/sw/share}"
   '';
   # A project shell must not shadow the programs used for privileged operations.
@@ -78,7 +81,7 @@ let
       ]) gtkEnvironment}
       ${lib.optionalString (name == "framework-window") ''
         case "$1" in
-          menu|search|quick|projects|settings)
+          menu|search|quick|projects|settings|more|calendar)
             ${pkgs.glib.bin}/bin/gapplication action org.framework.Desktop show "['$1']" 2>/dev/null && exit 0
             ;;
         esac
@@ -141,8 +144,11 @@ let
     #Test exactly the interpreter and GI paths used by the desktop launchers.
     ${gtkEnvironment}
     GI_TYPELIB_PATH=${typelibs} PYTHONPATH=${source} ${appPython}/bin/python -B - <<'PY'
-    from framework_settings import gtk_settings, gtk_config, gtk_projects
-    from gi.repository import Gio
+    import ctypes, gi, os
+    ctypes.CDLL(os.environ["FRAMEWORK_LAYER_SHELL"], mode=ctypes.RTLD_GLOBAL)
+    gi.require_version("Gtk4LayerShell", "1.0")
+    from framework_settings import gtk_settings, gtk_config, gtk_projects, gtk_motion
+    from gi.repository import Gio, Gtk4LayerShell
     schemas = Gio.SettingsSchemaSource.get_default()
     assert schemas and schemas.lookup("org.gtk.gtk4.Settings.FileChooser", True)
     PY

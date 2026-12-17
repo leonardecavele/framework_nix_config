@@ -167,7 +167,8 @@ class Tasks:
                 self.catalog.title(key),
                 self.catalog.image(key),
                 status,
-                badge if key == "discord.desktop" else "",
+                (badge if key == "discord.desktop" else "")
+                or ("•" if any(w.urgent for w in windows) else ""),
             )
 
 

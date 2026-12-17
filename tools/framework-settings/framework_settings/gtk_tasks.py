@@ -5,16 +5,24 @@ from pathlib import Path
 
 from . import session, workspace
 from .applications import Catalog, DiscordCounter, Scope, Tasks, process
-from .gtk_window import Gdk, Gio, GLib, Gtk, Window, box, button, icon, label, scroll
+from .gtk_clock import Clock
+from .gtk_previews import Hover, Preview
+from .gtk_window import (
+    Gdk,
+    Gio,
+    GLib,
+    Gtk,
+    Window,
+    box,
+    button,
+    icon,
+    label,
+    logo,
+    scroll,
+)
 from .local import Local
 
 FORMAT = "a(sssss)"
-
-
-def logo(catalog, key, size=27):
-    image = Gtk.Image.new_from_gicon(Gio.Icon.new_for_string(catalog.image(key)))
-    image.set_pixel_size(size)
-    return image
 
 
 def secondary(widget, action):
@@ -40,6 +48,10 @@ class Taskbar:
     def __init__(self, desktop, app):
         self.desktop = desktop
         self.counter = DiscordCounter()
+        self.edge = workspace.DesktopEdge()
+        self.clock = Clock(app)
+        self.hover = Hover(self)
+        self.launches = {}
         self.catalog = Catalog(Gio.AppInfo.get_all())
         self.tasks = Tasks(self.catalog, Local("taskbar"))
         self.monitor = Gio.AppInfoMonitor.get()
@@ -80,19 +92,35 @@ class Taskbar:
         self.update()
 
     def changed(self, event):
-        if not self.pending and event.get("change") != "title":
-            self.pending = GLib.timeout_add(45, self.update)
+        if event.get("change") == "unspecified" or (
+            "current" in event and event.get("change") == "focus"
+        ):
+            self.hover.clear()
+        if (
+            event.get("change") == "title"
+            and not self.hover.view
+            and self.desktop.mode != "choose"
+        ):
+            return
+        if not self.pending:
+            self.pending = GLib.timeout_add(16, self.update)
 
     def update(self):
         self.pending = 0
         try:
             self.tasks.update(workspace.snapshot())
         except RuntimeError:
-            self.tasks.update([])
+            return False
+        for key in list(self.launches):
+            if self.tasks.groups.get(key):
+                GLib.source_remove(self.launches.pop(key))
         if self.counter.pid and self.counter.pid not in self.discord_pids():
             self.counter.lost(self.counter.owner)
         self.publish()
         view = self.desktop.visible
+        for preview in (self.hover.view, view):
+            if isinstance(preview, Preview):
+                preview.update(self.tasks.groups.get(preview.key_id, []))
         live = {item.target for item in self.tasks.windows}
         if isinstance(view, Context) and any(
             w.target not in live for w in view.windows
@@ -163,7 +191,11 @@ class Taskbar:
                 keys = self.desktop.prefs.get("keybindings.sway.tile", [])
                 hint = mode.title() + " window  " + " / ".join(keys)
                 field = ("!window", str(win.id), win.output, mode, hint)
-        rows = [field, *self.tasks.rows(self.counter.badge)]
+        rows: list[tuple[str, str, str, str, str]] = [field]
+        for key, title, image, status, badge in self.tasks.rows(self.counter.badge):
+            if status == "closed" and key in self.launches:
+                status = "launching"
+            rows.append((key, title, image, status, badge))
         state = GLib.Variant(FORMAT, rows)
         if not state.equal(self.action.get_state()):
             self.action.set_state(state)
@@ -174,30 +206,53 @@ class Taskbar:
 
     def clicked(self, _, payload):
         action, key, output, x = payload.unpack()
+        if action == "hover":
+            self.hover.point(key, output, x)
+            return
+        if action == "leave":
+            self.hover.leave(key, output)
+            return
+        self.hover.clear()
         view = self.desktop.visible
         if view and (view.busy or view.modal):
             view.notice("Finish this operation first.")
             (view.modal or view.win).present()
             return
         try:
-            if action == "mode":
+            if action in ("menu", "search", "settings", "calendar"):
+                self.desktop.dispatch([action], output, 0)
+            elif action == "edge":
+                self.desktop.hide()
+                self.edge.toggle(output)
+            elif action == "mode":
                 target = next((w for w in self.tasks.windows if str(w.id) == key), None)
                 if target:
                     workspace.toggle_mode(target, output)
             elif action == "more":
                 self.desktop.dispatch(["more"], output, x)
             elif key in self.tasks.groups:
-                if action == "context":
-                    self.desktop.dispatch(["context", key], output, x)
+                if action in ("context", "choose"):
+                    self.desktop.dispatch([action, key], output, x)
                 elif action == "open":
-                    self.open(key, output)
+                    self.open(key, output, x)
         except (ValueError, RuntimeError, OSError, GLib.Error) as exc:
             session.detached("notify-send", "Framework", str(exc))
 
-    def open(self, key, output=""):
-        if self.tasks.groups.get(key):
+    def launch_timeout(self, key):
+        self.launches.pop(key, None)
+        self.publish()
+        return False
+
+    def open(self, key, output="", x=0):
+        windows = self.tasks.groups.get(key, [])
+        if len(windows) > 1:
+            self.desktop.dispatch(["choose", key], output, x)
+            return
+        if windows:
             workspace.focus(self.tasks.recent(key))
         else:
+            if key in self.launches:
+                return
             info = self.catalog.apps.get(key)
             if not info:
                 raise ValueError("This application is no longer installed.")
@@ -215,6 +270,8 @@ class Taskbar:
                 [], Gdk.Display.get_default().get_app_launch_context()
             ):
                 raise ValueError("Could not start " + self.catalog.title(key))
+            self.launches[key] = GLib.timeout_add(5000, self.launch_timeout, key)
+            self.publish()
         self.desktop.hide()
 
 
@@ -227,6 +284,7 @@ class Context(Window):
         items = box(vertical=True, gap=0, style="fly")
         self.root.append(items if key else scroll(items))
         self.rows = []
+        self.choices = {}
 
         def row(title, image, fn):
             b = button(title, fn, "nav", hint=title)
@@ -242,6 +300,7 @@ class Context(Window):
                 lambda k=app: self.open(k),
             )
             if not key:
+                self.choices[b] = app
                 if app == "discord.desktop" and bar.counter.badge:
                     b.get_child().append(label(bar.counter.badge, "strong"))
                 secondary(
@@ -278,6 +337,15 @@ class Context(Window):
     def key(self, _, key, code, state):
         from .gtk_menu import move
 
+        if not self.busy and not self.target:
+            app = self.choices.get(self.win.get_focus())
+            if key == Gdk.KEY_Up and self.bar.tasks.groups.get(app):
+                self.owner.dispatch(["choose", app], self.owner.output)
+                return True
+            if key in (Gdk.KEY_Left, Gdk.KEY_Right):
+                return move(
+                    self.rows, Gdk.KEY_Up if key == Gdk.KEY_Left else Gdk.KEY_Down
+                )
         return (not self.busy and move(self.rows, key)) or super().key(
             _, key, code, state
         )
@@ -288,10 +356,6 @@ class Context(Window):
 
     def open(self, key):
         try:
-            if key == self.target and self.windows:
-                workspace.focus(self.windows[0])
-                self.finish()
-                return
             self.bar.open(key)
         except (OSError, ValueError, RuntimeError, GLib.Error) as error:
             message = str(error)
@@ -388,7 +452,7 @@ def preferences(view):
             )
         )
     view.body.append(button("All apps", lambda: view.navigate("search")))
-    for key in ("appearance.bar", "appearance.barHeight"):
+    for key in ("appearance.bar", "appearance.barHeight", "appearance.motion"):
         view.body.append(
             button(
                 view.schema.fields[key]["title"] + "   ·   " + str(view.s.values[key]),

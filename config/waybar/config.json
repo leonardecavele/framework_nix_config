@@ -5,13 +5,10 @@
   "height": @appearance.barHeight@,
   "fixed-center": true,
   "modules-left": ["sway/workspaces", "cffi/windows"],
-  "modules-center": ["custom/start", "custom/search", "cffi/tasks"],
-  "modules-right": ["network", "pulseaudio", "battery", "clock", "custom/settings"],
-  "custom/start": {"format": " ", "tooltip-format": "Framework menu", "on-click": "framework-window menu"},
-  "custom/search": {"format": "Search", "align": 0.0, "tooltip-format": "Search apps, projects and settings", "on-click": "framework-window search"},
-  "custom/settings": {"format": " ", "tooltip-format": "Settings", "on-click": "framework-window settings"},
-  "cffi/tasks": {"module_path": "/etc/framework/tasks.so"},
-  "cffi/windows": {"module_path": "/etc/framework/tasks.so", "mode": "windows"},
+  "modules-center": ["cffi/tasks"],
+  "modules-right": ["network", "pulseaudio", "battery", "cffi/clock"],
+  "cffi/tasks": {"module_path": "/etc/framework/tasks.so", "motion": "@motion@"},
+  "cffi/windows": {"module_path": "/etc/framework/tasks.so", "motion": "@motion@", "mode": "windows"},
   "sway/workspaces": {"disable-scroll": true, "format": "{name}", "max-length": 4},
   "network": {
     "format-wifi": " ", "format-ethernet": " ", "format-disconnected": " ", "tooltip-format-disconnected": "Disconnected",
@@ -30,5 +27,5 @@
     "states": {"critical": @desktop.batteryCritical@}, "format-critical": "! {capacity}%",
     "on-click": "framework-window quick"
   },
-  "clock": {"format": "{:%H:%M}", "tooltip-format": "{:%A %d %B %Y}", "on-click": "framework-window quick"}
+  "cffi/clock": {"module_path": "/etc/framework/tasks.so", "mode": "clock", "motion": "@motion@"}
 }

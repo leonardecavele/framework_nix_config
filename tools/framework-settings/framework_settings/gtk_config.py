@@ -272,6 +272,7 @@ class Config(Window):
                         "appearance.font": "Terminal",
                         "appearance.bar": "Desktop",
                         "appearance.barHeight": "Desktop",
+                        "appearance.motion": "Desktop",
                         "appearance.lock": "Desktop",
                     }.get(k, "Appearance")
                 )

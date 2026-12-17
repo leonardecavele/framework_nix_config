@@ -123,9 +123,9 @@ def tokens(palette: dict[str, str], prefs: Values) -> Values:
         result["rgb." + key] = ", ".join(rgb)
         result["kdl." + key] = " ".join(rgb)
     height = prefs["appearance.barHeight"]
-    result["taskHeight"] = min(44, height - 4)
-    result["barInset"] = (height - result["taskHeight"] - 1) // 2
-    result["searchInset"] = max(1, (height - 37) // 2)
+    result["taskHeight"] = min(42, height - 4)
+    result["motion"] = "on" if prefs["appearance.motion"] else "off"
+    result["hoverMs"] = 115 if prefs["appearance.motion"] else 0
     result["pixels"] = round(prefs["appearance.size"] * 4 / 3)
     result["small"] = max(10, result["pixels"] - 2)
     result["floatAlpha"] = max(
@@ -166,6 +166,7 @@ VISUAL = (
     "terminal.floatHeight",
     "appearance.bar",
     "appearance.barHeight",
+    "appearance.motion",
 )
 
 

@@ -9,11 +9,20 @@ from typing import Any
 
 from . import session, workspace
 from .gtk_window import Gdk, GLib, Gtk, Window, later
-from .local import active
+from .local import Local, active
 from .palette import current, tokens
 from .render import expand
 
-TRANSIENT = {"menu", "projects", "search", "quick", "context", "more"}
+TRANSIENT = {
+    "menu",
+    "projects",
+    "search",
+    "quick",
+    "context",
+    "more",
+    "calendar",
+    "choose",
+}
 
 
 class Desktop:
@@ -23,6 +32,7 @@ class Desktop:
     output = ""
     mode = ""
     pending = 0
+    prepared: Any = None
 
     def __init__(self, app, parse):
         self.parse = parse
@@ -41,12 +51,33 @@ class Desktop:
         Gtk.StyleContext.add_provider_for_display(
             display, self.style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
-        Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
+        self.animate = self.prefs.get(
+            "appearance.motion", True
+        ) and Gtk.Settings.get_default().get_property("gtk-enable-animations")
+        if not self.animate:
+            Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
         from .gtk_tasks import Taskbar
 
         self.bar = Taskbar(self, app)
         if os.getenv("SWAYSOCK"):
+            GLib.idle_add(self.warm_launcher)
             threading.Thread(target=self.listen, daemon=True).start()
+
+    def warm_launcher(self):
+        # Prepare the first menu once. No surface, project scan or worker before map.
+        if self.pending or self.visible:
+            return False
+        from .gtk_projects import Projects
+
+        try:
+            self.prepared = Projects(False, self.bar, "menu")
+        except (OSError, ValueError, RuntimeError):
+            # Report errors through the usual UI if the user requests this view.
+            return False
+        return False
+
+    def error(self, error):
+        session.detached("notify-send", "Framework", str(error))
 
     def paint(self, colors=None):
         selected = colors or self.running_colors
@@ -101,7 +132,7 @@ class Desktop:
             and node.get("pid") == os.getpid()
         ):
             # Sway announces a zero-sized container before committing its layout.
-            GLib.timeout_add(35, self.anchor, self.visible, node["id"])
+            self.anchor(self.visible, node["id"], 0)
         if self.bar:
             self.bar.changed(event)
         if "current" in event and event.get("change") == "focus" and self.visible:
@@ -109,7 +140,7 @@ class Desktop:
             if self.mode in TRANSIENT and not self.visible.busy and not self.placement:
                 self.visible.finish()
 
-    def anchor(self, view, identifier):
+    def anchor(self, view, identifier, attempt):
         if view is not self.visible or not self.placement:
             return False
         area, role, center = self.placement
@@ -118,22 +149,33 @@ class Desktop:
                 (
                     w
                     for w in workspace.snapshot()
-                    if w.id == identifier and w.output == self.output
+                    if (identifier is None or w.id == identifier)
+                    and w.identity == workspace.PANEL
+                    and w.pid == os.getpid()
+                    and w.active
+                    and w.output == self.output
                 ),
                 None,
             )
-            if panel and panel.active and panel.rect["width"] > 0:
+            if panel and panel.rect["width"] > 0:
                 workspace.anchor(panel, area, role, center)
                 self.placement = None
+            elif attempt < 3:
+                GLib.timeout_add(16, self.anchor, view, identifier, attempt + 1)
+                return False
         except RuntimeError as error:
             view.notice(str(error))
+        if view is self.visible:
+            self.placement = None
+            if view.animation and not view.animation.slide.target and not view.hiding:
+                view.reveal()
         return False
 
     def blur(self, view):
         if self.visible is view and not view.win.is_active() and not view.busy:
             view.dismiss_child()
             if self.mode in TRANSIENT:
-                view.finish()
+                view.dismiss()
         return False
 
     def finished(self, view):
@@ -172,9 +214,10 @@ class Desktop:
     def dispatch(self, args, output="", center=0):
         if not args or args[0] == "desktop":
             return
+        self.bar.hover.clear()
         if self.pending:
             GLib.source_remove(self.pending)
-        self.pending = GLib.timeout_add(25, self.present, args, output, center)
+        self.pending = GLib.timeout_add(10, self.present, args, output, center)
 
     def present(self, args, output, center):
         self.pending = 0
@@ -187,9 +230,13 @@ class Desktop:
             name in TRANSIENT
             and self.mode == name
             and (not output or output == self.output)
-            and name != "context"
+            and name not in ("context", "choose")
         ):
-            self.hide()
+            if self.visible.hiding:
+                self.visible.reveal()
+                self.visible.show()
+            else:
+                self.visible.dismiss()
             return
         self.hide()
         Gdk.Display.get_default().flush()
@@ -214,14 +261,29 @@ class Desktop:
         self.mode = name
         self.visible = view
         view.owner = self
-        if name in TRANSIENT:
+        if name in TRANSIENT and os.getenv("SWAYSOCK"):
             self.placement = (area, name, center)
+            if name in ("menu", "projects", "search") and self.animate:
+                from .gtk_motion import LauncherFrame
+
+                view.win.set_child(None)
+                view.animation = LauncherFrame(view.root, view.finish)
+                view.win.set_child(view.animation)
         view.show()
+        if self.placement:
+            # Slow clients can map before we process Sway's new-window event.
+            GLib.timeout_add(750, self.anchor, view, None, 0)
         if self.bar:
             self.bar.publish()
 
     def build(self, name, options, area):
         w, h = area["width"], area["height"]
+        prepared, self.prepared = self.prepared, None
+        if prepared and (
+            name != "menu" or options or prepared.catalog is not self.bar.catalog
+        ):
+            prepared.finish()
+            prepared = None
         if name == "config":
             from .gtk_config import Config
 
@@ -241,7 +303,20 @@ class Desktop:
         if name in ("menu", "search", "projects"):
             from .gtk_projects import Projects
 
-            return Projects(readonly, w, h, self.bar, name)
+            view = prepared or Projects(readonly, self.bar, name)
+            if prepared:
+                # The TUI may have changed recent projects since session startup.
+                view.local = Local("projects")
+            view.fit(w, h)
+            return view
+        if name == "calendar":
+            from .gtk_clock import Calendar
+
+            return Calendar()
+        if name == "choose":
+            from .gtk_previews import Preview
+
+            return Preview(self.bar, options[0], w)
         if name in ("context", "more"):
             from .gtk_tasks import Context
 

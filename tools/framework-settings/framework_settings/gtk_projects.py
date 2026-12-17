@@ -7,8 +7,20 @@ from .applications import rank
 from .gtk_config import ICONS
 from .gtk_menu import popup, power
 from .gtk_settings import NAV
-from .gtk_tasks import logo, secondary
-from .gtk_window import Gdk, GLib, Gtk, Window, box, button, clear, icon, label, scroll
+from .gtk_tasks import secondary
+from .gtk_window import (
+    Gdk,
+    GLib,
+    Gtk,
+    Window,
+    box,
+    button,
+    clear,
+    icon,
+    label,
+    logo,
+    scroll,
+)
 from .local import Local
 from .project_actions import project_action
 
@@ -16,8 +28,9 @@ from .project_actions import project_action
 class Projects(Window):
     scan_id = 0
 
-    def __init__(self, readonly, w, h, bar, mode):
-        super().__init__("projects", "Framework", min(680, w - 28), min(632, h - 28))
+    def __init__(self, readonly, bar, mode):
+        super().__init__("projects", "Framework", 680, 632)
+        self.catalog = bar.catalog
         self.readonly, self.bar = readonly, bar
         self.local = Local("projects")
         self.prefs = bar.desktop.prefs
@@ -69,9 +82,16 @@ class Projects(Window):
         )
         self.root.append(panel)
         self.render()
-        self.scan()
+        # Only enumerate project roots once the launcher can paint.
+        self.win.connect("map", lambda _: GLib.idle_add(self.scan))
+
+    def fit(self, width, height):
+        w, h = self.win.get_default_size()
+        self.win.set_default_size(min(w, width - 28), min(h, height - 28))
 
     def scan(self):
+        if self.closed:
+            return
         self.scan_id += 1
         gen = self.scan_id
 

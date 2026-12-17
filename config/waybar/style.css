@@ -1,40 +1,42 @@
-* { font-family: Inter, sans-serif; font-size: @small@px; color: @color.text@; border: 0; border-radius: 0; min-height: 0; }
-window#waybar { background: rgba(@rgb.surface@, 0.91); border-top: 1px solid rgba(@rgb.textMuted@, 0.28); }
+* { font-family: Inter, sans-serif; font-size: 13px; color: @color.text@; border: 0; border-radius: 0; min-height: 0; }
+window#waybar { background: rgba(@rgb.surface@, 0.90); border-top: 1px solid rgba(@rgb.textMuted@, 0.26); }
 tooltip { background: @color.field@; border: 1px solid @color.line@; padding: 6px; }
-#workspaces button { min-width: 29px; padding: 0 1px; background: transparent; }
+#workspaces button { min-width: 27px; padding: 0 1px; background: transparent; }
 #workspaces button.focused { font-weight: bold; box-shadow: inset 0 -3px @color.accent@; }
 #workspaces button.urgent { box-shadow: inset 0 -4px @color.error@; }
-button.task, #custom-start, #custom-settings, #custom-search, #network, #pulseaudio, #battery {
-  background: transparent no-repeat center; background-size: 21px; min-width: 39px;
-  padding: 0; border-radius: 4px; box-shadow: none;
+button.task, #network, #pulseaudio, #battery {
+  min-height: @taskHeight@px; min-width: 42px; padding: 0; margin: 0;
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  background-size: 20px; background-position: center; background-repeat: no-repeat;
+  transition: background-color @hoverMs@ms ease-out, border-color @hoverMs@ms ease-out, box-shadow @hoverMs@ms ease-out;
+  box-shadow: none; text-shadow: none;
 }
-button.task, #custom-start { min-width: 46px; min-height: @taskHeight@px; }
-#custom-start, #custom-search { margin: @barInset@px 3px; }
-#custom-start { background-image: url("../icons/Framework.svg"); background-size: 27px; }
-#custom-start:hover { background-color: @color.accent@; background-image: url("../icons/FrameworkActive.svg"); }
-#custom-settings { background-image: url("../icons/Settings.svg"); }
-#custom-search {
-  background-image: url("../icons/Search.svg"); background-position: 10px center;
-  background-color: rgba(@rgb.field@, 0.79); border: 1px solid @color.line@;
-  border-radius: 5px; min-width: 188px; padding-left: 38px; margin: @searchInset@px 9px;
+button.task:disabled { opacity: 0.45; }
+button.task.active, button.task.launching { background-color: rgba(@rgb.field@,0.68); }
+button.task drawingarea { color: @color.textMuted@; }
+button.task.active drawingarea { color: @color.focus@; }
+button.task .badge { background: @color.error@; color: @color.onAccent@; font-size: 11px; font-weight: bold; border-radius: 10px; min-width: 17px; min-height: 17px; border: 1px solid @color.field@; }
+button.task.search {
+  background-image: url("../icons/Search.svg"); background-position: 11px center;
+  background-color: rgba(@rgb.field@, 0.76); border-color: rgba(@rgb.textMuted@,0.20);
+  border-radius: 16px; min-width: 159px; min-height: 32px; padding-left: 38px; margin: 0 7px;
 }
-#waybar.small #custom-search { min-width: 70px; }
-#waybar.compact #custom-search { min-width: 36px; padding: 0; background-position: center; margin-left: 1px; margin-right: 1px; }
-button.task:disabled { opacity: 0.50; }
-button.task.mode { background-image: url("../icons/ArrowLeftRight.svg"); min-width: 35px; }
-button.task.tile { background-image: url("../icons/Columns2.svg"); }
-button.task.more { background-image: url("../icons/Ellipsis.svg"); }
-button.task.active { background-color: rgba(@rgb.field@,0.82); }
-button.task .line { min-height: 3px; font-size: 0; min-width: 9px; background: @color.textMuted@; border-radius: 2px; margin-bottom: 2px; }
-button.active .line { background: @color.focus@; min-width: 20px; }
-button.task .badge { background: #bb2037; color: white; font-size: 11px; font-weight: bold; border-radius: 10px; min-width: 17px; min-height: 17px; border: 1px solid @color.field@; }
-#workspaces button:hover, button.task:hover, #custom-search:hover, #custom-settings:hover, #clock:hover, #network:hover, #pulseaudio:hover, #battery:hover { background-color: @color.hover@; }
+#waybar.small button.task.search { min-width: 59px; }
+#waybar.compact button.task.search, button.task.search.icon-only { min-width: 36px; padding: 0; background-position: center; margin: 0 2px; }
+#workspaces button:hover, button.task:hover, #network:hover, #pulseaudio:hover, #battery:hover {
+  background-color: rgba(@rgb.field@,0.87); border-color: rgba(@rgb.textMuted@,0.20);
+  box-shadow: 0 1px 2px rgba(@rgb.text@,0.12);
+}
+button.task.pressed { background-color: rgba(@rgb.selection@,0.76); box-shadow: none; }
+button.task:focus { border-color: @color.focus@; }
+button.calendar { min-width: 86px; padding: 0 4px; }
+button.calendar label { font-feature-settings: "tnum"; font-weight: 500; }
+button.task.edge { min-width: 8px; border-radius: 0; border-left: 1px solid rgba(@rgb.textMuted@,0.29); }
 #network { background-image: url("../icons/Network.svg"); }
 #network.wifi { background-image: url("../icons/Wifi.svg"); }
-#pulseaudio, #battery { padding: 0 8px 0 34px; background-position: 7px center; }
+#pulseaudio, #battery { padding: 0 6px 0 32px; background-position: 6px center; }
 #pulseaudio { background-image: url("../icons/Volume2.svg"); }
 #pulseaudio.muted { background-image: url("../icons/VolumeX.svg"); }
 #battery { background-image: url("../icons/BatteryFull.svg"); }
 #battery.charging { background-image: url("../icons/BatteryCharging.svg"); }
 #battery.critical { font-weight: bold; color: @color.error@; }
-#clock { font-weight: 600; padding: 0 16px 0 9px; }

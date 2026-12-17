@@ -11,6 +11,8 @@ PAGES_GUI = (
     *PAGES,
     "desktop",
     "menu",
+    "more",
+    "calendar",
     "settings",
     "projects",
     "search",
@@ -42,6 +44,11 @@ def open_window(config: bool, argv: list[str], parse):
     if os.geteuid() == 0:
         sys.exit("Run the desktop as a normal user")
     args = request(config, argv)
+    # Layer-shell must load before GTK/Wayland, only in this process.
+    if library := os.environ.get("FRAMEWORK_LAYER_SHELL"):
+        import ctypes
+
+        ctypes.CDLL(library, mode=ctypes.RTLD_GLOBAL)
     from .gtk_window import Gio, GLib
 
     GLib.set_prgname("framework-panel")

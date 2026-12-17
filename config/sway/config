@@ -34,6 +34,7 @@ bindsym --no-repeat @keybindings.sway.projects@ exec framework-window projects
 bindsym @keybindings.sway.browser@ exec firefox
 bindsym --no-repeat @keybindings.sway.player@ exec swaymsg -q '[app_id="(?i)^feishin$"] focus' || feishin --ozone-platform=wayland
 bindsym --no-repeat @keybindings.sway.launcher@ exec framework-window menu
+bindsym --no-repeat @keybindings.sway.taskbar@ exec framework-window more
 bindsym @keybindings.sway.close@ kill
 bindsym @keybindings.sway.lock@ exec systemctl --user start swaylock.service
 bindsym @keybindings.sway.reload@ reload

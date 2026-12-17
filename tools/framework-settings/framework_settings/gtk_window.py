@@ -52,6 +52,12 @@ def icon(name):
     return image
 
 
+def logo(catalog, key, size=27):
+    image = Gtk.Image.new_from_gicon(Gio.Icon.new_for_string(catalog.image(key)))
+    image.set_pixel_size(size)
+    return image
+
+
 def button(text, action, style="", image="", hint=""):
     b = Gtk.Button()
     if image:
@@ -99,6 +105,8 @@ class Window:
     owner: Any = None
     popup: Any = None
     active_once = False
+    hiding = False
+    animation: Any = None
     heading: Any = None
     top: Any = None
     body: Any = None
@@ -158,15 +166,32 @@ class Window:
         if self.search is not None:
             self.search.grab_focus()
 
+    def reveal(self):
+        self.hiding = False
+        if self.animation:
+            self.animation.play(True)
+
+    def dismiss(self):
+        if self.hiding:
+            return
+        if self.animation and self.animation.slide.value > 0:
+            self.dismiss_child()
+            self.hiding = True
+            self.animation.play(False)
+        else:
+            self.finish()
+
     def close(self, *_):
         if not self.busy:
-            self.finish()
+            self.dismiss()
         return True
 
     def finish(self):
         if self.closed:
             return
         self.closed = True
+        if self.animation:
+            self.animation.stop()
         self.dismiss_child()
         self.win.destroy()
         self.executor.shutdown(wait=False, cancel_futures=True)
