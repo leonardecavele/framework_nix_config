@@ -186,6 +186,13 @@ in
   environment.systemPackages = [
     (desktop "framework-settings" "Framework Settings" "preferences-system")
     (desktop "framework-config" "Framework Config" "preferences-desktop-theme")
+    (pkgs.makeDesktopItem {
+      name = "framework-updates";
+      desktopName = "Framework Updates";
+      exec = "framework-config --gui --section updates";
+      icon = "system-software-update";
+      categories = [ "Settings" ];
+    })
     (command "framework-settings" "")
     (command "framework-config" "--config")
     (lib.hiPrio (command "open" "--open"))

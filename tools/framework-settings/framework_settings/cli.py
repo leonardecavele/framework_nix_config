@@ -25,11 +25,11 @@ def parse(
     except (OSError, ValueError, KeyError) as exc:
         parser.error(str(exc))
     if (
-        args.section != "overview"
+        args.section not in ("overview", "updates")
         and args.section not in session.schema.sections
         and not (graphical and args.section == "taskbar")
     ):
-        parser.error("Choose a section: " + ", ".join(session.schema.sections))
+        parser.error("Choose a section: updates, " + ", ".join(session.schema.sections))
     if args.app and (
         args.section != "keybindings"
         or not session.schema.select(session.values, "keybindings", app=args.app)

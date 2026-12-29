@@ -1,17 +1,19 @@
 * { font-family: Inter, sans-serif; font-size: @pixels@px; color: @color.text@; }
 window { background: transparent; }
 .side, .content, .panel, .dialog { padding: 22px; background-color: rgba(@rgb.surface@, 0.94); }
-.side { background-color: rgba(@rgb.sidebar@, 0.92); padding: 18px 13px; border-right: 1px solid rgba(@rgb.textMuted@, 0.23); }
-.content { padding: 18px 24px; }
+.side { background-color: rgba(@rgb.sidebar@, 0.94); padding: 14px 12px; border-right: 1px solid rgba(@rgb.textMuted@, 0.23); }
+.content { padding: 18px 22px 14px; }
 .panel { background: rgba(@rgb.surface@,.92); border: 1px solid @color.line@; border-radius: 7px; box-shadow: inset 0 1px rgba(@rgb.field@,.55); }
 .dialog { border-radius: 7px; background-color: @color.surface@; border: 1px solid @color.line@; padding: 24px; }
 .headline { font-size: 1.43em; font-weight: 720; letter-spacing: -0.5px; }
-.brand { font-size: 1.05em; font-weight: bold; margin: 11px 6px 21px; }
-.section { font-size: @small@px; font-weight: 700; color: @color.accent@; margin: 12px 0 3px; }
-.muted { font-size: @small@px; color: @color.textMuted@; }
+.identity { padding: 10px 8px 18px; }
+.brand { font-weight: bold; letter-spacing: -0.3px; }
+.section { font-size: @small@px; font-weight: 700; margin: 12px 0 3px; }
+.muted { font-size: @small@px; font-weight: 400; color: @color.textMuted@; }
 .copy { font-size: @pixels@px; }
 .strong { font-weight: 630; }
 .error { color: @color.error@; font-weight: bold; }
+.warning { color: @color.warning@; font-weight: 630; }
 button, entry, passwordentry, searchentry, spinbutton {
   background: @color.surfaceAlt@; border: 1px solid transparent; border-radius: 4px;
   min-height: 28px; padding: 6px 12px; box-shadow: none; text-shadow: none;
@@ -22,8 +24,8 @@ button.nav { padding: 8px; }
 button.nav, button.flat { background-color: transparent; }
 button.flat { padding: 4px; }
 button.choice, .card { background: rgba(@rgb.field@, 0.61); padding: 12px 14px; border-radius: 4px; }
-button.current, button.chosen { background: @color.selection@; box-shadow: inset 3px 0 @color.accent@; }
-button.current label { color: @color.accent@; font-weight: 720; }
+button.current, button.chosen { background: @color.selection@; box-shadow: inset 3px 0 @color.focus@; }
+button.current label { font-weight: 720; }
 button:hover { background-color: @color.hover@; }
 button.primary, switch:checked { background-color: @color.accent@; }
 button.primary label { color: @color.onAccent@; font-weight: 650; }
@@ -50,11 +52,29 @@ window.framework > box { border-radius: 7px; margin: 7px; box-shadow: 0 4px 11px
 window.framework:backdrop > box { box-shadow: 0 2px 5px rgba(0,0,0,.10); }
 .side { border-radius: 7px 0 0 7px; }
 .content { border-radius: 0 7px 7px 0; }
+.standalone { border-radius: 7px; }
 searchentry { border-radius: 5px; }
-button.current, button.chosen { box-shadow: inset 3px 0 @color.focus@; }
-button.current label, .section { color: @color.text@; }
 button.primary:hover label { color: @color.surface@; }
 .foot { padding-top: 12px; border-top: 1px solid rgba(@rgb.text@,.18); }
+.side button.nav { min-height: 25px; padding: 5px 9px; border-radius: 6px; font-weight: 450; }
+.side button.current { background: rgba(@rgb.field@,.80); }
+.side .group-start { margin-top: 9px; }
+.content button.choice, .content .card {
+  border: 1px solid rgba(@rgb.textMuted@,.13); border-radius: 7px;
+  padding: 11px 14px;
+}
+.content button.choice:hover { border-color: rgba(@rgb.textMuted@,.32); }
+.content button.edited { box-shadow: inset 3px 0 @color.focus@; }
+.value { padding: 4px 8px; background: @color.surfaceAlt@; border-radius: 5px; font-weight: 500; }
+.edited .value { background: @color.selection@; }
+.update-summary {
+  background: @color.field@; border: 1px solid rgba(@rgb.textMuted@,.24);
+  border-radius: 9px; padding: 19px;
+}
+.update-summary .emblem {
+  background: @color.selection@; padding: 12px; border-radius: 26px;
+}
+.update-title { font-size: 1.19em; font-weight: 700; letter-spacing: -0.3px; }
 .projects button.nav { padding: 6px 10px; }
 .fly { padding: 5px; background: rgba(@rgb.surface@,.94); border: 1px solid @color.line@; border-radius: 8px; }
 .fly button { padding: 4px 10px; min-height: 32px; }

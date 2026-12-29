@@ -2,7 +2,7 @@ Screen {background: $paper; color: $ink; padding: 1 4; scrollbar-size: 1 1; scro
 #top {height: 2; text-style: bold;}
 #nav {height: 1; scrollbar-size-horizontal: 0;}
 #nav, #bar, .buttons {width: 100%; background: $soft;}
-#nav Button {padding: 0 2; margin: 0;}
+#nav Button {padding: 0 1; margin: 0;}
 #heading {height: 3; margin-top: 1; align-vertical: middle;}
 #crumb {width: 1fr; height: 1; color: $ink; text-style: bold;}
 #search, #theme-search {width: 34%; height: 1; border: none; padding: 0 1; background: $soft; color: $ink;}
@@ -17,6 +17,18 @@ OptionList > .option-list--option-hover {background: $band; color: $ink;}
 #detail {height: 7; padding: 1; border-top: solid $line; color: $ink; overflow-y: auto;}
 #status {height: 2; border-top: solid $line; color: $accent;}
 #bar {height: 1; align-horizontal: left;}
+Updates, #bar #back {display: none;}
+.updates #legend, .updates #rows, .updates #detail, .updates #bar #save, .updates #bar #filter,
+.updates #bar #preview, .updates #bar #reset, .updates #bar #build {display: none;}
+.updates Updates, .updates #bar #back {display: block;}
+Updates {height: 1fr;}
+#update-info {height: 1fr; padding: 1;}
+#update-info:focus {background: $soft;}
+#update-message {text-style: bold;}
+#update-versions {color: $accent; margin: 1 0;}
+#update-actions {height: auto; max-height: 55%; margin: 1 0; border-top: solid $line;}
+.low #update-info {padding: 0 1;}
+.low #update-versions, .low #update-actions {margin: 0;}
 Button {min-width: 5; margin-right: 1; color: $ink; background: $soft; padding: 0 1;}
 Button.-primary, Button.chosen {background: $accent; color: $onAccent; text-style: bold;}
 Button:hover {background: $band; color: $ink;}
@@ -45,7 +57,7 @@ ThemePicker {background: $paper; padding: 1 4;}
 #theme-status {height: auto; max-height: 3; border-top: solid $line;}
 .compact Screen, .compact ThemePicker, ThemePicker.small-theme {padding: 0 1;}
 .compact #top, .compact #nav, .compact #heading, .compact #status {height: 1; margin: 0; border: none;}
-.compact #nav Button {padding: 0 1;}
+.compact #nav Button, .compact #bar Button {padding: 0;}
 .compact #rows, .compact #theme-list OptionList, .compact #picture {margin: 0;}
 .compact #theme-side {padding-left: 1;}
 .compact #detail {height: 4; padding: 0; overflow-y: auto;}
@@ -64,7 +76,7 @@ ThemePicker {background: $paper; padding: 1 4;}
 
 Review .dialog {width: 94; max-height: 26;}
 .short #nav #tab-keybindings, .short #bar #filter {display: none;}
-.short #nav Button, .short .buttons Button, .short #bar Button {padding: 0;}
+.short .buttons Button {padding: 0;}
 .short #detail {height: 3;}
 .short #top {text-style: none;}
 .short .dialog {border: none;}

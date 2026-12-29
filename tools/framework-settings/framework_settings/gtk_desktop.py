@@ -196,7 +196,7 @@ class Desktop:
             return
         view.dismiss_child()
         if view.role == "config":
-            view.win.hide()
+            view.win.set_visible(False)
             self.visible = None
             self.mode = ""
             self.paint()
@@ -293,7 +293,7 @@ class Desktop:
             if config is None:
                 config = Config(key, section, app, embedded, w, h, self)
                 self.configs[context] = config
-            elif "--section" in options:
+            elif any(option.partition("=")[0] == "--section" for option in options):
                 config.app_filter = app
                 config.go(section)
             width, height = config.win.get_default_size()

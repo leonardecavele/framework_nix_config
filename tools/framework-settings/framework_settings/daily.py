@@ -112,12 +112,18 @@ class Panel(Controls):
         if self.page == "maintenance":
             from .local import active
 
-            keep = active().get("system.keep")
-            self.query_one("#summary", Static).update(
-                f"Keep at least {keep} system generations"
-                if keep
-                else "Running policy unavailable"
-            )
+            try:
+                policy = active()
+                schedule = "Weekly on AC" if policy["system.autoPrepare"] else "Manual"
+                retention = (
+                    f"Keep {policy['system.keep']}+"
+                    if policy["system.retention"]
+                    else "Off"
+                )
+                summary = f"Prepare   {schedule}    ·    Cleanup   {retention}"
+            except (KeyError, TypeError, OSError, ValueError):
+                summary = "Running policy unavailable"
+            self.query_one("#summary", Static).update(summary)
         if self.page in ("accounts", "backups"):
             from .backup import stamp
             from .local import Local
@@ -184,19 +190,20 @@ class Panel(Controls):
             self.history.append((key, 0))
             self.show_page()
             return
-        if key == "config" and self.linked:
-            self.dismiss(LINKS[self.page])
+        target = "updates" if key == "update_manager" else LINKS[self.page]
+        if key in ("config", "update_manager") and self.linked:
+            self.dismiss(target)
             return
         self.running = True
         self.query_one("#summary", Static).update(
             "Working    /    " + PAGES[self.page].get(key, key)
         )
         try:
-            if key == "config":
+            if key in ("config", "update_manager"):
                 flags = (["--read-only"] if self.readonly else []) + (
                     ["--embedded"] if self.embedded else []
                 )
-                self.native("framework-config", "--section", LINKS[self.page], *flags)
+                self.native("framework-config", "--section", target, *flags)
             elif self.readonly:
                 await self.review("Read only", "Session actions disabled.")
             else:

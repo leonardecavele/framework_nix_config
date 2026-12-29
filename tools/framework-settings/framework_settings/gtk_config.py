@@ -4,15 +4,17 @@ import os
 import subprocess
 from pathlib import Path
 
-from . import files, palette, register, resources
+from . import files, gtk_updates, palette, register, resources
+from .controls import page_for
 from .deployment import OPERATIONS, Deployment, summary
-from .gtk_window import Gdk, GLib, Gtk, Pango, Window, box, button, label
+from .gtk_window import Gdk, GLib, Gtk, Pango, Window, box, button, icon, label, link
 from .model import changes
 from .operations import info
 from .storage import LIMIT
 
 ICONS = {
     "overview": "House",
+    "updates": "RefreshCcw",
     "general": "Globe",
     "appearance": "Palette",
     "desktop": "Monitor",
@@ -50,6 +52,8 @@ class Config(Window):
                 for key, svg in ICONS.items()
             }
         )
+        self.nav["general"].add_css_class("group-start")
+        self.nav["bootloader"].add_css_class("group-start")
         self.footer.append(button("Actions   F3", self.actions))
         self.discard = button("Discard", self.drop)
         self.apply = button(
@@ -107,7 +111,7 @@ class Config(Window):
     def key(self, _, key, code, state):
         if not self.busy:
             actions = {
-                Gdk.KEY_F1: lambda: self.navigate("home"),
+                Gdk.KEY_F1: lambda: self.navigate(page_for(self.page)),
                 Gdk.KEY_F2: lambda: self.deploy("apply"),
                 Gdk.KEY_F3: self.actions,
                 Gdk.KEY_F8: lambda: self.deploy("build"),
@@ -117,6 +121,8 @@ class Config(Window):
                     else "appearance.wallpaper"
                 ),
             }
+            if self.page == "updates" and not self.query:
+                actions[Gdk.KEY_F5] = self.draw
             if key in actions:
                 actions[key]()
                 return True
@@ -156,45 +162,81 @@ class Config(Window):
         self.draw()
         self.frame.get_vadjustment().set_value(0)
 
-    def updated(self, value=None):
+    def updated(self, value=None, *, focus=None):
         self.issues = self.schema.issues(self.s.values)
-        self.draw()
+        self.draw(focus)
 
-    def draw(self):
+    def report(self):
+        self.task(
+            lambda: self.review("Changes and validation", self.deployment.report()),
+            self.updated,
+        )
+
+    def overview(self):
+        s = self.s
+        self.body.append(
+            box(
+                icon("Laptop"),
+                box(
+                    label(register.status(s), "strong", True, True),
+                    label(str(s.repo), "muted", True),
+                    vertical=True,
+                    gap=4,
+                ),
+                button("Compare changes", self.report),
+                style="card",
+            )
+        )
+        self.body.append(gtk_updates.entry(lambda: self.go("updates")))
+        self.body.append(label("Preferences", "section"))
+        for key in self.schema.sections:
+            title, detail, _, edited = register.overview(s, key)
+            self.body.append(
+                link(
+                    title if edited == "—" else f"{title}   ·   {edited}",
+                    lambda k=key: self.go(k),
+                    ICONS[key],
+                    detail,
+                )
+            )
+
+    def draw(self, focus=None):
         if not hasattr(self, "apply"):
             return
         super().draw()
         s = self.s
         count = len(changes(s.saved, s.values))
         errors = sum(i.level == "error" for i in self.issues)
+        section = self.page
+        query = self.query
+        updates = section == "updates" and not query
+        self.apply.set_visible(not updates and not s.readonly)
+        self.discard.set_visible(not updates and not s.readonly)
         self.apply.set_sensitive(not s.readonly)
         self.discard.set_sensitive(not s.readonly and count != 0)
-        self.status.set_text(
-            "Read only"
-            if s.readonly
-            else f"{count} change"
-            + ("" if count == 1 else "s")
-            + (f" · {errors} errors" if errors else "")
-        )
-        query = self.search.get_text().strip()
-        section = self.page
-        if not query and section == "overview":
-            self.body.append(label(str(s.repo), "muted", True, True))
-            self.body.append(label(register.status(s), "strong", True, True))
+        status = register.status(s)
+        if errors:
+            status = (
+                f"{errors} validation error{'s' if errors != 1 else ''}   ·   {status}"
+            )
+        self.status.set_text(status)
+        if updates:
+            gtk_updates.draw(self)
+            return
+        if errors:
             self.body.append(
-                button(
-                    "Compare running, saved and next boot",
-                    lambda: self.task(
-                        lambda: self.review("Changes", self.deployment.report())
-                    ),
-                    "choice",
+                link(
+                    "Review validation errors",
+                    self.report,
+                    "Ban",
+                    "Fix these settings before applying the draft.",
                 )
             )
-            for k in self.schema.sections:
-                self.body.append(
-                    button(register.name(k), lambda key=k: self.go(key), "choice")
-                )
+        if not query and section == "overview":
+            self.overview()
             return
+        if not query and section == "system":
+            self.body.append(gtk_updates.entry(lambda: self.go("updates")))
         if not query and section == "taskbar":
             from .gtk_tasks import preferences
 
@@ -202,12 +244,7 @@ class Config(Window):
             return
         if not query and section == "desktop":
             self.body.append(
-                button(
-                    "Window shortcuts",
-                    lambda: self.go("keybindings"),
-                    "choice",
-                    "Keyboard",
-                )
+                link("Window shortcuts", lambda: self.go("keybindings"), "Keyboard")
             )
         if not query and section == "appearance":
             from . import gtk_colors
@@ -228,7 +265,7 @@ class Config(Window):
                 s.values,
                 section,
                 query,
-                self.app_filter if section == "keybindings" else "",
+                self.app_filter if section == "keybindings" and not query else "",
                 advanced=True,
             )
         if not query and section == "bootloader":
@@ -244,21 +281,24 @@ class Config(Window):
                 button("Import local GRUB theme", lambda: self.import_asset("theme"))
             )
         if not query and section == "keybindings":
-            self.body.append(button("Filter by application", self.filter_apps))
-        if not query and section == "editors":
-            self.editor_actions()
-        if errors:
             self.body.append(
-                button(
-                    f"Review {errors} errors",
-                    lambda: self.task(
-                        lambda: self.review("Validation", self.deployment.report())
-                    ),
+                link(
+                    "Filter by application",
+                    self.filter_apps,
+                    "SlidersHorizontal",
+                    self.app_filter or "All applications",
                 )
             )
-        if not keys:
+        if not query and section == "editors":
+            self.editor_actions()
+        if query:
+            update_match = gtk_updates.matches(query)
+            self.search_summary(len(keys) + int(update_match))
+            if update_match:
+                self.body.append(gtk_updates.entry(lambda: self.go("updates")))
+        elif not keys:
             self.body.append(label("No matching settings", "muted"))
-        previous = ""
+        previous = "" if query else register.name(section)
         for k in keys:
             spec = self.schema.fields[k]
             group = spec.get("app", register.name(k.split(".")[0]))
@@ -279,37 +319,10 @@ class Config(Window):
             if group != previous:
                 self.body.append(label(group.title(), "section"))
                 previous = group
-            value = register.value(s, s.values, k)
-            if k == "appearance.size" and value == "13":
-                value = "Large · 13 pt"
-            if k == "appearance.paper" and value == "mars-express":
-                value = "Mars Express"
-            if k in ("terminal.opacity", "terminal.floatOpacity"):
-                value = f"{s.values[k] * 100:.0f}%"
-            dirty = s.saved[k] != s.values[k]
-            title = spec["title"] + ("  ·  Edited" if dirty else "")
-            b = button(title, lambda key=k: self.change(key), "choice")
-            text = box(label(title, "strong", True), vertical=True, gap=2)
-            problem = next((str(i) for i in self.issues if i.key == k), "")
-            if problem:
-                text.append(label(problem, "error", True, True))
-            elif dirty or s.active and s.active.get(k) != s.values[k]:
-                text.append(
-                    label(
-                        "Active  "
-                        + register.value(s, s.active, k)
-                        + "     Saved  "
-                        + register.value(s, s.saved, k),
-                        "muted",
-                        True,
-                    )
-                )
-            value_label = label(value, "strong")
-            value_label.set_max_width_chars(21)
-            value_label.set_ellipsize(Pango.EllipsizeMode.END)
-            b.set_child(box(text, value_label))
-            b.set_tooltip_text(self.details(k))
-            self.body.append(b)
+            row = self.setting_row(k)
+            self.body.append(row)
+            if k == focus:
+                row.grab_focus()
         if section == "appearance" and not query:
             self.body.append(
                 button("Import local wallpaper", lambda: self.import_asset("wallpaper"))
@@ -323,6 +336,59 @@ class Config(Window):
                     ),
                 )
             )
+
+    def setting_row(self, k):
+        s = self.s
+        spec = self.schema.fields[k]
+        value = register.value(s, s.values, k)
+        if k == "appearance.size" and value == "13":
+            value = "Large · 13 pt"
+        if k == "appearance.paper" and value == "mars-express":
+            value = "Mars Express"
+        if k in ("terminal.opacity", "terminal.floatOpacity"):
+            value = f"{s.values[k] * 100:.0f}%"
+        dirty = s.saved[k] != s.values[k]
+        title = spec["title"] + ("  ·  Edited" if dirty else "")
+        b = button(f"{title}   {value}", lambda: self.change(k), "choice")
+        text = box(label(title, "strong", True, True), vertical=True, gap=3)
+        problem = next((i for i in self.issues if i.key == k), None)
+        if problem:
+            text.append(
+                label(
+                    f"{problem.level.title()}   ·   {problem.message}",
+                    problem.level,
+                    True,
+                    True,
+                )
+            )
+        elif dirty or s.active and s.active.get(k) != s.values[k]:
+            text.append(
+                label(
+                    "Active  "
+                    + register.value(s, s.active, k)
+                    + "     Saved  "
+                    + register.value(s, s.saved, k),
+                    "muted",
+                    True,
+                )
+            )
+        elif spec.get("help"):
+            text.append(label(spec["help"], "muted", True, True))
+        value_label = label(value, "value")
+        value_label.set_valign(Gtk.Align.CENTER)
+        if len(value) > 18:
+            value_label.set_width_chars(12)
+            value_label.set_max_width_chars(21)
+            value_label.set_ellipsize(Pango.EllipsizeMode.END)
+            value_label.set_tooltip_text(value)
+        row = box(text, value_label)
+        if not s.readonly and not spec.get("native") and spec["type"] != "boolean":
+            row.append(icon("ChevronRight"))
+        if dirty:
+            b.add_css_class("edited")
+        b.set_child(row)
+        b.set_tooltip_text(self.details(k))
+        return b
 
     def hero(self):
         values = self.s.values
@@ -370,7 +436,8 @@ class Config(Window):
 
         self.body.append(
             button(
-                "Desktop wallpaper   ·   " + wallpaper,
+                "Desktop wallpaper   ·   "
+                + register.value(self.s, values, "appearance.wallpaper"),
                 lambda: self.change("appearance.wallpaper"),
                 "choice",
                 "Palette",
@@ -412,7 +479,7 @@ class Config(Window):
         )
 
     def change(self, key):
-        self.task(lambda: self.edit(key), self.updated)
+        self.task(lambda: self.edit(key), lambda _: self.updated(focus=key))
 
     async def edit(self, key):
         s = self.s
@@ -550,6 +617,7 @@ class Config(Window):
     def actions(self):
         async def run():
             actions = {
+                "updates": "Framework Update",
                 "report": "Changes and validation",
                 "info": "System information",
                 "logs": "Previous operations",
@@ -558,16 +626,23 @@ class Config(Window):
             if not self.s.readonly:
                 actions |= OPERATIONS | {
                     "recover": "Recover draft",
-                    "defaults": "Reset section",
                     "import": "Import preferences",
                     "export": "Export portable preferences",
                 }
+                if self.page in self.schema.sections or self.page == "overview":
+                    actions["defaults"] = (
+                        "Reset all preferences"
+                        if self.page == "overview"
+                        else "Reset section"
+                    )
                 if self.git.pending.is_file():
                     actions["retry"] = "Retry pending push"
                 elif self.ops.verified:
                     actions["publish"] = "Review commit and push"
             key = await self.choose("Actions", actions)
-            if key in OPERATIONS:
+            if key == "updates":
+                return key
+            elif key in OPERATIONS:
                 await self.deployment.operation(key)
             elif key == "report":
                 await self.review("Changes", self.deployment.report())
@@ -614,7 +689,7 @@ class Config(Window):
                     self.s.reset("" if self.page == "overview" else self.page)
                 )
 
-        self.task(run, self.updated)
+        self.task(run, lambda page: self.go(page) if page else self.updated())
 
     async def restore(self, new):
         if await self.review(

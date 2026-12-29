@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import threading
 
-from . import audio, session
+from . import audio, gtk_updates, session
 from .controls import LINKS, PAGES, perform
 from .gtk_menu import power
 from .gtk_window import (
@@ -18,6 +18,7 @@ from .gtk_window import (
     icon,
     label,
     later,
+    link,
     scroll,
 )
 
@@ -150,14 +151,19 @@ class Settings(Window):
     def draw(self):
         self.stop_audio()
         super().draw()
-        query = self.search.get_text().casefold().strip()
+        query = self.query.casefold()
         if query:
+            matches = []
+            if gtk_updates.matches(query):
+                matches.append(self.update_link())
             for page, (title, image) in NAV.items():
                 actions = ACTIONS.get(page, PAGES.get(page, {}))
-                if query in " ".join((title, *actions.values())).casefold():
-                    self.body.append(
-                        button(title, lambda k=page: self.go(k), "choice", image)
-                    )
+                text = " ".join((title, *actions.values())).casefold()
+                if all(word in text for word in query.split()):
+                    matches.append(link(title, lambda k=page: self.go(k), image))
+            self.search_summary(len(matches))
+            for match in matches:
+                self.body.append(match)
             return
         if self.page == "sound":
             self.mixer = box(vertical=True, gap=7)
@@ -174,6 +180,10 @@ class Settings(Window):
         if self.page == "power":
             self.body.append(box(power(self), button("Log out", self.logout)))
         for key, title in ACTIONS.get(self.page, PAGES.get(self.page, {})).items():
+            if key == "update_manager":
+                self.body.append(self.update_link())
+                self.body.append(label("System checks", "section"))
+                continue
             if key == "feishin" and not shutil.which("feishin"):
                 continue
             if key in TOOLS and "(TUI)" not in title:
@@ -182,6 +192,9 @@ class Settings(Window):
             b.get_child().set_xalign(0)
             b.get_child().set_wrap(True)
             self.body.append(b)
+
+    def update_link(self):
+        return gtk_updates.entry(lambda: self.navigate("updates", True))
 
     def load(self):
         self.generation += 1

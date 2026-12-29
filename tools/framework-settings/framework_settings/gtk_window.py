@@ -76,6 +76,17 @@ def button(text, action, style="", image="", hint=""):
     return b
 
 
+def link(title, action, image, detail=""):
+    """A destination rather than a setting or a command."""
+    b = button(title, action, "choice")
+    text = box(label(title, "strong", True, True), vertical=True, gap=3)
+    if detail:
+        text.append(label(detail, "muted", True, True))
+        b.update_property([Gtk.AccessibleProperty.DESCRIPTION], [detail])
+    b.set_child(box(icon(image), text, icon("ChevronRight"), gap=12))
+    return b
+
+
 def scroll(child):
     frame = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
     frame.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -115,10 +126,14 @@ class Window:
     content: Any = None
     search: Any = None
     sidebar: Any = None
+    back: Any = None
     modal: Any = None
     page: str = ""
+    query: str = ""
+    feedback: str = ""
     embedded = False
     readonly = False
+    compact = False
 
     def __init__(self, role: str, title: str, width: int, height: int):
         self.nav = {}
@@ -132,6 +147,9 @@ class Window:
         self.win.add_css_class(role)
         self.win.connect("notify::is-active", self.focus_changed)
         self.status = label("", "muted", True)
+        self.status.connect(
+            "notify::label", lambda item, _: item.set_tooltip_text(item.get_text())
+        )
         self.root = box(vertical=True, gap=0)
         self.win.set_child(self.root)
         keys = Gtk.EventControllerKey()
@@ -145,7 +163,13 @@ class Window:
 
     def adapt(self, *_):
         if self.sidebar is not None:
-            self.sidebar.set_visible(self.win.get_default_size()[0] >= 850)
+            self.compact = self.win.get_default_size()[0] < 850
+            self.search.set_max_width_chars(8 if self.compact else 16)
+            self.search.set_width_chars(7 if self.compact else 11)
+            self.search.set_property(
+                "placeholder-text", "Search" if self.compact else "Search settings"
+            )
+            self.navigation(not self.compact)
 
     def focus_changed(self, *_):
         if self.win.is_active():
@@ -161,8 +185,8 @@ class Window:
         self.owner.visit(page, config, self.readonly)
 
     def show(self):
-        self.win.present()
         self.adapt()
+        self.win.present()
         if self.search is not None:
             self.search.grab_focus()
 
@@ -200,8 +224,9 @@ class Window:
 
     def notice(self, message):
         def set_text():
+            if self.busy:
+                self.feedback = message
             self.status.set_text(message)
-            self.status.set_tooltip_text(message)
 
         later(set_text)
 
@@ -223,6 +248,7 @@ class Window:
         if self.busy:
             return
         self.busy = True
+        self.feedback = ""
         self.root.set_sensitive(False)
         self.status.set_text("Working…")
 
@@ -239,6 +265,8 @@ class Window:
                 self.status.set_text("")
             if done:
                 done(value)
+            if self.feedback and not self.closed:
+                self.status.set_text(self.feedback)
 
         self.background(lambda: asyncio.run(run()), complete, operation=True)
 
@@ -304,7 +332,9 @@ class Window:
                 end(key)
 
         if body:
-            content.append(label(body, "copy", True, True))
+            description = label(body, "copy", True, True)
+            description.set_selectable(True)
+            content.append(description)
         if preview:
             pic = Gtk.Picture.new_for_filename(str(preview))
             pic.set_size_request(-1, 180)
@@ -323,7 +353,9 @@ class Window:
             option.set_tooltip_text(caption)
             option.get_child().set_xalign(0)
             content.append(option)
-        cancel = button("Cancel" if options or actions else "Close", end)
+        cancel = button(
+            "Cancel" if options or any((actions or {}).values()) else "Close", end
+        )
         buttons.append(cancel)
         buttons.append(tail)
         for key, caption in (actions or {}).items():
@@ -425,31 +457,52 @@ class Window:
         if self.popup is not None:
             return False
         if key == Gdk.KEY_Escape:
+            if self.compact and self.sidebar.get_visible():
+                self.menu_toggle()
+                return True
+            if self.nav and self.search.get_text():
+                self.search.set_text("")
+                self.search.grab_focus()
+                return True
             return self.close()
         if self.search is not None and (
             (key == Gdk.KEY_f and state & Gdk.ModifierType.CONTROL_MASK)
             or (key == Gdk.KEY_slash and not isinstance(self.win.get_focus(), Gtk.Text))
         ):
+            if self.compact:
+                self.navigation(False)
             self.search.grab_focus()
+            self.search.select_region(0, -1)
             return True
         return self.motion(self.win, key)
 
     def shell(self, nav):
         self.sidebar = box(vertical=True, style="side", gap=3)
         self.sidebar.set_size_request(234, -1)
-        self.sidebar.append(box(icon("Framework"), label(self.title, "brand")))
+        self.back = button(
+            "", self.menu_toggle, "flat", "ArrowLeft", "Back to settings"
+        )
+        self.sidebar.append(
+            box(
+                icon("Framework"),
+                label(self.title, "brand", True),
+                self.back,
+                style="identity",
+            )
+        )
         self.search = Gtk.SearchEntry(placeholder_text="Search settings")
-        self.search.connect("search-changed", lambda _: self.draw())
-        items = box(vertical=True, gap=4)
+        self.search.set_tooltip_text("Search settings   Ctrl+F or /")
+        self.search.set_search_delay(100)
+        self.search.connect("search-changed", self.search_changed)
+        self.search.connect("activate", self.focus_results)
+        items = box(vertical=True, gap=2)
         for name, (title, svg) in nav.items():
             b = button(title, lambda n=name: self.go(n), "nav", image=svg, hint=title)
             items.append(b)
             self.nav[name] = b
         self.sidebar.append(scroll(items))
         self.heading = label("", "headline", True)
-        self.search.set_size_request(170, -1)
-        self.search.set_max_width_chars(18)
-        self.search.set_width_chars(12)
+        self.search.set_size_request(184, -1)
         self.top = box(
             button("", self.menu_toggle, "flat", "PanelLeft", "Toggle navigation"),
             self.heading,
@@ -459,11 +512,22 @@ class Window:
         )
         self.body = box(vertical=True, gap=7)
         self.frame = scroll(self.body)
-        self.footer = box(self.status)
+        self.footer = box(self.status, style="foot")
         self.content = box(
             self.top, self.frame, self.footer, vertical=True, gap=16, style="content"
         )
         self.root.append(box(self.sidebar, self.content, gap=0))
+
+    def search_changed(self, *_):
+        if self.search.get_text().strip() != self.query:
+            self.frame.get_vadjustment().set_value(0)
+            self.draw()
+
+    def focus_results(self, *_):
+        # Enter can arrive before GTK's delayed search-changed signal. Never
+        # trigger a setting (or a maintenance action) just by searching for it.
+        self.search_changed()
+        self.body.child_focus(Gtk.DirectionType.TAB_FORWARD)
 
     def maximize(self):
         if self.win.is_fullscreen():
@@ -472,22 +536,75 @@ class Window:
             self.win.fullscreen()
 
     def menu_toggle(self):
-        self.sidebar.set_visible(not self.sidebar.get_visible())
+        self.navigation(not self.sidebar.get_visible())
+        if self.compact:
+            (
+                self.nav[self.page] if self.sidebar.get_visible() else self.search
+            ).grab_focus()
+
+    def navigation(self, opened):
+        # A separate navigation view keeps the footer on screen at large font sizes.
+        full = self.compact and opened
+        self.content.set_visible(not full)
+        self.sidebar.set_hexpand(full)
+        self.sidebar.set_visible(opened)
+        self.back.set_visible(full)
+        (self.content.remove_css_class if opened else self.content.add_css_class)(
+            "standalone"
+        )
+        (self.sidebar.add_css_class if full else self.sidebar.remove_css_class)(
+            "standalone"
+        )
 
     def go(self, page):
         self.page = page
+        self.query = ""
         self.search.set_text("")
-        if self.win.get_width() < 850:
-            self.sidebar.set_visible(False)
+        if self.compact:
+            self.navigation(False)
         self.frame.get_vadjustment().set_value(0)
         self.draw()
 
     def draw(self):
         clear(self.body)
+        self.query = self.search.get_text().strip()
         for name, item in self.nav.items():
-            (item.add_css_class if name == self.page else item.remove_css_class)(
-                "current"
-            )
+            (
+                item.add_css_class
+                if name == self.page and not self.query
+                else item.remove_css_class
+            )("current")
         self.heading.set_text(
-            self.nav[self.page].get_tooltip_text() or self.page.title()
+            "Search results"
+            if self.query
+            else self.nav[self.page].get_tooltip_text() or self.page.title()
+        )
+        self.heading.set_tooltip_text(self.heading.get_text())
+
+    def search_summary(self, count):
+        if count:
+            self.body.append(
+                label(
+                    f"{count} result{'s' if count != 1 else ''}   ·   Esc to clear",
+                    "muted",
+                )
+            )
+            return
+        self.body.append(
+            box(
+                icon("Search"),
+                box(
+                    label("No matching settings", "strong", True),
+                    label(
+                        "Try fewer words, or press Esc to clear your search.",
+                        "muted",
+                        True,
+                        True,
+                    ),
+                    vertical=True,
+                    gap=4,
+                ),
+                button("Clear", lambda: self.search.set_text("")),
+                style="card",
+            )
         )

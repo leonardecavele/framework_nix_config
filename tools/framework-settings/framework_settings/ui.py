@@ -20,6 +20,7 @@ from .model import Values, changes, display
 from .operations import info
 from .storage import LIMIT, Session
 from .themes_ui import THEME, ThemePicker
+from .updates_ui import Updates
 
 
 class Settings(App[None]):
@@ -70,6 +71,7 @@ class Settings(App[None]):
             for k in dict.fromkeys([*register.CATEGORIES, *self.schema.sections])
             if k in self.schema.sections
         ]
+        self.tabs = ["overview", *self.sections[:6], "updates", "more"]
 
     def notice(self, message: str) -> None:
         self.query_one("#status", Static).update(message)
@@ -104,7 +106,7 @@ class Settings(App[None]):
     def compose(self) -> ComposeResult:
         yield Static("Framework Config", id="top", markup=False)
         with HorizontalScroll(id="nav", can_focus=False):
-            for section in ["overview", *self.sections[:6], "more"]:
+            for section in self.tabs:
                 yield Button(register.name(section), id="tab-" + section, compact=True)
         with Horizontal(id="heading"):
             yield Static("", id="crumb", markup=False)
@@ -112,6 +114,7 @@ class Settings(App[None]):
         yield Static("", id="legend", classes="legend", markup=False)
         yield List(id="rows", markup=False)
         yield Static("", id="detail", markup=False)
+        yield Updates(self.deployment)
         yield Static("", id="status", markup=False)
         with HorizontalScroll(id="bar", can_focus=False):
             if not self.s.readonly:
@@ -119,6 +122,7 @@ class Settings(App[None]):
                     "Save & Apply F2", id="save", variant="primary", compact=True
                 )
             yield Button("Actions F3", id="menu", compact=True)
+            yield Button("Back Esc", id="back", compact=True)
             yield Button("Filter F4", id="filter", compact=True)
             yield Button("Preview F6", id="preview", compact=True)
             if not self.s.readonly:
@@ -134,7 +138,7 @@ class Settings(App[None]):
 
     def on_mount(self) -> None:
         self.populate()
-        self.query_one("#rows").focus()
+        self.focus_rows()
         self.hint()
         if self.s.unverified:
             self.notice(
@@ -148,19 +152,34 @@ class Settings(App[None]):
     def on_resize(self, event: events.Resize) -> None:
         self.set_class(event.size.width < 56, "short")
         self.set_class(event.size.width < 76, "tiny")
-        self.set_class(event.size.width < 105 or event.size.height < 30, "compact")
+        self.set_class(event.size.height < 20, "low")
+        # Both the navigation and action bars must fit without horizontal scrolling.
+        self.set_class(event.size.width < 116 or event.size.height < 30, "compact")
         if self.is_mounted and self.query("#rows"):
+            self.query_one("#search", Input).placeholder = (
+                "/  Find" if self.has_class("tiny") else "/   Find any setting"
+            )
             self.call_after_refresh(self.populate)
 
     def hint(self) -> None:
         self.notice(
-            "j k  Move    Enter  Open    /  Find    Esc  Back    ?  Help    q  Quit"
+            "Enter  Open    Shift+Tab  Details    Esc  Back"
+            + ("" if self.has_class("tiny") else "    F5  Refresh")
+            if self.has_class("updates")
+            else "j k  Move    Enter  Open    /  Find    Esc  Back    ?  Help    q  Quit"
         )
+
+    def focus_rows(self) -> None:
+        self.query_one(
+            "#update-actions" if self.has_class("updates") else "#rows"
+        ).focus()
 
     def populate(self, prefer: str = "") -> None:
         rows = self.query_one("#rows", List)
         old = prefer or self.selected()
         query = self.query_one("#search", Input).value.strip()
+        updates = self.section == "updates" and not query
+        self.set_class(updates, "updates")
         overview = self.section == "overview" and not query
         shortcuts = self.section == "keybindings" and not query
         title = "Framework Config"
@@ -179,11 +198,14 @@ class Settings(App[None]):
                 overflow="ellipsis",
             )
         )
-        tab = (
-            self.section if self.section in ["overview", *self.sections[:6]] else "more"
-        )
+        tab = self.section if self.section in self.tabs else "more"
         for button in self.query("#nav Button"):
             button.set_class(button.id == "tab-" + tab, "chosen")
+        if updates:
+            self.rows = []
+            self.query_one("#crumb", Static).update("Framework Update")
+            self.query_one(Updates).show_status()
+            return
         if overview:
             self.rows = ["@" + k for k in self.sections]
             headings = ("Category", "Details", "In use", "Draft")
@@ -235,9 +257,22 @@ class Settings(App[None]):
             if rows.row_height == 2:
                 line.append("\n ")
             options.append(Option(line, id=key))
+        if (
+            query
+            and not self.modified
+            and not self.category
+            and not self.app_filter
+            and all(
+                word in "system updates stable nixos release"
+                for word in query.lower().split()
+            )
+        ):
+            self.rows.append(":updates")
+            options.append(Option("System updates…", id=":updates"))
         if self.section == "system" and not query and not self.modified:
             menu = self.menu()
             for action in (
+                "updates",
                 "info",
                 "changes",
                 "logs",
@@ -263,7 +298,9 @@ class Settings(App[None]):
     def detail(self) -> str:
         key = self.selected()
         body = "No matches. Clear filters with F4."
-        if key.startswith(":"):
+        if key == ":updates":
+            body = "Prepare a stable release and review it before choosing the next NixOS boot."
+        elif key.startswith(":"):
             body = WARNINGS.get(
                 key[1:], "Inspect system information, changes and logs."
             )
@@ -314,15 +351,18 @@ class Settings(App[None]):
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         if event.option_list.id == "rows":
             self.action_execute("edit")
+        elif event.option_list.id == "update-actions" and event.option_id:
+            self.action_execute("updates:" + event.option_id)
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "search":
             if event.value:
                 self.app_filter = self.category = ""
             self.populate()
+            self.hint()
 
     def on_input_submitted(self) -> None:
-        self.query_one("#rows").focus()
+        self.focus_rows()
 
     def open_section(self, section: str) -> None:
         old = self.section
@@ -331,7 +371,7 @@ class Settings(App[None]):
         self.modified = False
         self.query_one("#search", Input).value = ""
         self.populate("@" + old if section == "overview" else "")
-        self.query_one("#rows").focus()
+        self.focus_rows()
         self.hint()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -340,6 +380,8 @@ class Settings(App[None]):
             return
         if button.startswith("tab-") and button != "tab-more":
             self.open_section(button[4:])
+        elif button == "back":
+            self.action_go_back()
         else:
             self.action_execute("apply" if button == "save" else button)
 
@@ -360,7 +402,9 @@ class Settings(App[None]):
         field = self.query_one("#search", Input)
         if field.value or field.has_focus:
             field.value = ""
-            self.query_one("#rows").focus()
+            self.populate()
+            self.focus_rows()
+            self.hint()
         elif self.section != "overview":
             self.open_section("overview")
         else:
@@ -372,6 +416,7 @@ class Settings(App[None]):
 
     def menu(self) -> dict[str, str]:
         result = {
+            "updates": "System updates",
             "help": "Keyboard help",
             "ideavim": "IdeaVim mappings",
             "daily": "Session settings    F1",
@@ -482,13 +527,21 @@ class Settings(App[None]):
         s = self.s
         if action == "edit" and key.startswith(":"):
             action = key[1:]
-        if action == "daily":
+        if action == "updates:logs":
+            action = "logs"
+        if action == "updates":
+            self.open_section("updates")
+        elif action == "updates:system":
+            self.open_section("system")
+        elif action in ("daily", "updates:backups"):
             from .controls import page_for
             from .daily import Panel
 
             section = await self.push_screen_wait(
                 Panel(
-                    page_for(self.section),
+                    "backups"
+                    if action == "updates:backups"
+                    else page_for(self.section),
                     self.s.readonly,
                     self.ops.embedded,
                     linked=True,
@@ -496,9 +549,12 @@ class Settings(App[None]):
             )
             if section:
                 self.open_section(section)
+        elif action.startswith("updates:"):
+            await self.query_one(Updates).perform(action.removeprefix("updates:"))
         elif action == "tab-more":
             section = await self.choose(
-                "All categories", {k: register.name(k) for k in self.sections}
+                "All categories",
+                {k: register.name(k) for k in [*self.sections, "updates"]},
             )
             if section:
                 self.open_section(section)
@@ -516,6 +572,13 @@ class Settings(App[None]):
                 + config(s.values),
             )
         elif action == "help":
+            if self.has_class("updates"):
+                await self.review(
+                    "System updates",
+                    "j k or arrows    Move    ·    Enter    Choose\nTab or Shift+Tab    Change focus    ·    Esc    Back\nF1    Session maintenance    ·    F3    All actions\nF5    Refresh local status\n\n"
+                    "Preparation does not install an update. Review the report and confirm before selecting a release for the next boot. This page refreshes automatically.",
+                )
+                return
             await self.review(
                 "Keyboard    /    " + register.name(self.section),
                 "j k or arrows    Move    ·    gg / G    First / last\nCtrl+d / Ctrl+u    Half a page    ·    n / N    Next / previous match\nEnter or l    Open    ·    Space    Toggle a switch\n/    Search all settings or filter themes\nEsc or h    Back    ·    q    Close    ·    Tab / Shift+Tab    Change focus\n\nF1    Session settings    ·    F2    Save & Apply    ·    F3    Actions, Save only, logs and recovery\nF4    Filters and advanced settings    ·    F6    Preview    ·    F8    Build only\n\nIn a text field, type normally. Enter accepts the field. Esc cancels.\nConfirmation starts on Cancel. Use Tab to select an action.\n\n"

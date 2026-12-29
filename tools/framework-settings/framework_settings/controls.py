@@ -51,10 +51,11 @@ PAGES = {
         "config": "Battery alerts & desktop",
     },
     "maintenance": {
+        "update_manager": "System updates",
         "report": "System, services & free space",
         "generations": "Protected generations & cleanup preview",
         "caches": "Measure caches",
-        "updates": "Check stable updates",
+        "updates": "Compare releases only",
         "config": "Maintenance policies, build & rollback",
     },
     "backups": {
@@ -104,6 +105,8 @@ LINKS = {
 
 
 def page_for(section: str) -> str:
+    if section == "updates":
+        return "maintenance"
     return next((key for key, v in LINKS.items() if v == section), "home")
 
 
