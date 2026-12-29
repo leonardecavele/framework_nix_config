@@ -302,7 +302,12 @@ class Settings(Window):
     def logout(self):
         async def run():
             if (
-                await self.review("Log out?", "Save your work first.", "Log out")
+                await self.review(
+                    "Log out?",
+                    "Save your work first. If you started Sway manually, "
+                    "also sign out of the shell that started it.",
+                    "Log out",
+                )
                 == "yes"
             ):
                 session.run("systemctl", "--user", "stop", "sway-session.target")
@@ -326,6 +331,10 @@ class Settings(Window):
 
     def stop_audio(self):
         self.revision += 1
+        # Sliders debounce writes. A destroyed panel must not submit another one.
+        for source in self.changes.values():
+            GLib.source_remove(source)
+        self.changes.clear()
         if self.watcher:
             self.watcher.terminate()
             self.watcher = None
@@ -338,7 +347,7 @@ class Settings(Window):
         super().finish()
 
     def load_audio(self):
-        if self.watcher is None:
+        if self.watcher is None or self.watcher.poll() is not None:
             self.watcher = subprocess.Popen(
                 ["pactl", "subscribe"],
                 env={**os.environ, "LC_ALL": "C"},
@@ -349,6 +358,7 @@ class Settings(Window):
             threading.Thread(
                 target=self.listen, args=(self.watcher,), daemon=True
             ).start()
+        clear(self.mixer)
         self.mixer.append(label("Checking PipeWire…", "muted"))
         self.refresh()
 
@@ -365,7 +375,10 @@ class Settings(Window):
             self.refresh_id = GLib.timeout_add(230, self.refresh)
 
     def refresh(self):
-        self.refresh_id = 0
+        # A manual reload can race an already scheduled subscription refresh.
+        if self.refresh_id:
+            GLib.source_remove(self.refresh_id)
+            self.refresh_id = 0
         self.revision += 1
         rev = self.revision
 
@@ -382,11 +395,11 @@ class Settings(Window):
                 self.mixer.append(
                     button(
                         "Unavailable · " + ", ".join(unavailable) + " · Retry",
-                        self.refresh,
+                        self.load_audio,
                     )
                 )
             elif not rows:
-                self.mixer.append(button("No audio device · Retry", self.refresh))
+                self.mixer.append(button("No audio device · Retry", self.load_audio))
                 return
             last = ""
             for kind, index, name, level, muted, active in rows:

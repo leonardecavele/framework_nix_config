@@ -141,7 +141,8 @@ let
     "bash/interactive.bash"
   ];
   generated = pkgs.runCommand "framework-config" { } ''
-    #Test exactly the interpreter and GI paths used by the desktop launchers.
+    # Test the launcher's GI paths without writing to a user font cache.
+    export XDG_CACHE_HOME="$TMPDIR/cache"
     ${gtkEnvironment}
     GI_TYPELIB_PATH=${typelibs} PYTHONPATH=${source} ${appPython}/bin/python -B - <<'PY'
     import ctypes, gi, os

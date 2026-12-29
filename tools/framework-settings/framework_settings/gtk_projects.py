@@ -43,7 +43,7 @@ class Projects(Window):
             placeholder_text="Search apps, projects and settings", hexpand=True
         )
         self.search.set_search_delay(55)
-        self.search.connect("search-changed", lambda _: self.render())
+        self.search.connect("search-changed", lambda _: self.sync_search())
         self.search.connect("activate", lambda _: self.submit())
         self.body = box(vertical=True, gap=3)
         self.frame = scroll(self.body)
@@ -98,7 +98,7 @@ class Projects(Window):
         def show(found):
             if gen == self.scan_id:
                 self.found = found
-                self.render()
+                self.render(preserve=True)
 
         self.background(lambda: projects.discover(self.local.data), show)
 
@@ -198,10 +198,19 @@ class Projects(Window):
         self.rows.append(b)
         return b
 
-    def render(self):
+    def render(self, *, preserve=False):
         if self.closed:
             return
         query = self.search.get_text().strip()
+        # A late project scan can insert rows ahead of the keyboard selection.
+        selected = None
+        if (
+            preserve
+            and query == self.rendered
+            and self.rows
+            and self.rows[self.index].has_css_class("chosen")
+        ):
+            selected = self.results[self.index]
         self.rendered = query
         category = "All" if query and self.category == "Home" else self.category
         home = category == "Home"
@@ -279,8 +288,10 @@ class Projects(Window):
                 self.status.set_text(
                     "No results. Try a shorter search or add a project with F3."
                 )
-            else:
-                self.select(0)
+        if selected and selected in self.results:
+            self.select(self.results.index(selected))
+        elif self.results and not home:
+            self.select(0)
 
     def select(self, index):
         self.rows[self.index].remove_css_class("chosen")
@@ -290,9 +301,12 @@ class Projects(Window):
         bounds = row.get_allocation()
         self.frame.get_vadjustment().clamp_page(bounds.y, bounds.y + bounds.height)
 
-    def submit(self):
+    def sync_search(self):
         if self.search.get_text().strip() != self.rendered:
             self.render()
+
+    def submit(self):
+        self.sync_search()
         self.activate()
 
     def activate(self, entry=None):
@@ -315,6 +329,7 @@ class Projects(Window):
         if self.busy or self.readonly:
             return
         if root is None and key in ("editor", "forget"):
+            self.sync_search()
             if not self.results or self.results[self.index][1] != "Projects":
                 self.choose_tab("Projects")
                 return
@@ -335,7 +350,15 @@ class Projects(Window):
             if key in (Gdk.KEY_F3, Gdk.KEY_F4):
                 self.command("add" if key == Gdk.KEY_F3 else "editor")
                 return True
-            if self.rows and isinstance(self.win.get_focus(), Gtk.Text):
+            if isinstance(self.win.get_focus(), Gtk.Text) and key in (
+                Gdk.KEY_Down,
+                Gdk.KEY_Up,
+                Gdk.KEY_Menu,
+                Gdk.KEY_F10,
+            ):
+                self.sync_search()
+                if not self.rows:
+                    return False
                 if key in (Gdk.KEY_Down, Gdk.KEY_Up):
                     self.select(
                         (self.index + (1 if key == Gdk.KEY_Down else -1))

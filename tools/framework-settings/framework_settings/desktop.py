@@ -27,11 +27,16 @@ PAGES_GUI = (
 
 def request(config, argv):
     if config:
-        args = list(argv)
-        if "--repo" in args:
-            i = args.index("--repo") + 1
-            if i < len(args):
-                args[i] = os.path.abspath(args[i])
+        # A running desktop has its own working directory and environment.
+        parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+        parser.add_argument(
+            "--repo", default=os.environ.get("FRAMEWORK_SETTINGS_REPO") or None
+        )
+        options, args = parser.parse_known_args(argv)
+        if options.repo is not None:
+            args.extend(["--repo", os.path.abspath(os.path.expanduser(options.repo))])
+        if os.environ.get("NVIM") and "--embedded" not in args:
+            args.append("--embedded")
         return ["config", *args]
     parser = argparse.ArgumentParser()
     parser.add_argument("--page", default="home", choices=PAGES_GUI)

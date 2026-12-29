@@ -3,24 +3,86 @@
 import os
 import time
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from framework_settings.updates import UpdateStatus
 
 
-def test_update_review_and_search(session, monkeypatch):
+@pytest.fixture(autouse=True)
+def desktop_display(monkeypatch):
     monkeypatch.delenv("NVIM", raising=False)
     if not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
         pytest.skip("Needs a graphical test session")
     pytest.importorskip("gi")
-    from framework_settings.cli import parse
-    from framework_settings.gtk_config import Config
-    from framework_settings.gtk_desktop import Desktop
-    from framework_settings.gtk_window import Gdk, GLib, Gtk
+    from framework_settings.gtk_window import Gdk, Gtk
 
     Gtk.init()
     if not Gdk.Display.get_default():
         pytest.skip("No GTK display")
+
+
+def test_quick_panel_cancels_pending_sliders(monkeypatch):
+    from framework_settings.gtk_settings import Settings
+    from framework_settings.gtk_window import GLib
+
+    monkeypatch.setattr(Settings, "load", lambda _: None)
+    view = Settings("quick", False, {"width": 800, "height": 600})
+    monkeypatch.setattr(view, "set_audio", Mock())
+    monkeypatch.setattr(view, "background", Mock())
+    context = GLib.MainContext.default()
+    try:
+        view.watcher = Mock()
+        view.queue_refresh(view.watcher)
+        scheduled = view.refresh_id
+        view.refresh()
+        item = view.slider(30, "Sun", None, "Brightness")
+        scale = item.get_first_child().get_next_sibling()
+        scale.set_value(45)
+        scale.set_value(50)
+        (pending,) = view.changes.values()
+    finally:
+        view.finish()
+    assert not view.changes
+    assert context.find_source_by_id(pending) is None
+    assert context.find_source_by_id(scheduled) is None
+
+
+def test_launcher_keeps_selection_when_project_scan_finishes(repo, monkeypatch):
+    from framework_settings.gtk_projects import Projects
+
+    opened = []
+    bar = SimpleNamespace(
+        catalog=SimpleNamespace(
+            apps=["Test app", "Test tool"],
+            title=str,
+            image=lambda _: "application-x-executable",
+            identify=lambda _: None,
+        ),
+        desktop=SimpleNamespace(prefs={}),
+        open=opened.append,
+    )
+    view = Projects(False, bar, "search")
+    try:
+        callbacks = []
+        monkeypatch.setattr(view, "background", lambda _, done: callbacks.append(done))
+        view.scan()
+        view.search.set_text("test")
+        view.render()
+        view.select(1)
+        callbacks.pop()({repo / "test": set()})
+        assert view.results[view.index][4] == "Test tool"
+        view.submit()
+        assert opened == ["Test tool"]
+    finally:
+        view.finish()
+
+
+def test_update_review_and_search(session, monkeypatch):
+    from framework_settings.cli import parse
+    from framework_settings.gtk_config import Config
+    from framework_settings.gtk_desktop import Desktop
+    from framework_settings.gtk_window import Gdk, GLib, Gtk
 
     def wait_for(condition):
         deadline = time.monotonic() + 30

@@ -114,6 +114,23 @@ def test_desktop_dispatch(monkeypatch, repo):
     assert "framework_settings.gtk_window" not in sys.modules
 
 
+@pytest.mark.parametrize(
+    "args", [[], ["--repo", "trusted clone"], ["--repo=trusted clone"]]
+)
+def test_gui_request_keeps_callers_clone_and_embedding(monkeypatch, repo, args):
+    monkeypatch.chdir(repo.parent)
+    monkeypatch.setenv("FRAMEWORK_SETTINGS_REPO", "absent" if args else repo.name)
+    monkeypatch.setenv("NVIM", "/tmp/editor.sock")
+    page, *options = desktop.request(True, [*args, "--read-only"])
+    # GApplication delivers the request to an already running desktop process.
+    monkeypatch.chdir(repo)
+    monkeypatch.delenv("FRAMEWORK_SETTINGS_REPO")
+    monkeypatch.delenv("NVIM")
+    session, _, _, embedded = cli.parse(options, graphical=True)
+    assert page == "config" and session.repo == repo
+    assert session.readonly and embedded
+
+
 def test_mixer(monkeypatch):
     commands = []
 
