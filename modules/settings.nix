@@ -36,6 +36,29 @@ let
         )
       );
   };
+  # Editing a window must not invalidate the editor wrapper or GRUB theme.
+  # These are the Python imports of the two build-time entry points.
+  builderSource =
+    modules:
+    lib.fileset.toSource {
+      root = ../tools/framework-settings;
+      fileset = lib.fileset.unions (
+        map (name: ../tools/framework-settings/framework_settings + "/${name}.py") (
+          [
+            "__init__"
+            "resources"
+          ]
+          ++ modules
+        )
+      );
+    };
+  renderSource = builderSource [
+    "render"
+    "model"
+    "palette"
+    "bindings"
+    "ideavim"
+  ];
   python = pkgs.python3.withPackages (ps: [ ps.pillow ]);
   appPython = pkgs.python3.withPackages (ps: [
     ps.pygobject3
@@ -57,7 +80,7 @@ let
       gobject-introspection
     ]
   );
-  #Gtk.FileDialog needs the compiled schemas even without a settings portal.
+  # Gtk.FileDialog needs the compiled schemas even without a settings portal.
   gtkData = lib.concatMapStringsSep ":" pkgs.glib.getSchemaDataDirPath [
     pkgs.gtk4
     pkgs.gsettings-desktop-schemas
@@ -140,7 +163,7 @@ let
     "sway/watch-outputs.sh"
     "bash/interactive.bash"
   ];
-  generated = pkgs.runCommand "framework-config" { } ''
+  guiCheck = pkgs.runCommand "framework-check-gtk" { } ''
     # Test the launcher's GI paths without writing to a user font cache.
     export XDG_CACHE_HOME="$TMPDIR/cache"
     ${gtkEnvironment}
@@ -153,6 +176,9 @@ let
     schemas = Gio.SettingsSchemaSource.get_default()
     assert schemas and schemas.lookup("org.gtk.gtk4.Settings.FileChooser", True)
     PY
+    touch "$out"
+  '';
+  generated = pkgs.runCommand "framework-config" { } ''
     mkdir -p settings
     mkdir -p templates
     cp -r ${../config/icons} templates/icons
@@ -163,23 +189,24 @@ let
     ${lib.concatMapStringsSep "\n" (
       file: "install -Dm444 ${../config + "/${file}"} templates/${file}"
     ) templates}
-    PYTHONPATH=${source} ${python}/bin/python -m framework_settings.render \
+    PYTHONPATH=${renderSource} ${python}/bin/python -m framework_settings.render \
       "$out" ${asset prefs."appearance.wallpaper"} ${asset prefs."bootloader.theme"}
   '';
 in
 {
+  system.checks = [ guiCheck ];
   _module.args = {
     inherit prefs generated xdgTemplates;
     editorInit = command "framework-editor-defaults" "--jetbrains";
     backupJob = command "framework-backup" "--scheduled";
     updateJob = command "framework-update" "--prepare-update";
     grubTheme = import ./grub-theme.nix {
+      source = builderSource [ "themes" ];
       inherit
         pkgs
         prefs
         catalog
         generated
-        source
         python
         ;
     };

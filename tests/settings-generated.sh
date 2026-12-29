@@ -35,9 +35,13 @@ build() {
     let pkgs = import <nixpkgs> {};
         module = import (root + "/modules/settings.nix") { inherit pkgs; inherit (pkgs) lib; };
         args = module._module.args;
-    in assert args.prefs."bootloader.theme" != "standard" || args.grubTheme == null; args.generated'
+    in assert args.prefs."bootloader.theme" != "standard" || args.grubTheme == null;
+       [ args.generated ] ++ module.system.checks' | sed -n '1p'
 }
 out=$(build)
+# The GTK check must still build, but UI-only edits must reuse generated files.
+printf '\n# UI-only change\n' >>"$tmp/tools/framework-settings/framework_settings/gtk_projects.py"
+test "$(build)" = "$out"
 grep -Fxq "bindsym --no-repeat \$mod+Shift+d exec framework-window more" "$out/sway/config"
 grep -Fq '"motion": "off"' "$out/waybar/config.json"
 grep -Fq '"cffi/clock"' "$out/waybar/config.json"
