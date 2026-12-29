@@ -2,6 +2,7 @@
 
 import asyncio
 import subprocess
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
@@ -11,6 +12,7 @@ from .model import Values, changes, display
 from .operations import Operations
 from .plan import plan
 from .storage import Session
+from .updates import UpdateManager, UpdateStatus
 from .vcs import Git
 
 OPERATIONS = {
@@ -75,6 +77,60 @@ class Deployment:
         self.issues = self.schema.issues(session.values)
         self.git = Git(session)
         self.ops = Operations(session, authenticate, embedded)
+        self.updates = UpdateManager(self.ops)
+
+    async def prepare_update(self) -> None:
+        await asyncio.to_thread(self.updates.request)
+        self.view.notice("Check requested. You can close this panel while it runs.")
+
+    async def update_report(self) -> None:
+        from .maintenance import update_summary
+
+        status = self.updates.status()
+        report = await asyncio.to_thread(update_summary, status, self.s.active or {})
+        save = await self.view.review(
+            "Update report",
+            report,
+            "Export private copy" if not self.s.readonly else "",
+        )
+        if save and not self.s.readonly:
+            from .storage import atomic, private
+
+            path = private(self.s.state) / f"report-{time.time_ns()}.txt"
+            atomic(path, (report + "\n").encode())
+            await self.view.review("Report saved locally", str(path))
+
+    async def install_update(self, status: UpdateStatus) -> None:
+        from .maintenance import update_summary
+
+        self.s.writable()
+        if self.ops.embedded or not status.ready or status != self.updates.status():
+            raise ValueError("Reopen Framework Updates and review the current build.")
+        report = await asyncio.to_thread(update_summary, status, self.s.active or {})
+        if not await self.view.review(
+            "Install on next NixOS boot?",
+            "Updates the system profile and GRUB, saves nixpkgs-channel locally and synchronizes the root nixos channel. "
+            "Your session stays open. No restart, Git push or generation cleanup. "
+            "Choose a previous generation in GRUB if necessary.\n\n"
+            + report
+            + f"\n\nReviewed build\n{status.result}",
+            "Install for next boot",
+        ):
+            return
+        done = await self.view.start_progress()
+        try:
+            installed = await asyncio.to_thread(self.updates.install, status)
+        finally:
+            done()
+            self.s.refresh_active()
+        self.view.notice(installed.message)
+        if await self.view.review(
+            "Ready for next boot",
+            installed.message
+            + "\nThe release is saved locally. Review the pin if you want to publish it on main. Your personal channels and project files are unchanged.",
+            "Review Git diff",
+        ):
+            await self.publish(installed.candidate)
 
     def report(self) -> str:
         s = self.s
@@ -270,15 +326,24 @@ class Deployment:
             if await process.wait():
                 raise ValueError("Restart was refused. Restart manually when ready.")
 
-    async def publish(self) -> None:
+    async def publish(self, version: str = "") -> None:
         try:
-            review = await asyncio.to_thread(self.git.review, self.ops.verified or b"")
+            if version:
+                review = await asyncio.to_thread(self.git.review_pin, version)
+            else:
+                review = await asyncio.to_thread(
+                    self.git.review, self.ops.verified or b""
+                )
             message = await self.view.review(
-                "Commit preferences on main",
+                "Commit release pin on main"
+                if version
+                else "Commit preferences on main",
                 review.diff
-                + "\n\nOnly settings/preferences.json will be committed. Check that the diff contains no private data.",
+                + f"\n\nOnly {review.path} will be committed. Check that the diff contains no private data.",
                 "Commit",
-                "Update Framework preferences",
+                f"Update NixOS to {version}"
+                if version
+                else "Update Framework preferences",
             )
             if not message:
                 return

@@ -171,6 +171,7 @@ in
     inherit prefs generated xdgTemplates;
     editorInit = command "framework-editor-defaults" "--jetbrains";
     backupJob = command "framework-backup" "--scheduled";
+    updateJob = command "framework-update" "--prepare-update";
     grubTheme = import ./grub-theme.nix {
       inherit
         pkgs

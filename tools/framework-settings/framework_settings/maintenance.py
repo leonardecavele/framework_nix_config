@@ -1,6 +1,5 @@
 """Read-only checks. Activation and rollback always use the existing deployment flow."""
 
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -10,6 +9,47 @@ from .backup import stamp
 from .local import Local, active
 from .model import Values
 from .session import query, run
+from .updates import UpdateStatus
+
+
+def update_summary(status: UpdateStatus, prefs: Values) -> str:
+    """Keep local paths, command output and NAS credentials out of exports."""
+    lines = [
+        f"Running    {status.current}",
+        f"Candidate    {status.candidate or '—'}",
+        f"Last check    {status.checked or 'No record'}",
+        status.message,
+    ]
+    if status.details and status.state in ("ready", "pending"):
+        lines += ["", status.details]
+    lines.append("")
+    for path in ("/nix", "/boot"):
+        try:
+            lines.append(
+                f"{path}    {shutil.disk_usage(path).free / 2**30:.2f} GiB free"
+            )
+        except OSError:
+            lines.append(f"{path}    Unavailable")
+    try:
+        last = stamp(Local("backup").data.get("success", 0))
+    except (ValueError, TypeError, OverflowError, OSError):
+        last = "Unavailable"
+    keep = (
+        f"Keep at least {prefs['system.keep']}"
+        if prefs.get("system.retention")
+        else "Off"
+    )
+    lines += [
+        f"Last successful backup    {last}",
+        f"Profile cleanup    {keep}",
+        "Store collection    "
+        + (str(prefs.get("system.frequency")) if prefs.get("system.gc") else "Off"),
+        "Weekly preparation    "
+        + ("On AC power" if prefs.get("system.autoPrepare") else "Off"),
+        "",
+        "Hardware, login and boot still require a real restart. GRUB restores a system generation, not personal data.",
+    ]
+    return "\n".join(lines)
 
 
 def preview(values: Values, privileged: bool = False) -> str:
@@ -105,24 +145,13 @@ def details(key: str) -> str:
     if key == "caches":
         return run("du", "-xhd1", str(Path.home() / ".cache"), timeout=60)
     if key == "updates":
-        expected = Path("/etc/framework/release").read_text().splitlines()[0]
-        if not re.fullmatch(r"\d\d\.\d\d\.\d+\.[0-9a-f]+", expected):
-            raise ValueError("Check release pin")
-        revision = run(
-            "curl",
-            "-fsSL",
-            "--proto",
-            "=https",
-            "--max-time",
-            "12",
-            "https://channels.nixos.org/nixos-" + expected[:5] + "/git-revision",
-            timeout=15,
-        )
-        if not re.fullmatch("[0-9a-f]{40}", revision):
-            raise ValueError("Invalid channel response")
-        return f"Expected   {expected}\nStable   {revision}\n" + (
-            "Same revision."
-            if revision.startswith(expected.split(".")[-1])
-            else "Different revision. Review the release before updating nixpkgs-channel. No channel has been changed."
+        from .release import installed, latest
+
+        current = installed(Path("/run/current-system"))
+        candidate = latest(current)
+        return f"Running   {current}\nStable   {candidate}\n" + (
+            "Up to date."
+            if current == candidate
+            else "New stable release available. Open Framework Updates to prepare it."
         )
     return system()

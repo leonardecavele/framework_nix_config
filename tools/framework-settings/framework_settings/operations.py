@@ -1,22 +1,42 @@
 """Explicit NixOS operations. Only the authenticated subcommand gets privileges."""
 
 import datetime
-import re
+import fcntl
+import os
 import subprocess
 import tempfile
 from collections.abc import Callable
+from contextlib import contextmanager
 from pathlib import Path
 
 from .model import Values
+from .release import version_of
 from .storage import Session, private
 
 STORE = Path("/nix/store")
 CURRENT = Path("/run/current-system")
 PROFILE = Path("/nix/var/nix/profiles/system")
 ENTRY = Path("/etc/nixos/configuration.nix")
-PIN = re.compile(
-    r"https://releases\.nixos\.org/nixos/\d\d\.\d\d/nixos-\d\d\.\d\d\.\d+\.[0-9a-f]{12,40}"
-)
+
+
+@contextmanager
+def exclusive(session: Session):
+    """Serialize system operations from the GUI, terminal and background job."""
+    fd = os.open(
+        private(session.state) / "operation.lock",
+        os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW,
+        0o600,
+    )
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError(
+                "A build or system operation is already in progress."
+            ) from None
+        yield
+    finally:
+        os.close(fd)
 
 
 def info(repo: Path) -> str:
@@ -107,7 +127,16 @@ class Operations:
                 return ENTRY
         return self.session.repo / "configuration.nix"
 
+    def start_log(self, action: str) -> None:
+        name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        self.log = private(self.session.state) / f"{name}-{action}.log"
+        self.log.touch(mode=0o600, exist_ok=False)
+
     def run(self, action: str) -> str:
+        with exclusive(self.session):
+            return self._run(action)
+
+    def _run(self, action: str) -> str:
         s = self.session
         s.trusted()
         if action not in ("build", "switch", "boot", "rollback", "update"):
@@ -122,9 +151,7 @@ class Operations:
             s.check_targets()
         if action in ("build", "switch", "boot"):
             s.save()
-        name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-        self.log = private(s.state) / f"{name}-{action}.log"
-        self.log.touch(mode=0o600, exist_ok=False)
+        self.start_log(action)
         if applying:
             s.record_apply(action, "building")
         try:
@@ -149,12 +176,10 @@ class Operations:
         sudo = ["sudo", "-n", "--"]
         if action == "update":
             url = (s.repo / "nixpkgs-channel").read_text().strip()
-            if not PIN.fullmatch(url):
-                raise ValueError("Unexpected Nixpkgs release URL")
+            version_of(url)
             self.authenticate()
             s.trusted()
-            self.command(sudo + ["nix-channel", "--add", url, "nixos"], cwd)
-            self.command(sudo + ["nix-channel", "--update", "nixos"], cwd)
+            self.sync_channel(url, cwd)
             return "Root channel synchronized. Build separately to use it."
         if action == "rollback":
             previous = PROFILE.readlink()
@@ -182,7 +207,27 @@ class Operations:
         self.command(
             ["nixos-rebuild", "build", "-I", f"nixos-config={self.entry()}"], cwd
         )
-        result = (cwd / "result").resolve(strict=True)
+        result = self.verify(cwd / "result")
+        s.current()
+        if action == "build":
+            self.verified = s.raw
+            return f"Built {result.name}. No activation."
+        s.check_targets()
+        self.authenticate()
+        s.trusted()
+        s.current()
+        s.check_targets()
+        return self.activate(action, result, cwd)
+
+    def sync_channel(self, url: str, cwd: Path) -> None:
+        version_of(url)
+        sudo = ["sudo", "-n", "--", "nix-channel"]
+        self.command(sudo + ["--add", url, "nixos"], cwd)
+        self.command(sudo + ["--update", "nixos"], cwd)
+
+    def verify(self, path: Path) -> Path:
+        s = self.session
+        result = path.resolve(strict=True)
         if (
             result.parent != STORE
             or not (result / "bin/switch-to-configuration").is_file()
@@ -194,15 +239,11 @@ class Operations:
             raise ValueError(
                 "Built profile uses different preferences or repository. Check the system entry point."
             )
-        s.current()
-        if action == "build":
-            self.verified = s.raw
-            return f"Built {result.name}. No activation."
-        s.check_targets()
-        self.authenticate()
-        s.trusted()
-        s.current()
-        s.check_targets()
+        return result
+
+    def activate(self, action: str, result: Path, cwd: Path) -> str:
+        s = self.session
+        sudo = ["sudo", "-n", "--"]
         s.record_apply(action, "activating")
         self.note(
             f"Applying {result}. If interrupted, inspect the system profile from a TTY."

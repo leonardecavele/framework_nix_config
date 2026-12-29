@@ -45,6 +45,14 @@ def parse(
 
 def main() -> None:
     argv = sys.argv[1:]
+    if argv in (["--prepare-update"], ["--prepare-update", "--scheduled"]):
+        from .updates import background
+
+        try:
+            background(scheduled=len(argv) == 2)
+        except (OSError, ValueError, RuntimeError) as exc:
+            sys.exit(str(exc))
+        return
     if argv[:1] == ["--jetbrains"] and len(argv) == 2:
         from . import jetbrains
 

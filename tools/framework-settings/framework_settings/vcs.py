@@ -5,6 +5,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 
+from . import release
 from .resources import regular
 from .storage import PREFERENCES, Session, atomic, private
 
@@ -14,6 +15,7 @@ class Review:
     head: str
     diff: str
     data: bytes
+    path: str = PREFERENCES
 
 
 class Git:
@@ -89,23 +91,48 @@ class Git:
             raise ValueError("No preference changes to commit")
         return Review(head, diff, verified)
 
+    def review_pin(self, version: str) -> Review:
+        s = self.session
+        s.trusted()
+        s.check_targets()
+        head = self.main()
+        path = release.PIN_FILE
+        data = (release.url(version) + "\n").encode()
+        if (
+            not s.next_target
+            or release.installed(s.next_target) != version
+            or regular(s.repo / path, 512) != data
+            or self.text("diff", "--cached", "--name-only", "--", path)
+        ):
+            raise ValueError("Check the installed release, pin and staging area first.")
+        diff = self.text("diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", path)
+        if not diff:
+            raise ValueError("No release change to commit")
+        return Review(head, diff, data, path)
+
     def commit(self, review: Review, message: str) -> str:
         if not message.strip() or len(message) > 120 or not message.isprintable():
             raise ValueError("Enter a short commit subject without secrets")
-        if self.review(review.data) != review:
+        current = (
+            self.review_pin(release.version_of(review.data.decode().strip()))
+            if review.path == release.PIN_FILE
+            else self.review(review.data)
+        )
+        if current != review:
             raise ValueError("Git changed since review. Inspect the new diff.")
         private(self.session.state)
         if self.pending.exists():
             raise ValueError("Resolve the previous pending push first")
-        self.run("commit", "--only", "-m", message, "--", PREFERENCES)
+        self.run("commit", "--only", "-m", message, "--", review.path)
         head = self.main()
         if (
-            self.version(head) != review.data
+            self.run("show", f"{head}:{review.path}") != review.data
             or self.text("rev-parse", "HEAD^") != review.head
-            or self.text("diff", "--name-only", review.head, head) != PREFERENCES
+            or self.text("diff", "--name-only", review.head, head) != review.path
         ):
             raise ValueError("Unexpected local commit. Push stopped for inspection.")
-        self.session.original = review.data
+        if review.path == PREFERENCES:
+            self.session.original = review.data
         atomic(self.pending, head.encode())
         return head
 
@@ -113,7 +140,10 @@ class Git:
         self.session.writable()
         if self.main() != head or regular(self.pending, 128) != head.encode():
             raise ValueError("Local main changed. Inspect it before publishing.")
-        if self.text("diff", "--name-only", head + "^", head) != PREFERENCES:
+        if self.text("diff", "--name-only", head + "^", head) not in (
+            PREFERENCES,
+            release.PIN_FILE,
+        ):
             raise ValueError("Unexpected changes in the pending commit")
         # ls-remote consults the fetch URL. A pushurl can redirect the write
         # or fan it out to additional repositories the user did not review.
