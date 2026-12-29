@@ -171,6 +171,8 @@ Le rapport compare une sélection de composants, dont noyau, Firefox, Neovim et 
 
 ### En cas de problème
 
+Même après un `git pull` propre, une modification d’un fichier déployé peut bloquer la préparation. Le message précise le fichier concerné. Examiner la nouvelle configuration et la déployer séparément avant de relancer la mise à jour. Le gestionnaire revérifie aussi le dernier déploiement, la durée de validité de sept jours et la présence du résultat après authentification. Si la préparation a expiré, relancer **Check & prepare**. Si un déploiement a été interrompu, commencer par **F3 → Previous operations** et vérifier la génération en attente.
+
 - **Préparation bloquée** — Consulter `systemctl --user status framework-update.service` ou `journalctl --user -u framework-update-weekly.service -n 40`. Pour vérifier le minuteur, utiliser `systemctl --user list-timers framework-update-weekly.timer`. L’installation reste indisponible dans Neovim et en lecture seule.
 - **Échec après authentification** — Vérifier le profil et GRUB avant toute nouvelle action. La sélection du profil, l’écriture locale et la synchronisation du canal sont trois opérations distinctes. Si le profil a changé, comparer `cat /nix/var/nix/profiles/system/etc/framework/release` avec `cat nixpkgs-channel`. Rétablir la bonne publication après examen en cas de divergence, puis utiliser **F3 → Sync pinned Nixpkgs channel**. Cette dernière commande ne reconstruit rien.
 - **Problème au démarrage** — Choisir une génération précédente dans GRUB. Un retour arrière ne restaure ni le clone Git ni les fichiers personnels. Réconcilier la version du dépôt avec la génération choisie avant de reconstruire. Consulter le [guide des sauvegardes](backups.md).

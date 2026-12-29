@@ -43,6 +43,8 @@ Le premier Firefox rejoint la gauche du terminal principal si les deux sont les 
 
 ## Accès de secours
 
+Si les épingles par défaut réapparaissent ou que la liste des projets devient indisponible, vérifier le chemin indiqué par la notification ou le lanceur. `taskbar.json` et `projects.json` se trouvent dans `${XDG_STATE_HOME:-$HOME/.local/state}/framework/`. Chacun est indépendant. En cas d’erreur, le bureau conserve le fichier intact et bloque les écritures concernées. Les applications et les réglages restent accessibles. Conserver une copie avant toute réparation. Après restauration d’un fichier valide, fermer et rouvrir le menu pour le relire, sans redémarrer la session.
+
 Les commandes sans option choisissent GTK 4 sous Wayland et Textual en console. Les appels historiques avec paramètres restent en mode texte. Pour choisir explicitement une interface, utiliser par exemple
 
 ```bash
