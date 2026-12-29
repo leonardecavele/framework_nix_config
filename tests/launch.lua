@@ -1,5 +1,33 @@
 -- Exercise the picker, workspace variables, a process task and job control.
+local function check_web()
+  local fn, web = vim.fn, require("framework.web")
+  local outer = fn.tempname()
+  local repo = outer .. "/inner"
+  fn.mkdir(repo .. "/.git", "p")
+  fn.mkdir(repo .. "/src")
+  fn.mkdir(outer .. "/node_modules/.bin", "p")
+  fn.writefile({ '{"scripts":{"other":"true"}}' }, outer .. "/package.json")
+  local prettier = outer .. "/node_modules/formatter"
+  fn.writefile(
+    { "#!" .. fn.exepath("sh"), 'test "$1" = "--stdin-filepath" || exit 1', "echo formatted" },
+    prettier
+  )
+  fn.setfperm(prettier, "rwx------")
+  assert(vim.uv.fs_symlink("../formatter", outer .. "/node_modules/.bin/prettier"))
+  local file = repo .. "/src/source.txt"
+  fn.writefile({ "original" }, file)
+  vim.cmd.edit(file)
+  assert(#web.scripts(file) == 0 and not web.prettier(), "Used tooling outside the Git repository")
+  fn.writefile({ '{"scripts":["other"]}' }, repo .. "/package.json")
+  assert(#web.scripts(file) == 0, "Invalid scripts should not break the Run picker")
+  assert(fn.rename(outer .. "/node_modules", repo .. "/node_modules") == 0)
+  assert(web.prettier() and fn.getline(1) == "formatted", "Project-local formatter missed")
+  assert(fn.readfile(file)[1] == "original")
+  vim.cmd("edit!")
+end
+
 local function check()
+  check_web()
   local api, fn, runner = vim.api, vim.fn, require("framework.run")
   local root = fn.tempname()
   fn.mkdir(root .. "/.vscode", "p")
@@ -60,6 +88,20 @@ local function check()
   assert(vim.wait(5000, function()
     return not runner.job and runner.status == "exit 1"
   end))
+  vim.cmd.RunPanel()
+  -- A cancelled build that exits cleanly must not start a program or debugger.
+  runner.launch({ program = "touch", args = { "unexpected" }, cwd = root }, {
+    argv = { "sh", "-c", "trap 'exit 0' HUP TERM; touch waiting; while :; do sleep 0.05; done" },
+    cwd = root,
+  })
+  assert(vim.wait(5000, function()
+    return fn.filereadable(root .. "/waiting") == 1
+  end))
+  vim.cmd.RunStop()
+  assert(vim.wait(5000, function()
+    return not runner.job
+  end))
+  assert(runner.status == "stopped" and fn.filereadable(root .. "/unexpected") == 0)
   vim.cmd.RunPanel()
   local source, windows = api.nvim_get_current_buf(), #api.nvim_list_wins()
   runner.launch({ program = root .. "/missing", args = {}, cwd = root })

@@ -1,7 +1,7 @@
 local M = {}
 local api = vim.api
 -- Bound both the rg stream and the expanded before/after lines in quickfix.
-local max_bytes = 8 * 1024 * 1024
+local max_bytes, max_file_bytes = 8 * 1024 * 1024, 2 * 1024 * 1024
 local narrow = "Too many results. Narrow the search."
 
 -- ripgrep supplies the byte ranges and the expanded captures, including repeated matches on one line.
@@ -20,14 +20,14 @@ local function parse(job, dir)
       local old = data.lines.text:gsub("\r?\n$", "")
       for _, m in ipairs(data.submatches) do
         local new = assert(m.replacement.text, "Unsupported replacement")
-        size = size + #old * 2 + #new
+        size = size + #old * 2 + #new + #path
         assert(#matches < 5000 and size <= max_bytes, narrow)
         table.insert(matches, {
           filename = path,
           lnum = data.line_number,
           col = m.start + 1,
           text = old .. "  ->  " .. old:sub(1, m.start) .. new .. old:sub(m["end"] + 1),
-          user_data = { old = old, new = new, finish = m["end"] },
+          user_data = { path = path, line = data.line_number, old = old, new = new, finish = m["end"] },
         })
       end
     end
@@ -42,7 +42,8 @@ function M.search(root, pattern, replacement, kind, directory, callback)
     dir and vim.fn.isdirectory(dir) == 1 and vim.fs.relpath(vim.uv.fs_realpath(root), dir),
     "Choose a directory inside the project"
   )
-  local args = { "rg", "--no-config", "--json", "--max-filesize", "2M", "--replace=" .. replacement }
+  local args =
+    { "rg", "--no-config", "--json", "--max-filesize", tostring(max_file_bytes), "--replace=" .. replacement }
   if kind and kind ~= "" then
     vim.list_extend(args, { "--type=" .. kind })
   end
@@ -87,12 +88,20 @@ function M.preview(entries, first, last)
   local changes, disk = {}, {}
   for i = first, last do
     local item = entries[i]
-    local path = item.filename or api.nvim_buf_get_name(item.bufnr)
-    if vim.fn.filereadable(path) == 0 then
-      return vim.notify("Missing file. Search again.", vim.log.levels.WARN)
+    local data = item.user_data
+    -- Quickfix follows buffer renames and adjusts line numbers after edits.
+    local path = item.filename or (api.nvim_buf_is_valid(item.bufnr) and api.nvim_buf_get_name(item.bufnr))
+    if path ~= data.path or item.lnum ~= data.line or vim.uv.fs_realpath(path) ~= path then
+      return vim.notify("File moved or changed. Search again.", vim.log.levels.WARN)
     end
-    disk[path] = disk[path] or vim.fn.readfile(path)
-    local data, row = item.user_data, item.lnum - 1
+    if not disk[path] then
+      local stat = vim.uv.fs_stat(path)
+      if not stat or stat.type ~= "file" or stat.size > max_file_bytes or vim.fn.filereadable(path) == 0 then
+        return vim.notify("File unavailable or too large. Search again.", vim.log.levels.WARN)
+      end
+      disk[path] = vim.fn.readfile(path)
+    end
+    local row = item.lnum - 1
     if disk[path][item.lnum] ~= data.old then
       return vim.notify("Stale result. Search again.", vim.log.levels.WARN)
     end

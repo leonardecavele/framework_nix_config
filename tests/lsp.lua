@@ -125,6 +125,16 @@ local function check()
   end)
   local api = vim.api
   local source_lines = api.nvim_buf_get_lines(buf, 0, -1, false)
+  -- A late reply with unversioned edits must not be offered after a saved edit.
+  local insertion = { range = { start = params.position, ["end"] = params.position }, newText = "late" }
+  local late = { changes = { [params.textDocument.uri] = { insertion } } }
+  client.handlers["textDocument/rename"](nil, late, {
+    client_id = client.id,
+    bufnr = buf,
+    version = vim.lsp.util.buf_versions[buf] - 1,
+    params = rename,
+  })
+  assert(api.nvim_get_current_buf() == buf, "Accepted a stale rename")
   local function review()
     vim.lsp.buf.rename(rename.newName, { name = server })
     await("Rename did not open a diff", function()

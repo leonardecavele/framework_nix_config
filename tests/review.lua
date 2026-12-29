@@ -64,6 +64,26 @@ local function check()
   local moved = review.prepare({ changes = { [escaped] = replace("X") } }, "utf-8", { old = old, new = new })
   moved.apply()
   assert(fn.getbufline(vim.uri_to_bufnr(new), 1)[1] == "Xbc")
+  -- Quickfix follows a renamed buffer even if it now points to a different file.
+  local replace_project = require("framework.replace")
+  local original, alias = dir .. "/original.txt", dir .. "/alias.txt"
+  fn.writefile({ "same line" }, original)
+  local matches
+  replace_project.search(dir, "same line", "change", "txt", ".", function(list)
+    matches = list
+  end)
+  assert(vim.wait(5000, function()
+    return matches ~= nil
+  end) and #matches == 1)
+  fn.setqflist({}, " ", { items = matches })
+  local target = fn.getqflist()[1].bufnr
+  fn.bufload(target)
+  fn.writefile({ "same line" }, alias)
+  api.nvim_buf_set_name(target, alias)
+  assert(not replace_project.preview(fn.getqflist(), 1, 1), "Renamed quickfix target accepted")
+  assert(not vim.bo[target].modified)
+  assert(fn.delete(original) == 0 and vim.uv.fs_symlink(alias, original))
+  assert(not replace_project.preview(matches, 1, 1), "Replacement followed an external symlink")
   print("Review: Unicode, missing, read-only, unsaved and immutable edits OK")
 end
 local ok, failure = xpcall(check, debug.traceback)

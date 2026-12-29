@@ -31,6 +31,14 @@ vim.lsp.config("*", {
       if err or not edit then
         return vim.notify(err and err.message or "No rename edits", vim.log.levels.WARN)
       end
+      -- A saved edit can race the reply, even for an unversioned WorkspaceEdit.
+      if
+        not vim.api.nvim_buf_is_loaded(ctx.bufnr)
+        or ctx.version ~= vim.lsp.util.buf_versions[ctx.bufnr]
+        or ctx.params.textDocument.uri ~= vim.uri_from_bufnr(ctx.bufnr)
+      then
+        return vim.notify("Source changed. Request the rename again.", vim.log.levels.WARN)
+      end
       local client = vim.lsp.get_client_by_id(ctx.client_id)
       if client then
         require("framework.review").offer(edit, client.offset_encoding)

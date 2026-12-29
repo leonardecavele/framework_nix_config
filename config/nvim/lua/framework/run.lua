@@ -131,12 +131,13 @@ local function start(argv, opts, stage, next_step)
       if job ~= M.job then
         return
       end
-      M.job = nil
-      status("exit " .. code)
-      if M.restart then
-        M.restart = nil
+      -- A task can handle the stop signal and still return success.
+      local request = M.request
+      M.job, M.request = nil, nil
+      status(request and "stopped" or "exit " .. code)
+      if request == "restart" then
         M.current()
-      elseif code == 0 and next_step then
+      elseif not request and code == 0 and next_step then
         project.source()
         next_step()
       end
@@ -182,7 +183,7 @@ end
 
 function M.stop(restart)
   if M.job then
-    M.restart = restart
+    M.request = restart and "restart" or "stop"
     vim.fn.jobstop(M.job)
   elseif restart and M.last then
     M.last()
