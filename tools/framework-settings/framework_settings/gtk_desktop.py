@@ -9,7 +9,7 @@ from typing import Any
 
 from . import session, workspace
 from .gtk_window import Gdk, GLib, Gtk, Window, later
-from .local import Local, active
+from .local import active
 from .palette import current, tokens
 from .render import expand
 
@@ -303,10 +303,11 @@ class Desktop:
         if name in ("menu", "search", "projects"):
             from .gtk_projects import Projects
 
+            if self.bar.tasks.recover():
+                self.bar.publish()
+                if prepared:
+                    prepared.render()
             view = prepared or Projects(readonly, self.bar, name)
-            if prepared:
-                # The TUI may have changed recent projects since session startup.
-                view.local = Local("projects")
             view.fit(w, h)
             return view
         if name == "calendar":

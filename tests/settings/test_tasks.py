@@ -11,7 +11,7 @@ from unittest.mock import Mock
 import pytest
 from framework_settings import applications, palette, workspace
 from framework_settings.applications import Catalog, Scope, Tasks, discord_badge, rank
-from framework_settings.local import Local
+from framework_settings.local import DesktopState, Local
 
 
 def entry(name, visible=True, wm=None):
@@ -30,6 +30,38 @@ def window(number, pid=410):
     )
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"",
+        b"{",
+        b'{"pins": null}',
+        b'{"pins":[[]]}',
+        b'{"matches":false}',
+        b'{"matches":{"mpv":[]}}',
+        b'{"pins":["bad\\u0000id"]}',
+        b"x" * 131073,
+    ],
+)
+def test_damaged_taskbar_keeps_defaults_and_open_windows(repo, raw):
+    path = Local("taskbar").path
+    path.parent.mkdir(parents=True, mode=0o700)
+    path.write_bytes(raw)
+    catalog = Catalog([entry("kitty"), entry("mpv")])
+    tasks = Tasks(catalog, DesktopState("taskbar"))
+    tasks.update([window(7)])
+    assert tasks.pins == ["kitty.desktop"]
+    assert [row[3] for row in tasks.rows()] == ["closed", "open"]
+    with pytest.raises(ValueError, match="taskbar.json"):
+        tasks.change("mpv.desktop", "pin")
+    assert tasks.pins == ["kitty.desktop"] and path.read_bytes() == raw
+    path.write_text('{"pins":[]}')
+    assert tasks.recover() and not tasks.pins
+    assert tasks.recent("mpv.desktop").id == 7
+    tasks.change("mpv.desktop", "pin")
+    assert Local("taskbar").data["pins"] == ["mpv.desktop"]
+
+
 def test_tasks_across_desktops_and_sessions(repo):
     catalog = Catalog(
         [
@@ -41,7 +73,7 @@ def test_tasks_across_desktops_and_sessions(repo):
             entry("jetbrains-webstorm"),
         ]
     )
-    tasks = Tasks(catalog, Local("taskbar"))
+    tasks = Tasks(catalog, DesktopState("taskbar"))
     assert catalog.identify("hidden") is None
     assert catalog.identify("product-UI") == "product.desktop"
     assert catalog.image("mpv.desktop") == "application-x-executable"
@@ -69,7 +101,7 @@ def test_tasks_across_desktops_and_sessions(repo):
     assert tasks.recent("mpv.desktop") == b
     assert list(tasks.rows())[2][3] == "open"
     tasks.update([])
-    next_session = Tasks(catalog, Local("taskbar"))
+    next_session = Tasks(catalog, DesktopState("taskbar"))
     assert next_session.pins == [
         "kitty.desktop",
         "discord.desktop",
@@ -295,7 +327,7 @@ def test_urgency_is_not_an_unread_count_and_ide_ids_remain_distinct(repo):
     catalog = Catalog(
         [entry("jetbrains-goland"), entry("jetbrains-rustrover"), entry("discord")]
     )
-    tasks = Tasks(catalog, Local("taskbar"))
+    tasks = Tasks(catalog, DesktopState("taskbar"))
     a = replace(window(1), identity="GoLand", urgent=True)
     b = replace(window(2), identity="jetbrains-RustRover", native=False)
     tasks.update([a, b])

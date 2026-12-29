@@ -1,23 +1,29 @@
 """The two project pickers share discovery policy, confirmation and persistence."""
 
 import asyncio
+from copy import deepcopy
 from pathlib import Path
 from typing import Protocol
 
 from . import projects
-from .local import Local
+from .local import DesktopState
 from .prompts import Prompts
 
 
 class Picker(Prompts, Protocol):
-    local: Local
+    local: DesktopState
     editors: dict[str, str]
 
     def preferred(self, path: Path) -> str: ...
 
 
 async def project_action(self: Picker, key: str, root: Path | None) -> bool:
-    data = self.local.data
+    if self.local.error:
+        raise ValueError(self.local.error)
+    if key == "scan":
+        return False
+    # Keep cancelled choices and failed writes out of later actions.
+    data = deepcopy(self.local.data)
     if key in ("add", "roots"):
         name = "roots" if key == "roots" else "manual"
         saved = data.setdefault(name, ["~/projects", "~/42"] if name == "roots" else [])
@@ -39,8 +45,8 @@ async def project_action(self: Picker, key: str, root: Path | None) -> bool:
             path = str(projects.folder(folder))
             if path not in saved:
                 saved.insert(0, path)
-        self.local.save()
-    elif key != "scan":
+        self.local.save(data)
+    else:
         if root is None:
             return False
         path = str(root)
@@ -56,7 +62,7 @@ async def project_action(self: Picker, key: str, root: Path | None) -> bool:
             exceptions.pop(path, None)
             for k in ("recent", "manual"):
                 data[k] = [p for p in data.get(k, []) if p != path]
-            self.local.save()
+            self.local.save(data)
         else:
             choice = self.preferred(root)
             if key == "editor" or choice not in self.editors:
@@ -86,6 +92,6 @@ async def project_action(self: Picker, key: str, root: Path | None) -> bool:
             data["recent"] = [path] + [p for p in data.get("recent", []) if p != path][
                 :19
             ]
-            self.local.save()
+            self.local.save(data)
             return True
     return False

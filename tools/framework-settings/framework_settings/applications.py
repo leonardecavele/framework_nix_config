@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import workspace
-from .local import Local
+from .local import DesktopState
 
 DEFAULTS = ("firefox", "kitty", "feishin", "discord", "nvim", "webstorm")
 ALIASES = {
@@ -83,13 +83,22 @@ class Catalog:
 
 
 class Tasks:
-    def __init__(self, catalog, state: Local):
+    def __init__(self, catalog, state: DesktopState):
         self.catalog = catalog
         self.state = state
         self.groups = {}
         self.history = []
         self.windows = []
         self.sort()
+
+    def recover(self):
+        if not self.state.error:
+            return False
+        self.state = DesktopState("taskbar")
+        if self.state.error:
+            return False
+        self.sort()
+        return True
 
     @property
     def pins(self):
@@ -116,13 +125,7 @@ class Tasks:
             pins.insert(j, pins.pop(i))
         else:
             raise ValueError("Choose an installed application.")
-        old = self.state.data
-        self.state.data = {**data, "pins": pins}
-        try:
-            self.state.save()
-        except Exception:
-            self.state.data = old
-            raise
+        self.state.save({**data, "pins": pins})
         self.sort()
 
     def sort(self):

@@ -1,10 +1,61 @@
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from framework_settings import ideavim, projects
 from framework_settings.daily import Daily
 from framework_settings.dialogs import Menu
-from framework_settings.local import Local
+from framework_settings.local import DesktopState, Local
+from framework_settings.project_actions import project_action
+
+
+def test_project_history_round_trips_unicode_paths(repo):
+    state = DesktopState("projects")
+    data = {"manual": [str(repo / "日本語\u3000課題")]}
+    state.save(data)
+    with pytest.raises(ValueError, match="manual"):
+        state.save({"manual": ["unpaired\ud800"]})
+    assert DesktopState("projects").data == data
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "raw", ["{", '{"roots":5}', '{"exceptions":[]}', '{"recent":[null]}']
+)
+async def test_bad_history_disables_only_project_actions(repo, raw):
+    path = Local("projects").path
+    path.parent.mkdir(parents=True, mode=0o700)
+    path.write_text(raw)
+    picker = SimpleNamespace(local=DesktopState("projects"))
+    with pytest.raises(ValueError, match="projects.json"):
+        await project_action(picker, "open", repo)
+    assert path.read_text() == raw
+
+
+@pytest.mark.asyncio
+async def test_cancelled_editor_and_stale_save_leave_no_local_draft(repo, monkeypatch):
+    state = DesktopState("projects")
+    state.save({"manual": [str(repo)]})
+    picker = SimpleNamespace(
+        local=state,
+        preferred=lambda _: "Choose editor",
+        editors={"Neovim": "nvim"},
+        choose=AsyncMock(return_value="save-Neovim"),
+        review=AsyncMock(return_value=False),
+    )
+    monkeypatch.setattr(
+        projects, "launch", Mock(side_effect=ValueError("direnv blocked"))
+    )
+    assert not await project_action(picker, "editor", repo)
+    assert state.data == {"manual": [str(repo)]}
+
+    Local("projects").save({"roots": []})
+    picker.review.return_value = True
+    with pytest.raises(ValueError, match="changed externally"):
+        await project_action(picker, "forget", repo)
+    assert state.data == {"manual": [str(repo)]}
+    assert Local("projects").data == {"roots": []}
 
 
 def test_project_priority_and_isolation(repo, monkeypatch):

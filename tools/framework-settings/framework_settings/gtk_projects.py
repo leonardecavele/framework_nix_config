@@ -21,7 +21,7 @@ from .gtk_window import (
     logo,
     scroll,
 )
-from .local import Local
+from .local import DesktopState
 from .project_actions import project_action
 
 
@@ -32,7 +32,7 @@ class Projects(Window):
         super().__init__("projects", "Framework", 680, 632)
         self.catalog = bar.catalog
         self.readonly, self.bar = readonly, bar
-        self.local = Local("projects")
+        self.local = DesktopState("projects")
         self.prefs = bar.desktop.prefs
         self.editors = projects.available(self.prefs)
         self.found = {}
@@ -55,7 +55,6 @@ class Projects(Window):
             label("", expand=True),
             button("Editor   F4", lambda: self.command("editor")),
         )
-        self.actions.set_sensitive(not readonly)
         footer = box(
             icon("UserRound"),
             label(getpass.getuser(), "strong", True),
@@ -93,14 +92,20 @@ class Projects(Window):
         if self.closed:
             return
         self.scan_id += 1
+        self.local = DesktopState("projects")
+        if self.local.error:
+            self.found = {}
+            self.render(preserve=True)
+            return
         gen = self.scan_id
+        data = self.local.data
 
         def show(found):
             if gen == self.scan_id:
                 self.found = found
                 self.render(preserve=True)
 
-        self.background(lambda: projects.discover(self.local.data), show)
+        self.background(lambda: projects.discover(data), show)
 
     def preferred(self, path):
         return projects.preferred(path, self.found[path], self.local.data, self.prefs)
@@ -219,6 +224,7 @@ class Projects(Window):
         self.index = 0
         self.rows = []
         self.actions.set_visible(category == "Projects")
+        self.actions.set_sensitive(not self.readonly and not self.local.error)
         self.tabs.set_visible(not home)
         self.status.set_text("")
         self.frame.get_vadjustment().set_value(0)
@@ -262,7 +268,11 @@ class Projects(Window):
                 self.body.append(self.row(entry))
             self.results += recent
             if not recent:
-                self.body.append(label("Add a project with F3.", "muted"))
+                self.body.append(
+                    label(
+                        self.local.error or "Add a project with F3.", "muted", wrap=True
+                    )
+                )
         else:
             self.tabs.append(
                 button(
@@ -284,7 +294,9 @@ class Projects(Window):
             self.results = self.matches(query, category)
             for entry in self.results:
                 self.body.append(self.row(entry))
-            if not self.results:
+            if self.local.error and category in ("Projects", "All"):
+                self.status.set_text(self.local.error)
+            elif not self.results:
                 self.status.set_text(
                     "No results. Try a shorter search or add a project with F3."
                 )
@@ -298,8 +310,9 @@ class Projects(Window):
         self.index = index
         row = self.rows[index]
         row.add_css_class("chosen")
-        bounds = row.get_allocation()
-        self.frame.get_vadjustment().clamp_page(bounds.y, bounds.y + bounds.height)
+        # Pins are nested in rows. Let the viewport translate their coordinates
+        # and wait for layout when a late project scan has rebuilt the list.
+        self.frame.get_child().scroll_to(row, None)
 
     def sync_search(self):
         if self.search.get_text().strip() != self.rendered:
@@ -328,6 +341,8 @@ class Projects(Window):
     def command(self, key, root=None):
         if self.busy or self.readonly:
             return
+        if self.local.error:
+            return self.notice(self.local.error)
         if root is None and key in ("editor", "forget"):
             self.sync_search()
             if not self.results or self.results[self.index][1] != "Projects":
@@ -339,7 +354,6 @@ class Projects(Window):
             if opened:
                 self.finish()
             else:
-                self.local = Local("projects")
                 self.scan()
                 self.search.grab_focus()
 

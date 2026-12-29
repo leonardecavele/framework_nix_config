@@ -13,7 +13,7 @@ from textual.widgets.option_list import Option
 
 from . import projects
 from .dialogs import Controls, List, Review
-from .local import Local, active
+from .local import DesktopState, active
 from .project_actions import project_action
 
 
@@ -29,7 +29,7 @@ class Projects(Controls):
     def __init__(self, readonly: bool = False):
         super().__init__()
         self.readonly = readonly
-        self.local = Local("projects")
+        self.local = DesktopState("projects")
         self.prefs = active()
         self.editors = projects.available(self.prefs)
         self.found: dict[Path, set[str]] = {}

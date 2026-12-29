@@ -20,7 +20,7 @@ from .gtk_window import (
     logo,
     scroll,
 )
-from .local import Local
+from .local import DesktopState
 
 FORMAT = "a(sssss)"
 
@@ -53,7 +53,10 @@ class Taskbar:
         self.hover = Hover(self)
         self.launches = {}
         self.catalog = Catalog(Gio.AppInfo.get_all())
-        self.tasks = Tasks(self.catalog, Local("taskbar"))
+        state = DesktopState("taskbar")
+        if state.error:
+            desktop.error(state.error)
+        self.tasks = Tasks(self.catalog, state)
         self.monitor = Gio.AppInfoMonitor.get()
         self.monitor.connect("changed", self.refresh)
         self.action = Gio.SimpleAction.new_stateful(

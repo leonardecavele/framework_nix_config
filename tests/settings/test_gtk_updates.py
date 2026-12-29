@@ -48,6 +48,39 @@ def test_quick_panel_cancels_pending_sliders(monkeypatch):
     assert context.find_source_by_id(scheduled) is None
 
 
+def test_launcher_can_search_apps_with_damaged_history(repo):
+    from framework_settings.gtk_projects import Projects
+    from framework_settings.local import Local
+
+    path = Local("projects").path
+    path.parent.mkdir(parents=True, mode=0o700)
+    path.write_text("{")
+    bar = SimpleNamespace(
+        catalog=SimpleNamespace(
+            apps=["Test app"],
+            title=str,
+            image=lambda _: "application-x-executable",
+            identify=lambda _: None,
+        ),
+        desktop=SimpleNamespace(prefs={}),
+        tasks=SimpleNamespace(pins=[]),
+        open=Mock(),
+    )
+    view = Projects(False, bar, "menu")
+    try:
+        view.scan()
+        view.choose_tab("Projects")
+        assert not view.actions.get_sensitive()
+        assert "projects.json" in view.status.get_text()
+        view.search.set_text("Test app")
+        view.choose_tab("All")
+        view.submit()
+        bar.open.assert_called_once_with("Test app")
+        assert path.read_text() == "{"
+    finally:
+        view.finish()
+
+
 def test_launcher_keeps_selection_when_project_scan_finishes(repo, monkeypatch):
     from framework_settings.gtk_projects import Projects
 
