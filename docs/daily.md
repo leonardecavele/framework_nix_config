@@ -9,6 +9,7 @@ Sous Sway, la [barre inférieure](desktop.md) donne accès aux fenêtres GTK. Ou
 | Reprendre un terminal | `Super+t` masque le terminal flottant ou le rappelle sur le bureau courant. Fermer le shell termine ses processus. `Super+Entrée` ouvre toujours une autre fenêtre. |
 | Restaurer un texte ou une image | `Super+Maj+v`, chercher, valider, puis coller dans l’application cible. `Super+v` conserve la séparation verticale. |
 | Modifier une préférence durable | `framework-config`, `/` pour chercher, `F2` pour examiner les effets. Voir [enregistrement, construction et activation](settings.md). |
+| Mettre NixOS à jour | **Settings → Maintenance → Framework Update** ou **Config → Updates**. [Vérifier et préparer le prochain démarrage](settings.md#framework-update). |
 
 Les combinaisons sont [modifiables](shortcuts.md). Les quatre nouvelles valeurs par défaut s’effacent devant une personnalisation Sway existante qui emploie la même touche. Les nouvelles rubriques héritent des valeurs du schéma sans réécriture du JSON.
 

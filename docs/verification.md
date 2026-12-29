@@ -2,6 +2,30 @@
 
 Voir aussi les [tests du bureau Mars Express](desktop-verification.md), des lanceurs et des deux interfaces de réglages.
 
+## Framework Update · 29 décembre 2026
+
+Les vérifications portent sur un clone et des profils jetables. Le [parcours utilisateur](settings.md#framework-update) sépare consultation, préparation et installation.
+
+| Essai exécuté | Résultat et périmètre |
+|---|---|
+| `tests/quality.sh --inside` et `tests/settings.sh --inside` dans des environnements temporaires du Nixpkgs épinglé | Qualité réussie. 184 tests réussis sans affichage. Le test GTK ignoré dans cette série a réussi séparément sous Sway dans QEMU. |
+| `tests/settings/test_updates.py` | Dépôt Git et profils temporaires. Refus des redirections invalides, changements de série, régressions de version, espace insuffisant, EFI absent, préparation concurrente, reçu altéré et changements pendant l’authentification. Détection des succès partiels et publication du seul fichier de version vers un dépôt Git local. Téléchargement, construction et commandes privilégiées simulés dans cette suite. |
+| Recherche et évaluation Nix réelles | Détection de `26.11.3810.c0e0185d28c3` depuis `26.11.2320.ff8c1669a92f`. Pour chacune, `nix-build --dry-run` sur le profil complet avec matériel factice donne la même dérivation que l’évaluation après modification du seul fichier de version dans une copie. |
+| Construction réelle | Profil x86-64 à la version épinglée, racine temporaire, cinq IDE JetBrains désactivés pour la place disponible, manuel HTML désactivé à cause des restrictions de sockets du banc. Le chemin de sortie de `candidate.build` avec l’archive HTTPS est identique à la construction classique. Le profil complet et la publication suivante ont uniquement été évalués. |
+| Unités et paramètres générés | `tests/settings-generated.sh` réussi. Vérification des exécutables du service, des empreintes et du calendrier. Sans `system.autoPrepare`, le service manuel reste disponible et les deux unités hebdomadaires disparaissent. L’épreuve de montage EFI a utilisé un montage privé. |
+| Contrôles sur ce système construit, dans QEMU | Sway en validation, Zellij `setup --check` et chargement de la configuration Neovim réussis. Une erreur volontaire dans Sway, un KDL invalide et l’absence du module Neovim ont chacun arrêté la validation. `tests/settings/editor.lua` et `tests/desktop-panels.py` réussis. |
+| Interfaces | Navigation Textual testée du petit terminal à la vue large. Dans la VM graphique à 800 × 600, recherche, annulation par défaut, lecture seule et conservation du brouillon ont été vérifiées avec des actions système simulées. À 20 pt, l’ouverture du volet dans une fenêtre de 710 × 520 portait sa largeur à 910 px. Elle reste désormais à 710 px. Certains libellés longs ont une infobulle. Avertissements de dépréciation de PyGObject et portails incomplets dans la VM. |
+
+Pour reproduire, exécuter `bash tests/quality.sh`, `bash tests/settings.sh` puis `bash tests/settings-generated.sh`. Dans une session graphique jetable avec un affichage Wayland disponible, exécuter aussi le test GTK et vérifier qu’il a réellement été exécuté.
+
+```bash
+nix-shell -p gtk4 gobject-introspection \
+  'python3.withPackages (ps: with ps; [ pygobject3 textual pillow secretstorage pytest ])' \
+  --run 'PYTHONPATH=$PWD/tools/framework-settings python -m pytest -q -p no:cacheprovider tests/settings/test_gtk_updates.py'
+```
+
+Sur le poste déployé, vérifier le minuteur sur batterie puis sur secteur. Comparer `git status --short`, `readlink -f /run/current-system` et `readlink -f /nix/var/nix/profiles/system` avant et après **Check & prepare**. Fermer puis rouvrir le panneau pendant la construction. Annuler la revue doit conserver les mêmes cibles. Les essais ci-dessus n’ont ni authentifié une installation réelle ni modifié GRUB. L’installation, le démarrage physique, la reprise, le choix Windows et la restauration depuis GRUB restent à vérifier avec autorisation sur le poste.
+
 ## Relire le code
 
 Depuis la racine du dépôt Git, lancer `bash tests/quality.sh`. Le script compare le Nixpkgs du shell à `nixpkgs-channel` puis utilise un `nix-shell --pure` temporaire. Pour tester une autre copie de la publication, passer `NIX_PATH=nixpkgs=/chemin/vers/nixpkgs` devant la commande. Le premier passage peut télécharger des outils. Le profil installé reste inchangé.

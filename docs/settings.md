@@ -8,6 +8,8 @@ Sous Sway, les commandes sans argument ouvrent les [fenêtres GTK](desktop.md). 
 
 ```bash
 framework-config --read-only
+framework-config --gui --section updates
+framework-config --tui --section updates
 framework-config --section appearance
 framework-config --section bootloader
 framework-config --section neovim
@@ -56,6 +58,7 @@ Le [schéma](../settings/schema.json) définit les préférences et les actions 
 | `editors` | Éditeur global ou par langage, activation individuelle des IDE, IdeaVim et [apparence JetBrains](desktop.md#jetbrains). |
 | `development` | Rust, Clang, outils Python, attachement LSP, Bear, Docker et Codex. GCC, Python et debugpy restent disponibles. Les shells de projet gardent leurs propres dépendances. |
 | `system` | Maintenance, conservation des générations système, collecte des chemins inutilisés, fréquence et déduplication. Les actions donnent accès aux versions installées, générations, révision Nixpkgs, journaux et opérations système. |
+| `updates` | [Framework Update](#framework-update), version actuelle, vérifications et installation au prochain démarrage. |
 
 Les comptes, secrets, connexions Navidrome, profils du navigateur, partitions, règles de sécurité, services arbitraires, commandes de lancement de projet et la sélection libre de paquets restent hors du formulaire. Les palettes détaillées et les options internes des plugins restent dans leurs modules. **Sync pinned Nixpkgs channel** synchronise le canal racine `nixos` avec [la publication choisie](../nixpkgs-channel). Changer de publication reste une décision de maintenance distincte.
 
@@ -82,7 +85,7 @@ Le point d’entrée habituel est `/etc/nixos/configuration.nix` quand il corres
 
 Travailler avec un clone personnel. L’application vérifie le propriétaire, le type et les droits en écriture du répertoire, de `settings/`, de `configuration.nix` et de `settings/preferences.json`, y compris après authentification. Éviter les droits en écriture pour le groupe ou les autres. Ce contrôle ne certifie ni les modules importés ni les hooks Git. Relire le code Nix du dépôt et de son point d’entrée avant de lui accorder les privilèges du système. Ne jamais lancer l’interface avec sudo.
 
-Après application, choisir **Review Git diff**, relire le diff puis confirmer **Commit** avec un titre en anglais. **Push** fait l’objet d’une confirmation séparée. Un refus ou un échec Git laisse le déploiement local en place. Seul le fichier de préférences vérifié est accepté sur `main`. Le fichier doit avoir été propre à l’ouverture et ne pas avoir de changement déjà indexé. Les autres fichiers, même indexés, restent en place. Git utilise l’identité et les accès déjà configurés. Si le fichier était déjà modifié, le traiter séparément après examen.
+Après application, choisir **Review Git diff**, relire le diff puis confirmer **Commit** avec un titre en anglais. **Push** fait l’objet d’une confirmation séparée. Un refus ou un échec Git laisse le déploiement local en place. Le parcours des préférences publie uniquement `settings/preferences.json` sur `main`. Le parcours de mise à jour propose séparément le seul fichier `nixpkgs-channel`. Le fichier doit avoir été propre à l’ouverture et ne pas avoir de changement déjà indexé. Les autres fichiers, même indexés, restent en place. Git utilise l’identité et les accès déjà configurés. Si le fichier était déjà modifié, le traiter séparément après examen.
 
 Avant publication, vérifier les URL de `origin` en local. L’outil exige une adresse unique identique pour la lecture et l’envoi. Une adresse d’envoi distincte ou multiple nécessite de publier manuellement après vérification. Garder les identifiants hors des URL.
 
@@ -147,7 +150,31 @@ Après contrôle, `sudo nixos-rebuild boot` prépare le prochain démarrage. Si 
 
 `framework-settings → Maintenance` propose l’inventaire du système et des services, la place libre sur `/boot` et `/nix`, l’état de la dernière sauvegarde et le dernier arrêt du service de collecte connu pendant ce démarrage. Une sortie du service ne prouve pas sa réussite. Vérifier `journalctl -u nix-gc.service -n 30`. Les caches utilisateur sont mesurés seulement sur demande. Aucune somme de fermetures partagées ni démarrage du démon Docker.
 
-**Check stable updates** compare la révision de la série épinglée à la publication disponible. Pour mettre à jour, examiner les notes de version et le nouveau lien complet, modifier `nixpkgs-channel` dans le clone de confiance et revoir le diff. Depuis **Framework Config → Maintenance**, `F3 → Sync pinned Nixpkgs channel` met à jour la souscription racine après accord. `F8` construit sans activation. Refaire les [contrôles](verification.md) avant `F2`. La synchronisation seule ne déploie rien. Un passage de série et la valeur de `system.stateVersion` sont deux décisions distinctes.
+### Framework Update
+
+Dans **Framework Config → Updates**, ouvrir **Update report** pour lire le dernier contrôle, les versions suivies, l’espace libre, la dernière sauvegarde connue et la politique de conservation. Une copie privée peut être exportée dans le dossier d’état du clone. Avant de la partager, relire les éventuels messages d’erreur. Le rapport ne contient ni le journal de construction ni le contenu des sauvegardes.
+
+| Ce que tu vois | Ce que tu peux faire |
+|---|---|
+| **Check & prepare** | Chercher la dernière publication de la même série stable et la construire si elle est plus récente. La fenêtre peut se fermer. Le service utilisateur continue. |
+| **Building** ou **Verifying** | Continuer à travailler. Le résultat apparaît dans le panneau et par notification. Le clone, le profil, GRUB et les canaux restent intacts. |
+| **Ready for review** | Ouvrir **Review update**. Vérifier la version, les changements signalés et les sauvegardes. Fermer le dialogue conserve le résultat sans rien installer. |
+| **Install for next boot** | Après confirmation et authentification, sélectionner le résultat vérifié pour le prochain démarrage NixOS, enregistrer `nixpkgs-channel` puis synchroniser le canal `nixos` de root. Git reste facultatif. |
+| **Scheduled for next boot** | Redémarrer à son rythme et sélectionner NixOS si Windows est le choix par défaut. Une autre génération en attente bloque la préparation. |
+| **Action needed**, **Update stopped** | Lire le motif, consulter **F3 → Previous operations** et corriger le problème. Relancer **Check & prepare**. |
+
+**Par défaut**, un minuteur de session sur secteur consulte l’échéance dix minutes après le lancement de Sway puis toutes les six heures. Après un succès, le délai est de sept jours. Après un échec, il est d’un jour. Le minuteur ne réveille pas le portable. Le bouton manuel ignore ces délais et la condition d’alimentation. Désactiver **Maintenance → Prepare stable updates weekly** puis déployer cette préférence pour conserver uniquement le bouton manuel. **Settings → Maintenance → Compare releases only** permet une comparaison légère sans construction.
+
+La préparation exige la version déployée du gestionnaire, le clone indiqué par `/etc/framework/repository` sur `main`, des sources conformes à la génération active et des préférences déjà appliquées. Après un changement des modules, du matériel ou des scripts, examiner et déployer ces modifications séparément. La vérification s’arrête si le montage EFI est absent, si `/nix` dispose de moins de 4 Gio avant construction ou si la partition EFI ou `/boot` ont moins de 64 Mio disponibles. Ces seuils sont des minimums. Une mise à jour des IDE peut demander bien davantage.
+
+Le rapport compare une sélection de composants, dont noyau, Firefox, Neovim et Rust s’il est activé. Les contrôles lancent Sway en validation, Zellij avec le KDL construit et Neovim sans interface, dans un dossier personnel temporaire. Ils ne valident ni la connexion, ni le matériel, ni les projets personnels. L’installation revérifie le résultat après une nouvelle évaluation Nix. Le cache sert quand il est disponible. Les canaux personnels et fichiers de projet restent en place. Les projets qui utilisent le canal système par défaut peuvent voir de nouvelles versions.
+
+### En cas de problème
+
+- **Préparation bloquée** — Consulter `systemctl --user status framework-update.service` ou `journalctl --user -u framework-update-weekly.service -n 40`. Pour vérifier le minuteur, utiliser `systemctl --user list-timers framework-update-weekly.timer`. L’installation reste indisponible dans Neovim et en lecture seule.
+- **Échec après authentification** — Vérifier le profil et GRUB avant toute nouvelle action. La sélection du profil, l’écriture locale et la synchronisation du canal sont trois opérations distinctes. Si le profil a changé, comparer `cat /nix/var/nix/profiles/system/etc/framework/release` avec `cat nixpkgs-channel`. Rétablir la bonne publication après examen en cas de divergence, puis utiliser **F3 → Sync pinned Nixpkgs channel**. Cette dernière commande ne reconstruit rien.
+- **Problème au démarrage** — Choisir une génération précédente dans GRUB. Un retour arrière ne restaure ni le clone Git ni les fichiers personnels. Réconcilier la version du dépôt avec la génération choisie avant de reconstruire. Consulter le [guide des sauvegardes](backups.md).
+- **Nouvelle série NixOS** — La migration reste manuelle. Lire les notes, modifier la publication officielle immuable, synchroniser, construire et [vérifier](verification.md) dans la VM. Garder `system.stateVersion` inchangé sauf migration explicitement requise.
 
 ### Trois limites différentes
 

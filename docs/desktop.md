@@ -16,10 +16,13 @@
 | Réglages rapides | `Super+i` ou clic sur le réseau, le volume ou la batterie. Molette sur le volume par pas de 5 %, clic central pour couper ou rétablir. |
 | Session | **Power** dans le menu ou les contrôles rapides. Échap ferme d’abord le petit menu. Les options non disponibles expliquent le blocage au survol. |
 | Settings et Config | Roue dentée à droite ou boutons du menu. `F1` relie les réglages de session et la configuration du dépôt. |
+| Mise à jour | Chercher **Framework Updates** dans le lanceur ou ouvrir **Config → Updates**. [Préparation et confirmation](settings.md#framework-update). |
 
 La barre réserve 52 pixels logiques par défaut. Les bureaux restent à gauche. **Search** se contracte en dessous de 1 100 px et devient une loupe sur les petites sorties. **More apps** donne accès à toutes les tâches lorsque les icônes débordent. L’horloge affiche par exemple `7:04 PM` puis `17/12/2026`, même avec une locale française. Wofi reste disponible pour le presse-papiers.
 
 Les couleurs suivent la palette de Config. Sur Sway, le fond translucide reste lisible sans flou. Pour un rendu sans transitions sur une VM lente, désactiver **Desktop animations** dans **Config → Taskbar** (`appearance.motion`). Le réglage est déclaratif. Il prend effet avec la configuration construite et la nouvelle session. Les épingles s’appliquent immédiatement.
+
+Dans Config, la recherche mène directement aux réglages et à **Framework Update**. Les lignes montrent la valeur sélectionnée, les unités et les changements en attente. Sur une fenêtre étroite, le bouton de navigation ouvre les sections à la place du contenu. Revenir avec `Échap`. Le brouillon reste disponible en changeant de page.
 
 Un seul panneau principal est visible sur l’ensemble des sorties. Config masqué garde son brouillon en mémoire. Les commandes `--repo` et `--read-only` conservent leurs contextes distincts. Un dialogue sensible doit être terminé ou annulé avant de changer de panneau. Les fenêtres ordinaires, le terminal flottant et les TUI restent indépendants.
 

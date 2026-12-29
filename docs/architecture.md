@@ -11,7 +11,7 @@ Un poste, un point d’entrée et une version stable de NixOS. Depuis [configura
 | `modules/settings.nix` | Fournit `prefs`, les modèles rendus et le thème aux modules. Fournit les deux commandes, publie le chemin du clone et l’instantané de la génération. |
 | `modules/grub-theme.nix`, `modules/theme-source.nix` | Sélection de la variante et récupération vérifiée à la construction. |
 | `modules/boot.nix` | GRUB UEFI, entrée Windows conditionnelle sur la même partition EFI et menu des générations produit par NixOS. Dépend du montage EFI de la machine. |
-| `modules/maintenance.nix` | Lit `nixpkgs-channel`, initialise le canal, compare la version évaluée et programme la collecte. Une mise à jour du fichier ne change pas les canaux existants. |
+| `modules/maintenance.nix` | Publication Nixpkgs, empreintes des sources déployées, versions suivies, préparation manuelle et hebdomadaire, conservation et collecte. |
 | `modules/desktop.nix` | Démarrage de Sway sur TTY1, programmes graphiques, polkit, trousseau, PipeWire, énergie, polices, Firefox et valeur initiale du thème Feishin. |
 | `modules/session.nix` | Fond choisi (Mars Express par défaut), démon awww, surveillance des sorties, inactivité et verrouillage. Utilise le paquet Sway et la cible de session fournis par NixOS. |
 | `modules/config-files.nix` | Liste des fichiers natifs XDG et création des liens manquants avant Sway. Une entrée désigne à la fois la source et sa destination relative. |
@@ -48,6 +48,8 @@ Dans [framework_settings](../tools/framework-settings/framework_settings), les d
 | `backup_ui.py`, `backup_actions.py`, `backup.py` | Formulaires et décisions humaines séparés des opérations SMB, Restic et Secret Service. Le minuteur réutilise la même opération et le même verrou. |
 | `hardware.py`, `displays.py` | Lecture des capacités, actions explicites et retour d’affichage indépendant du terminal. |
 | `maintenance.py`, `generations.py` | Rapport sans écriture et inventaire vérifié du profil. Le service d’entretien appelle directement le code immuable du store en mode Python isolé. |
+| `release.py`, `candidate.py` | Contrôle du lien officiel et de la progression dans la série. Construction isolée et tests sur les exécutables du résultat. |
+| `updates.py`, `update_view.py` | État persistant, vérifications, échéance et notification. Libellés et actions communes à `gtk_updates.py` et `updates_ui.py`. |
 | `model.py`, `bindings.py`, `resources.py` | Lecture et migration du contrat, contrôle des valeurs et conflits, validation et copie des ressources. |
 | `render.py`, `ideavim.py`, `themes.py` | Construction Nix avec Python et Pillow. Développent les marqueurs explicites des modèles ou sélectionnent les fichiers amont. Aucun accès à la session utilisateur. |
 | `storage.py` | Une session possède l’instantané initial, les données enregistrées, le brouillon et deux instantanés distincts, système actif et profil de démarrage. Verrou du répertoire, comparaison du fichier et du contrat, écriture temporaire, synchronisation et remplacement atomique. |
@@ -57,9 +59,17 @@ Dans [framework_settings](../tools/framework-settings/framework_settings), les d
 | `dialogs.py`, `themes_ui.py`, `previews/` | Contrôles clavier et souris, sélecteur et miniatures locales. Le protocole graphique reçoit uniquement des PNG livrés avec le programme. |
 | `deployment.py` | Relecture, confirmation de l’opération, résultat local puis proposition Git indépendante. Les commandes longues passent hors de la boucle d’affichage. |
 
-Les paquets proviennent de Nixpkgs. Le rendu de construction partage la validation Python avec l’éditeur de préférences, sans importer Textual. Ni le bureau, ni la connexion, ni GRUB ne lancent le gestionnaire. Le répertoire XDG d’état garde les brouillons, journaux et la référence d’envoi en attente. Git conserve les anciennes préférences. La génération porte `/etc/framework/settings.json`, et `/etc/framework/repository` désigne le clone.
+Les paquets proviennent de Nixpkgs. Le rendu de construction partage la validation Python avec l’éditeur de préférences, sans importer Textual. La session peut déclencher une préparation sans ouvrir d’interface. Le répertoire XDG d’état garde les brouillons, journaux et la référence d’envoi en attente. Git conserve les anciennes préférences. La génération porte `/etc/framework/settings.json`, et `/etc/framework/repository` désigne le clone.
 
 Un changement de génération ne demande aucune migration des préférences. `Session.refresh_active()` relit les deux cibles au lancement et lors de la comparaison ou d’une opération. Les changements de schéma passent par `Schema.load()` et la vérification Nix dans `preferences.nix`. Le rendu reste utilisable sans lancer l’interface. Les modèles versionnés, la sélection d’assets et les sources de Neovim entrent séparément dans le store.
+
+### Mise à jour stable
+
+Les deux vues passent par `Deployment`. La préparation part dans une unité utilisateur ponctuelle sans élévation de privilèges. Le minuteur ajoute uniquement les conditions de fréquence et d’alimentation. La lecture du panneau reste locale. Le verrou `operation.lock` du clone sérialise les constructions, les installations et le retour arrière de Framework Config. Les commandes externes restent indépendantes.
+
+`nix-build` évalue le point d’entrée habituel avec l’archive de la publication et une surcharge de `system.defaultChannel` limitée à cette évaluation. Les empreintes de `/etc/framework/update-inputs.json` protègent les sources Nix, le matériel et le code des contrôles. Le clone et les imports locaux doivent rester de confiance. Pour ajouter un autre contrôle qui exécute du code du dépôt, inclure ses sources dans `inputs`.
+
+Le dossier privé du clone sous `$XDG_STATE_HOME/framework-settings` contient `update.json`, les journaux et le lien `candidate` qui protège le résultat de la collecte. Une réussite d’installation ou un échec libère cette racine de travail. Le reçu seul n’autorise aucune opération privilégiée. L’installation réévalue la cible, compare le chemin du store, rejoue les contrôles et vérifie les entrées après authentification. La commande privilégiée reçoit le chemin renvoyé par Nix. La publication éventuelle du fichier de version suit les protections Git des préférences.
 
 ### Étendre sans dupliquer les valeurs
 
@@ -84,7 +94,7 @@ Sway inclut `/etc/sway/config.d/nixos.conf`, qui transmet l’environnement au g
 | Durée | Responsabilité |
 |---|---|
 | Session utilisateur | Un agent OpenSSH pour les clés choisies, trousseau GNOME pour les secrets. L’agent SSH GCR reste désactivé. |
-| Session Sway | Un seul `wl-paste --watch` pour cliphist. Minuteurs `framework-backup` et `framework-battery`. Kanshi démarre uniquement si un profil a été confirmé. |
+| Session Sway | Un seul `wl-paste --watch` pour cliphist. Minuteurs `framework-backup` et `framework-battery`, plus `framework-update-weekly` si activé. Kanshi démarre uniquement si un profil a été confirmé. |
 | À la demande | `framework-record`, Swappy, panneau quotidien, Wiremix, nmtui et Bluetuith. NetworkManager, BlueZ, PipeWire et WirePlumber restent propriétaires de leurs données. UDisks2 gère les supports, UPower la batterie et fwupd l’inventaire du firmware. |
 | Politique système | `framework-retention` existe uniquement avec la politique hebdomadaire activée. La collecte Nix reste séparée. |
 
