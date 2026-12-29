@@ -16,6 +16,15 @@ def panels(node):
 
 
 def exercise(stream, app):
+    # Sway sends the initial tick after installing the subscription. Without
+    # this barrier a fast first window can open before we start observing it.
+    deadline = time.monotonic() + 10
+    while select.select([stream], [], [], max(0, deadline - time.monotonic()))[0]:
+        if json.loads(stream.readline()).get("first") is True:
+            break
+    else:
+        raise TimeoutError("Sway did not acknowledge the event subscription")
+
     visible = set(
         panels(json.loads(subprocess.check_output(["swaymsg", "-rt", "get_tree"])))
     )
@@ -71,7 +80,7 @@ if __name__ == "__main__":
             "Start the Framework desktop in an isolated Sway session first."
         )
     with subprocess.Popen(
-        ["swaymsg", "-mrt", "subscribe", '["window"]'],
+        ["swaymsg", "-mrt", "subscribe", '["window","tick"]'],
         stdout=subprocess.PIPE,
         bufsize=0,
     ) as watcher:

@@ -59,6 +59,18 @@ def open_window(config: bool, argv: list[str], parse):
     GLib.set_prgname("framework-panel")
     app = Gio.Application(application_id=BUS)
     show = Gio.SimpleAction.new("show", GLib.VariantType.new("as"))
+    desktop = None
+
+    def activate(_, payload):
+        nonlocal args
+        request_args = payload.unpack()
+        if desktop is not None:
+            desktop.dispatch(request_args)
+        elif request_args and request_args[0] != "desktop":
+            # Registration exposes the action before GTK finishes starting.
+            args = request_args
+
+    show.connect("activate", activate)
     app.add_action(show)
     app.register(None)
     if app.get_is_remote():
@@ -69,6 +81,5 @@ def open_window(config: bool, argv: list[str], parse):
     from .gtk_desktop import Desktop
 
     desktop = Desktop(app, parse)
-    show.connect("activate", lambda _, payload: desktop.dispatch(payload.unpack()))
     desktop.dispatch(args)
     desktop.loop.run()

@@ -2,6 +2,8 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from framework_settings import audio, cli, desktop, palette, render
@@ -72,6 +74,39 @@ def test_accent_and_old_preferences(repo, tmp_path):
         "appearance.size": 13,
     }
     assert s.saved == settings
+
+
+def test_requests_during_desktop_startup(monkeypatch):
+    monkeypatch.setattr(desktop.os, "geteuid", lambda: 1000)
+    monkeypatch.delenv("FRAMEWORK_LAYER_SHELL", raising=False)
+    gio, primary = Mock(), Mock()
+    app = gio.Application.return_value
+    app.get_is_remote.return_value = False
+    action = gio.SimpleAction.new.return_value
+
+    def show(*args):
+        activate = action.connect.call_args.args[1]
+        activate(action, SimpleNamespace(unpack=lambda: list(args)))
+
+    app.register.side_effect = lambda _: show("menu")
+
+    def start(*_):
+        show("projects", "--read-only")
+        show("desktop")
+        return primary
+
+    monkeypatch.setitem(
+        sys.modules,
+        "framework_settings.gtk_window",
+        SimpleNamespace(Gio=gio, GLib=Mock()),
+    )
+    monkeypatch.setitem(
+        sys.modules, "framework_settings.gtk_desktop", SimpleNamespace(Desktop=start)
+    )
+    desktop.open_window(False, ["--page", "desktop"], None)
+    primary.dispatch.assert_called_once_with(["projects", "--read-only"])
+    show("settings")
+    primary.dispatch.assert_called_with(["settings"])
 
 
 def test_desktop_dispatch(monkeypatch, repo):
