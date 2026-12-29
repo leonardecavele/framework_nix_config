@@ -74,7 +74,27 @@ links=$(grep -o '/nix/store/[^ ]*-framework-links.bash' "$system/etc/profile")
   done
 )
 grep -Fq 'export FRAMEWORK_SWAY_STARTED=1' "$system/etc/profile"
-grep -Fq 'sway --config /etc/sway/config' "$system/etc/profile"
+# Exercise the deployed login block with a fake console and compositor.
+awk '/case \$- in/ { block = "" }
+     { block = block $0 "\n" }
+     /^ *esac/ && block ~ /export FRAMEWORK_SWAY_STARTED=1/ { print block; exit }' \
+  "$system/etc/profile" >login-block
+mkdir console
+printf '%s\n' "#!$(command -v bash)" "exit \"\$SWAY_EXIT\"" >console/sway
+chmod +x console/sway
+login_test() {
+  env -i USER=leona HOME="$HOME" CONSOLE="$1" SWAY_EXIT="$2" PATH="$PWD/console" \
+    "$(command -v bash)" --noprofile --norc -ilc "tty() { echo \"\$CONSOLE\"; }; source ./login-block; exit 42"
+}
+for status in 0 1; do
+  result=0
+  login_test /dev/tty1 "$status" || result=$?
+  test "$result" = "$status"
+done
+result=0
+login_test /dev/tty2 0 || result=$?
+test "$result" = 42
+grep -Fq 'exec sway --config /etc/sway/config' login-block
 test ! -e "$system/etc/framework/nvim"
 grep -Fxq 'nmap gd <Action>(GotoDeclaration)' "$system/etc/framework/ideavimrc"
 echo "Login links and personal overrides OK"

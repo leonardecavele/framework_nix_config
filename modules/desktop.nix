@@ -62,8 +62,8 @@ in
              [ "$USER" = leona ] && [ -z "''${SSH_CONNECTION:-}''${SSH_TTY:-}''${WAYLAND_DISPLAY:-}''${DISPLAY:-}" ] &&
              [ "$(tty)" = /dev/tty1 ] && [ -z "''${FRAMEWORK_SWAY_STARTED:-}" ]; then
             export FRAMEWORK_SWAY_STARTED=1
-            # Keep the session target and lock hooks even with a legacy Sway config.
-            sway --config /etc/sway/config
+            # Logging out of Sway must also end the authenticated TTY1 shell.
+            exec sway --config /etc/sway/config
           fi
           ;;
       esac
