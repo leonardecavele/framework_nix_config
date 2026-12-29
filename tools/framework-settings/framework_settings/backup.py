@@ -261,7 +261,10 @@ class Repository:
         self.identity(key)
         if task == "copy":
             roots = folders(self.data)
-            if any(not p.is_dir() or p.is_symlink() or p.resolve() != p for p in roots):
+            if any(
+                Path.home() not in p.parents or not p.is_dir() or p.resolve() != p
+                for p in roots
+            ):
                 raise ValueError("Missing or redirected source. Check covered folders.")
             self.restic(
                 key,
@@ -307,9 +310,17 @@ class Repository:
             ids = value.split()
             if not ids or not all(re.fullmatch("[a-f0-9]{64}", s) for s in ids):
                 raise ValueError("Invalid snapshot list")
+            # The NAS is shared. Another client may have changed what should be kept.
+            current = removals(self.action(key, "preview"))
+            if sorted(ids) != sorted(item["id"] for item in current):
+                raise ValueError("Snapshot selection changed. Review retention again.")
             self.restic(key, "forget", *ids)
             return "Selected snapshots forgotten. No pack pruning performed."
         raise ValueError("Unknown backup action")
+
+
+def removals(preview: str) -> list[Values]:
+    return [s for group in json.loads(preview) or [] for s in group.get("remove") or []]
 
 
 def folders(data: Values) -> list[Path]:
@@ -345,9 +356,17 @@ def destination(data: Values) -> str:
     return "//" + data["host"] + "/" + data["share"] + "/" + data["folder"]
 
 
-def operate(task: str, value: str = "", *, automatic: bool = False) -> str:
+def operate(
+    task: str,
+    value: str = "",
+    *,
+    automatic: bool = False,
+    reviewed: Local | None = None,
+) -> str:
     with locked():
         profile = Local("backup")
+        if reviewed is not None and profile.raw != reviewed.raw:
+            raise ValueError("Backup profile changed. Review the destination again.")
         data = profile.data
         if automatic and (
             not data.get("id") or time.time() - data.get("success", 0) < INTERVAL
@@ -359,12 +378,21 @@ def operate(task: str, value: str = "", *, automatic: bool = False) -> str:
         try:
             if network(data["host"]) != data.get("network"):
                 raise RuntimeError(TRUST)
+            # is-active exits nonzero both for an inactive unit and an unavailable bus.
             if (
                 automatic
-                and query("systemctl", "--user", "is-active", "swaylock.service")
-                == "active"
+                and query(
+                    "systemctl",
+                    "--user",
+                    "show",
+                    "swaylock.service",
+                    "-p",
+                    "ActiveState",
+                    "--value",
+                )
+                != "inactive"
             ):
-                raise RuntimeError(LOCKED)
+                raise RuntimeError("Waiting for an unlocked Sway session")
             repo = Repository(data, secret("SMB"))
             if task == "test":
                 return repo.test()
@@ -379,6 +407,7 @@ def operate(task: str, value: str = "", *, automatic: bool = False) -> str:
             result = repo.action(secret("Restic"), task, value)
             if task == "copy":
                 data["success"] = int(time.time())
+                data.pop("incident", None)
                 profile.save()
             return result
         except (RuntimeError, ValueError) as err:

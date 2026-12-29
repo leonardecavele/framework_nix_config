@@ -73,6 +73,8 @@ async def configure(panel: Prompts, state: Local) -> None:
             if profile.get("id"):
                 repo.identity(b.secret("Restic"))
             repo.test()
+            if not data.get("host"):
+                (Path.home() / "Backup").mkdir(mode=0o700, exist_ok=True)
             b.secret("SMB", password)
             state.data = profile
             state.save()
@@ -119,16 +121,18 @@ async def connect(panel: Prompts, state: Local, create: bool) -> None:
     ):
         raise ValueError("Recovery key not confirmed")
     status = await asyncio.to_thread(
-        b.operate, "init" if create else "connect", supplied
+        b.operate, "init" if create else "connect", supplied, reviewed=state
     )
-    if await panel.review(status, b.description(Local("backup").data), "Back up now"):
-        await panel.review("Backups", await asyncio.to_thread(b.operate, "copy"))
+    linked = Local("backup")
+    if await panel.review(status, b.description(linked.data), "Back up now"):
+        await panel.review(
+            "Backups", await asyncio.to_thread(b.operate, "copy", reviewed=linked)
+        )
 
 
 async def handle(panel: Prompts, task: str) -> None:
     state = Local("backup")
     data = state.data
-    (Path.home() / "Backup").mkdir(mode=0o700, exist_ok=True)
     if task == "smb":
         await configure(panel, state)
     elif task == "coverage":
@@ -186,7 +190,9 @@ async def handle(panel: Prompts, task: str) -> None:
     elif task in ("connect", "create"):
         await connect(panel, state, task == "create")
     elif task == "snapshots":
-        snapshots = json.loads(await asyncio.to_thread(b.operate, "snapshots"))
+        snapshots = json.loads(
+            await asyncio.to_thread(b.operate, "snapshots", reviewed=state)
+        )
         items = {
             s["id"]: s["time"][:19]
             + "   "
@@ -203,11 +209,13 @@ async def handle(panel: Prompts, task: str) -> None:
             "Restore",
         ):
             await panel.review(
-                "Restore", await asyncio.to_thread(b.operate, "restore", selected)
+                "Restore",
+                await asyncio.to_thread(b.operate, "restore", selected, reviewed=state),
             )
     elif task == "retention":
-        groups = json.loads(await asyncio.to_thread(b.operate, "preview"))
-        remove = [s for g in groups for s in (g.get("remove") or [])]
+        remove = b.removals(
+            await asyncio.to_thread(b.operate, "preview", reviewed=state)
+        )
         if not remove:
             await panel.review(
                 "Keep 12 latest and 12 monthly per group", "No snapshots to remove."
@@ -221,8 +229,13 @@ async def handle(panel: Prompts, task: str) -> None:
             await panel.review(
                 "Retention",
                 await asyncio.to_thread(
-                    b.operate, "forget", " ".join(s["id"] for s in remove)
+                    b.operate,
+                    "forget",
+                    " ".join(s["id"] for s in remove),
+                    reviewed=state,
                 ),
             )
     else:
-        await panel.review("Backups", await asyncio.to_thread(b.operate, task))
+        await panel.review(
+            "Backups", await asyncio.to_thread(b.operate, task, reviewed=state)
+        )
