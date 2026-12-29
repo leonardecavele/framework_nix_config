@@ -165,3 +165,70 @@ def test_system_snapshot_can_be_linked_but_local_state_cannot(repo):
     state.path.symlink_to(store)
     with pytest.raises(ValueError, match="regular file"):
         Local("projects")
+
+
+def usb_disk(seq=903, mount=None):
+    return {
+        "type": "disk",
+        "path": "/dev/sdb",
+        "tran": "usb",
+        "rm": True,
+        "fstype": None,
+        "mountpoints": [],
+        "disk-seq": seq,
+        "children": [
+            {
+                "type": "part",
+                "path": "/dev/sdb1",
+                "fstype": "ext4",
+                "mountpoints": [mount],
+            }
+        ],
+    }
+
+
+def test_usb_choices_inspect_all_partitions_and_skip_system_mounts(monkeypatch):
+    disk = usb_disk(mount="/run/media/me/Data")
+
+    def snapshot(*args):
+        # Without --tree, PATH alone leaves the partition outside its parent.
+        devices = [disk]
+        if "--tree" not in args:
+            devices = [dict(disk, children=[]), *disk["children"]]
+        return json.dumps({"blockdevices": devices})
+
+    monkeypatch.setattr(live, "run", snapshot)
+    assert list(live.removable().values()) == ["Unmount   /dev/sdb1   ext4"]
+    disk["children"].append(usb_disk(mount="/boot")["children"][0])
+    assert not live.removable()
+    disk["children"] = [dict(usb_disk()["children"][0], type="crypt")]
+    assert not live.removable()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "after", [[usb_disk()], [], [usb_disk(seq=904)], [usb_disk(mount="/")]]
+)
+async def test_usb_confirmation_rechecks_device_identity(monkeypatch, after):
+    from unittest.mock import AsyncMock
+
+    snapshots = iter([[usb_disk()], after])
+    actions = []
+
+    def run(*args, **kwargs):
+        if args[0] == "lsblk":
+            return json.dumps({"blockdevices": next(snapshots)})
+        actions.append(args)
+        return "Done"
+
+    monkeypatch.setattr(live, "run", run)
+    panel = Panel("quick")
+    panel.choose = AsyncMock(side_effect=lambda _, items: next(iter(items)))
+    panel.review = AsyncMock(return_value="yes")
+    if after == [usb_disk()]:
+        await panel.perform("usb")
+        assert actions == [("udisksctl", "mount", "-b", "/dev/sdb1")]
+    else:
+        with pytest.raises(ValueError, match="Drive list changed"):
+            await panel.perform("usb")
+        assert not actions

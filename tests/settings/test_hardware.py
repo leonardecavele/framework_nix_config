@@ -1,3 +1,6 @@
+import asyncio
+from unittest.mock import AsyncMock, Mock
+
 import pytest
 from framework_settings import displays, hardware
 
@@ -42,7 +45,7 @@ def layout():
     }
 
 
-def test_no_blind_preview(monkeypatch):
+def test_no_blind_preview(monkeypatch, repo):
     calls = []
     monkeypatch.setattr(displays, "run", lambda *args: calls.append(args))
     plan = layout()
@@ -55,7 +58,7 @@ def test_no_blind_preview(monkeypatch):
         displays.command("DP-1; exec x", plan["eDP-1"])
     monkeypatch.setattr(displays, "query", lambda *args: "inactive")
     with pytest.raises(ValueError, match="expired"):
-        displays.keep(plan)
+        displays.keep(plan, "1" * 32)
     monkeypatch.setattr(displays, "connected", list)
     with pytest.raises(ValueError):
         displays.preview(plan, plan)
@@ -66,9 +69,101 @@ def test_rollback_precedes_mode_change(monkeypatch, repo):
     before = layout()
     monkeypatch.setattr(displays, "current", lambda outputs: before)
     monkeypatch.setattr(displays, "connected", lambda: [{"name": "new"}])
-    monkeypatch.setattr(displays, "query", lambda *argv: "inactive")
+    monkeypatch.setattr(
+        displays,
+        "query",
+        lambda *argv: (
+            "SubState=waiting\nInvocationID=" + "1" * 32
+            if "show" in argv
+            else "inactive"
+        ),
+    )
     monkeypatch.setattr(displays, "run", lambda *argv: events.append(argv))
     displays.preview(before, before)
     assert events[0][0] == "systemd-run" and events[-1][0] == "swaymsg"
     displays.restore()
     assert events[-1][-1] == "output * enable"
+
+
+@pytest.mark.parametrize("confirm", [None, "yes"])
+@pytest.mark.parametrize("stale", [False, True])
+def test_display_dialog_controls_only_its_own_preview(
+    monkeypatch, repo, confirm, stale
+):
+    outputs = [{"name": name, "modes": []} for name in layout()]
+    monkeypatch.setattr(displays, "connected", lambda: outputs)
+    monkeypatch.setattr(displays, "current", lambda _: layout())
+    timer = ""
+    calls = []
+
+    def command(*args):
+        nonlocal timer
+        if args[0] == "systemd-run":
+            timer = "1" * 32
+        if "show" in args:
+            return f"SubState=waiting\nInvocationID={timer}"
+        if "is-active" in args:
+            return "active" if timer else "inactive"
+        calls.append(args)
+        return ""
+
+    async def review(*args):
+        nonlocal timer
+        assert timer
+        if stale:
+            timer = "2" * 32
+        calls.clear()
+        return confirm
+
+    monkeypatch.setattr(displays, "query", command)
+    monkeypatch.setattr(displays, "run", command)
+    panel = Mock(choose=AsyncMock(side_effect=["custom", "apply"]), review=review)
+    if stale and confirm:
+        with pytest.raises(ValueError, match="expired"):
+            asyncio.run(displays.configure(panel))
+    else:
+        asyncio.run(displays.configure(panel))
+    state = displays.Local("displays")
+    if stale:
+        assert not calls and not state.path.exists()
+    else:
+        assert ("systemctl", "--user", "stop", displays.UNIT + ".timer") in calls
+        if confirm:
+            assert state.data["HDMI-A-1 eDP-1"] == layout()
+            assert (state.path.parent / "kanshi.conf").read_bytes() == displays.config(
+                state.data
+            )
+        else:
+            assert not state.path.exists() and any(
+                args[0] == "swaymsg" for args in calls
+            )
+
+
+def test_display_failure_preserves_a_concurrent_profile_edit(monkeypatch, repo):
+    profile = displays.Local("displays").path.parent / "kanshi.conf"
+    monkeypatch.setattr(displays, "connected", lambda: [{"name": n} for n in layout()])
+    monkeypatch.setattr(displays, "timer_id", lambda: "1" * 32)
+
+    def fail(*args):
+        profile.write_bytes(b"edited externally")
+        raise RuntimeError("restart failed")
+
+    monkeypatch.setattr(displays, "run", fail)
+    with pytest.raises(ValueError, match="changed externally"):
+        displays.keep(layout(), "1" * 32)
+    assert profile.read_bytes() == b"edited externally"
+    assert not displays.Local("displays").path.exists()
+
+
+@pytest.mark.parametrize("action", ["hibernate", "suspend-then-hibernate"])
+def test_sleep_menu_rechecks_inhibitors_after_confirmation(monkeypatch, action):
+    panel = AsyncMock()
+    panel.choose.return_value = action
+    panel.review.return_value = "yes"
+    monkeypatch.setattr(hardware, "sleep_info", lambda: ("", {action: action}))
+    monkeypatch.setattr(hardware, "unavailable_power", lambda: {action: "blocked"})
+    run = Mock()
+    monkeypatch.setattr(hardware, "run", run)
+    with pytest.raises(ValueError, match="available"):
+        asyncio.run(hardware.handle(panel, "sleep", False))
+    run.assert_not_called()

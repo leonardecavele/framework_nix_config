@@ -156,14 +156,23 @@ def snapshot() -> dict[str, str]:
 
 
 def removable() -> dict[str, str]:
-    disks = json.loads(run("lsblk", "-Jpo", "PATH,TYPE,TRAN,RM,FSTYPE,MOUNTPOINTS"))[
-        "blockdevices"
-    ]
+    # PATH without NAME otherwise flattens partitions into unrelated top-level rows.
+    columns = "PATH,TYPE,TRAN,RM,FSTYPE,MOUNTPOINTS,DISK-SEQ"
+    disks = json.loads(run("lsblk", "--tree", "-Jpo", columns))["blockdevices"]
     result = {}
     for disk in disks:
         if disk["type"] != "disk" or disk["tran"] != "usb" or not disk["rm"]:
             continue
-        parts = disk.get("children", [disk])
+        # A reconnected drive can reuse the same /dev path between prompts.
+        sequence = disk.get("disk-seq")
+        if type(sequence) is not int or sequence <= 0:
+            continue
+        parts = disk.get("children")
+        if parts and (
+            any(disk["mountpoints"]) or any(p["type"] != "part" for p in parts)
+        ):
+            continue
+        parts = parts or [disk]
         if any(
             part.get("children")
             or any(
@@ -176,9 +185,9 @@ def removable() -> dict[str, str]:
         for part in parts:
             if part["fstype"] and part["fstype"] not in ("swap", "crypto_LUKS"):
                 op = "unmount" if any(part["mountpoints"]) else "mount"
-                result[op + " " + part["path"]] = (
+                result[f"{sequence} {op} {part['path']}"] = (
                     op.title() + "   " + part["path"] + "   " + part["fstype"]
                 )
         if not any(any(p["mountpoints"]) for p in parts):
-            result["power-off " + disk["path"]] = "Eject   " + disk["path"]
+            result[f"{sequence} power-off {disk['path']}"] = "Eject   " + disk["path"]
     return result

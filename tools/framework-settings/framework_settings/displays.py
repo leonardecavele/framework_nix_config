@@ -1,8 +1,10 @@
 """Generate Kanshi profiles only from confirmed, connected Sway outputs."""
 
 import asyncio
+import fcntl
 import json
 import re
+from contextlib import contextmanager
 
 from .local import Local
 from .model import Values
@@ -88,7 +90,28 @@ def restore() -> None:
         query("systemctl", "--user", "start", "kanshi.service")
 
 
-def preview(before: Layout, after: Layout) -> None:
+@contextmanager
+def display_lock():
+    # Serialize the short operations, never the user's confirmation dialog.
+    path = private(Local("displays").path.parent) / "display.lock"
+    with path.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def timer_id() -> str:
+    # A new preview reuses the unit name, even on exactly the same monitors.
+    status = query(
+        "systemctl", "--user", "show", UNIT + ".timer", "-p", "SubState,InvocationID"
+    )
+    match = re.search(r"(?m)^InvocationID=([0-9a-f]{32})$", status)
+    if "SubState=waiting" in status.splitlines() and match:
+        return match[1]
+    return ""
+
+
+@display_lock()
+def preview(before: Layout, after: Layout) -> str:
     if current(connected()) != before:
         raise ValueError("Outputs changed. Reopen display settings.")
     if query("systemctl", "--user", "is-active", UNIT + ".timer") == "active":
@@ -106,28 +129,47 @@ def preview(before: Layout, after: Layout) -> None:
         "/run/current-system/sw/bin/framework-settings",
         "--restore-displays",
     )
+    token = timer_id()
+    if not token:
+        raise ValueError("Could not verify the display rollback timer")
     run("systemctl", "--user", "stop", "kanshi.service")
     apply(after)
+    return token
 
 
-def keep(layout: Layout) -> None:
-    if query("systemctl", "--user", "is-active", UNIT + ".timer") != "active" or {
-        o["name"] for o in connected()
-    } != set(layout):
+@display_lock()
+def cancel(token: str) -> None:
+    if token and token == timer_id():
+        run("systemctl", "--user", "stop", UNIT + ".timer")
+        restore()
+
+
+@display_lock()
+def keep(layout: Layout, token: str) -> None:
+    if (
+        not token
+        or token != timer_id()
+        or {o["name"] for o in connected()} != set(layout)
+    ):
         raise ValueError("Preview expired or displays changed")
     state = Local("displays")
     state.data[" ".join(sorted(layout))] = layout
     path = private(state.path.parent) / "kanshi.conf"
     previous = path.read_bytes() if path.exists() else None
-    atomic(path, config(state.data), previous)
+    written = config(state.data)
+    original = state.raw
+    atomic(path, written, previous)
     try:
         run("systemctl", "--user", "restart", "kanshi.service")
-        if run("systemctl", "--user", "is-active", UNIT + ".timer") != "active":
+        if token != timer_id():
             raise ValueError("Preview expired")
         state.save()
         run("systemctl", "--user", "stop", UNIT + ".timer")
     except (OSError, ValueError, RuntimeError):
-        atomic(path, previous or config({}), path.read_bytes())
+        if state.raw != original:
+            atomic(state.path, original or b"{}", state.raw)
+        atomic(path, previous or config({}), written)
+        query("systemctl", "--user", "restart", "kanshi.service")
         raise
 
 
@@ -195,13 +237,12 @@ async def configure(panel: Prompts) -> None:
                 if not re.fullmatch(r"-?\d{1,5},-?\d{1,5}", value):
                     raise ValueError("Use x,y")
                 row["x"], row["y"] = map(int, value.split(","))
-    await asyncio.to_thread(preview, before, layout)
+    token = await asyncio.to_thread(preview, before, layout)
     if await panel.review(
         "Keep this layout?",
         "Automatic rollback after 25 seconds. Saving replaces the profile for these connectors only.",
         "Keep",
     ):
-        await asyncio.to_thread(keep, layout)
+        await asyncio.to_thread(keep, layout, token)
     else:
-        await asyncio.to_thread(query, "systemctl", "--user", "stop", UNIT + ".timer")
-        await asyncio.to_thread(restore)
+        await asyncio.to_thread(cancel, token)

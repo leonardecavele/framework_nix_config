@@ -239,13 +239,29 @@ def test_power_inhibition_and_lock_order(monkeypatch):
     monkeypatch.setattr(hardware, "sleep_info", lambda: ("", {}))
     command = Mock()
     monkeypatch.setattr(hardware, "run", command)
-    assert set(hardware.unavailable_power()) == {"hibernate"}
+    assert set(hardware.unavailable_power()) == {"hibernate", "suspend-then-hibernate"}
+    monkeypatch.setattr(
+        hardware, "sleep_info", lambda: ("", {"suspend-then-hibernate": "ok"})
+    )
     held.append(["sleep:shutdown", "fixture", "active", "block", 1000, 123])
-    for key in ("suspend", "poweroff", "reboot", "hibernate", "other"):
+    for key in (
+        "suspend",
+        "poweroff",
+        "reboot",
+        "hibernate",
+        "suspend-then-hibernate",
+        "other",
+    ):
         with pytest.raises(ValueError):
             hardware.power_action(key)
     command.assert_not_called()
     held.clear()
+    hardware.power_action("suspend-then-hibernate")
+    assert [c.args for c in command.call_args_list] == [
+        ("systemctl", "--user", "start", "swaylock.service"),
+        ("systemctl", "--check-inhibitors=yes", "suspend-then-hibernate"),
+    ]
+    command.reset_mock()
     hardware.power_action("suspend")
     assert [c.args for c in command.call_args_list] == [
         ("systemctl", "--user", "start", "swaylock.service"),

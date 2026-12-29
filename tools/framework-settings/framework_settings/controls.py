@@ -230,9 +230,12 @@ async def perform(self: SessionActions, key: str) -> None:
         devices = await asyncio.to_thread(session.removable)
         choice = await self.choose("Removable USB drives", devices)
         if choice and await self.review("USB drive", devices[choice], "Confirm"):
-            if choice not in await asyncio.to_thread(session.removable):
-                raise ValueError("Drive list changed")
-            op, path = choice.split()
+            current = await asyncio.to_thread(session.removable)
+            if current.get(choice) != devices[choice]:
+                raise ValueError(
+                    "Drive list changed. Reopen the drive list and try again."
+                )
+            _, op, path = choice.split()
             result = await asyncio.to_thread(
                 session.run, "udisksctl", op, "-b", path, timeout=45
             )

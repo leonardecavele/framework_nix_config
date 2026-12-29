@@ -212,11 +212,12 @@ async def handle(panel: Prompts, key: str, embedded: bool) -> None:
             )
     elif key == "sleep":
         body, choices = await asyncio.to_thread(sleep_info)
-        if not await panel.review(
+        proceed = await panel.review(
             "Hibernation readiness",
             body,
             "Sleep options" if choices and not embedded else "",
-        ):
+        )
+        if not proceed or not choices or embedded:
             return
         chosen = await panel.choose("Choose mode", choices)
         if chosen and await panel.review(
@@ -224,10 +225,7 @@ async def handle(panel: Prompts, key: str, embedded: bool) -> None:
             "Save your work. Do not start another OS until this session resumes.",
             "Lock and sleep",
         ):
-            await asyncio.to_thread(
-                run, "systemctl", "--user", "start", "swaylock.service"
-            )
-            await asyncio.to_thread(run, "systemctl", chosen)
+            await asyncio.to_thread(power_action, chosen)
     elif key == "input":
         await panel.review("Session devices", await asyncio.to_thread(devices))
     else:
@@ -241,6 +239,9 @@ async def handle(panel: Prompts, key: str, embedded: bool) -> None:
                     query, "fwupdmgr", "get-updates", "--no-unreported-check"
                 ),
             )
+
+
+SLEEP_ACTIONS = {"suspend", "hibernate", "suspend-then-hibernate"}
 
 
 def unavailable_power():
@@ -284,27 +285,27 @@ def unavailable_power():
     ):
         if query(*manager, "Can" + method) != 's "yes"':
             blocked[key] = "Unavailable or authorization required"
-    if "hibernate" not in sleep_info()[1]:
-        blocked["hibernate"] = (
-            "Check persistent swap, resume and permission in Power & battery."
-        )
-    for action in ("suspend", "hibernate", "poweroff", "reboot"):
-        if action in ("suspend", "hibernate") and (
-            "sleep" in held or "lock" in blocked
-        ):
+    _, supported = sleep_info()
+    for action in SLEEP_ACTIONS:
+        if action != "suspend" and action not in supported:
+            blocked[action] = (
+                "Check persistent swap, resume and permission in Power & battery."
+            )
+        if "sleep" in held or "lock" in blocked:
             blocked[action] = "Sleep inhibited or session lock unavailable"
-        if action in ("poweroff", "reboot") and "shutdown" in held:
+    if "shutdown" in held:
+        for action in ("poweroff", "reboot"):
             blocked[action] = "Shutdown inhibited or session manager unavailable"
     return blocked
 
 
 def power_action(key):
     if (
-        key not in {"lock", "suspend", "hibernate", "poweroff", "reboot"}
+        key not in SLEEP_ACTIONS | {"lock", "poweroff", "reboot"}
         or key in unavailable_power()
     ):
         raise ValueError("This action is no longer available.")
-    if key in ("lock", "suspend", "hibernate"):
+    if key == "lock" or key in SLEEP_ACTIONS:
         run("systemctl", "--user", "start", "swaylock.service")
     if key != "lock":
         run("systemctl", "--check-inhibitors=yes", key, timeout=60)
