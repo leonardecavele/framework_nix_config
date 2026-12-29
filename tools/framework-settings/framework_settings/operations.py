@@ -9,8 +9,8 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import release
 from .model import Values
-from .release import version_of
 from .storage import Session, private
 
 STORE = Path("/nix/store")
@@ -132,11 +132,11 @@ class Operations:
         self.log = private(self.session.state) / f"{name}-{action}.log"
         self.log.touch(mode=0o600, exist_ok=False)
 
-    def run(self, action: str) -> str:
+    def run(self, action: str, reviewed_pin: str = "") -> str:
         with exclusive(self.session):
-            return self._run(action)
+            return self._run(action, reviewed_pin)
 
-    def _run(self, action: str) -> str:
+    def _run(self, action: str, reviewed_pin: str) -> str:
         s = self.session
         s.trusted()
         if action not in ("build", "switch", "boot", "rollback", "update"):
@@ -147,6 +147,11 @@ class Operations:
             )
         applying = action in ("switch", "boot")
         self.verified = self.log = None
+        version = "" if action == "rollback" else release.pinned(s.repo)
+        if reviewed_pin and reviewed_pin != version:
+            raise ValueError(
+                "Nixpkgs pin changed during review. Check the new version."
+            )
         if applying:
             s.check_targets()
         if action in ("build", "switch", "boot"):
@@ -156,7 +161,7 @@ class Operations:
             s.record_apply(action, "building")
         try:
             with tempfile.TemporaryDirectory() as work:
-                message = self.execute(action, Path(work))
+                message = self.execute(action, Path(work), version)
             if applying:
                 s.record_apply(action, "verified")
             self.note(message)
@@ -171,15 +176,13 @@ class Operations:
                 raise ValueError(f"{exc} Could not update log: {log_error}") from exc
             raise
 
-    def execute(self, action: str, cwd: Path) -> str:
+    def execute(self, action: str, cwd: Path, version: str) -> str:
         s = self.session
         sudo = ["sudo", "-n", "--"]
         if action == "update":
-            url = (s.repo / "nixpkgs-channel").read_text().strip()
-            version_of(url)
             self.authenticate()
             s.trusted()
-            self.sync_channel(url, cwd)
+            self.sync_channel(release.url(version), cwd)
             return "Root channel synchronized. Build separately to use it."
         if action == "rollback":
             previous = PROFILE.readlink()
@@ -208,6 +211,10 @@ class Operations:
             ["nixos-rebuild", "build", "-I", f"nixos-config={self.entry()}"], cwd
         )
         result = self.verify(cwd / "result")
+        if release.installed(result) != version or release.pinned(s.repo) != version:
+            raise ValueError(
+                "Build differs from the reviewed Nixpkgs pin. Check NIX_PATH and rebuild."
+            )
         s.current()
         if action == "build":
             self.verified = s.raw
@@ -217,10 +224,15 @@ class Operations:
         s.trusted()
         s.current()
         s.check_targets()
+        if release.pinned(s.repo) != version:
+            raise ValueError("Nixpkgs pin changed during authentication. Review again.")
         return self.activate(action, result, cwd)
 
     def sync_channel(self, url: str, cwd: Path) -> None:
-        version_of(url)
+        if release.pinned(self.session.repo) != release.version_of(url):
+            raise ValueError(
+                "Nixpkgs pin changed. Review channel synchronization again."
+            )
         sudo = ["sudo", "-n", "--", "nix-channel"]
         self.command(sudo + ["--add", url, "nixos"], cwd)
         self.command(sudo + ["--update", "nixos"], cwd)

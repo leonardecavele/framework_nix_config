@@ -93,6 +93,10 @@ def system(session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     (system / "bin/switch-to-configuration").touch()
     etc = system / "etc/framework"
     etc.mkdir(parents=True)
+    version = (
+        (session.repo / "nixpkgs-channel").read_text().strip().rsplit("nixos-", 1)[1]
+    )
+    (etc / "release").write_text(f"{version}\n{version}\n")
     (etc / "repository").write_text(str(session.repo))
     (etc / "settings.json").write_bytes(session.raw)
     monkeypatch.setattr(operations, "STORE", store)
@@ -419,3 +423,61 @@ async def test_apply_ui_and_git_are_independent(
         assert git(remote, "rev-parse", "main") == initial
         await pilot.press("escape")
         assert ui.git.pending.exists() and not s.unverified
+
+
+@pytest.mark.parametrize("event", ["channel", "after-build", "during-auth", "sync"])
+def test_changed_release_never_reaches_root(session, system, monkeypatch, event):
+    pin = session.repo / "nixpkgs-channel"
+    changed = "https://releases.nixos.org/nixos/26.11/nixos-26.11.1111.111111111111\n"
+    if event == "channel":
+        release = system / "etc/framework/release"
+        release.write_text(
+            release.read_text().splitlines()[0] + "\n26.11.1111.111111111111\n"
+        )
+
+    def auth():
+        if event not in ("sync", "during-auth"):
+            pytest.fail("Asked for authentication for an unverified build")
+        pin.write_text(changed)
+
+    ops = Operations(session, auth)
+
+    def command(argv, cwd):
+        assert argv[0] != "sudo"
+        (cwd / "result").symlink_to(system)
+        if event == "after-build":
+            pin.write_text(changed)
+
+    monkeypatch.setattr(ops, "command", command)
+    with pytest.raises(ValueError, match="pin|Nixpkgs"):
+        ops.run("update" if event == "sync" else "boot")
+    assert not ops.verified
+
+
+@pytest.mark.asyncio
+async def test_sync_applies_only_the_displayed_pin(session, system, monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+
+    from framework_settings.deployment import Deployment
+
+    async def review(title, body, *args, **kwargs):
+        pin = session.repo / "nixpkgs-channel"
+        if title == "Sync pinned Nixpkgs channel":
+            assert pin.read_text().strip() in body
+            pin.write_text(
+                "https://releases.nixos.org/nixos/26.11/nixos-26.11.1111.111111111111\n"
+            )
+            return "yes"
+        return None
+
+    view = Mock()
+    view.review = AsyncMock(side_effect=review)
+    view.start_progress = AsyncMock(return_value=Mock())
+    deployment = Deployment(
+        view, session, False, lambda: pytest.fail("Unexpected sudo")
+    )
+    monkeypatch.setattr(
+        deployment.ops, "command", lambda *args: pytest.fail("unexpected write")
+    )
+    await deployment.operation("update")
+    assert "pin changed during review" in view.review.call_args.args[1]

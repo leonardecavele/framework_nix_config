@@ -60,7 +60,7 @@ Le [schéma](../settings/schema.json) définit les préférences et les actions 
 | `system` | Maintenance, conservation des générations système, collecte des chemins inutilisés, fréquence et déduplication. Les actions donnent accès aux versions installées, générations, révision Nixpkgs, journaux et opérations système. |
 | `updates` | [Framework Update](#framework-update), version actuelle, vérifications et installation au prochain démarrage. |
 
-Les comptes, secrets, connexions Navidrome, profils du navigateur, partitions, règles de sécurité, services arbitraires, commandes de lancement de projet et la sélection libre de paquets restent hors du formulaire. Les palettes détaillées et les options internes des plugins restent dans leurs modules. **Sync pinned Nixpkgs channel** synchronise le canal racine `nixos` avec [la publication choisie](../nixpkgs-channel). Changer de publication reste une décision de maintenance distincte.
+Les comptes, secrets, connexions Navidrome, profils du navigateur, partitions, règles de sécurité, services arbitraires, commandes de lancement de projet et la sélection libre de paquets restent hors du formulaire. Les palettes détaillées et les options internes des plugins restent dans leurs modules. **Sync pinned Nixpkgs channel** synchronise le canal racine `nixos` avec [la publication choisie](../nixpkgs-channel). Changer de publication reste une décision de maintenance distincte. Si une construction ordinaire indique une divergence de version, comparer `cat nixpkgs-channel` avec `nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'`. Vérifier `NIX_PATH` et le canal racine avant de réessayer. Framework Config refuse d’activer un résultat différent de la révision présentée.
 
 ## Enregistrer, construire et publier
 
@@ -159,7 +159,7 @@ Dans **Framework Config → Updates**, ouvrir **Update report** pour lire le der
 | **Check & prepare** | Chercher la dernière publication de la même série stable et la construire si elle est plus récente. La fenêtre peut se fermer. Le service utilisateur continue. |
 | **Building** ou **Verifying** | Continuer à travailler. Le résultat apparaît dans le panneau et par notification. Le clone, le profil, GRUB et les canaux restent intacts. |
 | **Ready for review** | Ouvrir **Review update**. Vérifier la version, les changements signalés et les sauvegardes. Fermer le dialogue conserve le résultat sans rien installer. |
-| **Install for next boot** | Après confirmation et authentification, sélectionner le résultat vérifié pour le prochain démarrage NixOS, enregistrer `nixpkgs-channel` puis synchroniser le canal `nixos` de root. Git reste facultatif. |
+| **Install for next boot** | Après confirmation et authentification, sélectionner le résultat vérifié pour le prochain démarrage NixOS, enregistrer `nixpkgs-channel` puis synchroniser le canal `nixos` de root. Annuler la demande de mot de passe conserve la préparation vérifiée. Git reste facultatif. |
 | **Scheduled for next boot** | Redémarrer à son rythme et sélectionner NixOS si Windows est le choix par défaut. Une autre génération en attente bloque la préparation. |
 | **Action needed**, **Update stopped** | Lire le motif, consulter **F3 → Previous operations** et corriger le problème. Relancer **Check & prepare**. |
 
@@ -184,7 +184,7 @@ Le rapport compare une sélection de composants, dont noyau, Firefox, Neovim et 
 
 Examiner **Protected generations & cleanup preview** ou `sudo framework-generations` si la partition de démarrage est protégée. La commande sans option consulte uniquement. Vérifier les numéros avant d’activer la politique via `F2`. Le plan affiché concerne le profil avant reconstruction. La tâche hebdomadaire recalcule les candidats à chaque passage, sans nouvelle question. Ne pas activer pendant une maintenance manuelle.
 
-Elle protège aussi les générations correspondant aux systèmes actif et démarré, la cible du prochain démarrage, le secours et les entrées NixOS identifiées dans GRUB. Un montage `/boot` absent, un menu méconnaissable, une cible invalide ou un conflit détecté interrompt le travail. L’outil simule d’abord la suppression des seuls numéros candidats, revérifie le profil sous verrou puis laisse `nix-env` prendre son propre verrou. Il ne supprime aucun profil personnel, volume Docker ou cache de travail. Examiner `journalctl -u framework-retention.service` après incident. Une intervention manuelle concurrente entre deux contrôles reste possible. Ne pas modifier le profil ni le menu en parallèle.
+Elle protège aussi les générations correspondant aux systèmes actif et démarré, la cible du prochain démarrage, le secours et les entrées NixOS identifiées dans GRUB. L’absence de l’ESP configurée (`/boot` ou `/boot/efi`), celle d’un `/boot` séparé déclaré dans `fstab`, une entrée de menu ambiguë, une cible invalide ou un conflit détecté interrompt le travail. L’outil simule d’abord la suppression des seuls numéros candidats, revérifie le profil sous verrou puis laisse `nix-env` prendre son propre verrou. Il ne supprime aucun profil personnel, volume Docker ou cache de travail. Examiner `journalctl -u framework-retention.service` après incident. Une intervention manuelle concurrente entre deux contrôles reste possible. Ne pas modifier le profil ni le menu en parallèle.
 
 ### Revenir à un état connu
 

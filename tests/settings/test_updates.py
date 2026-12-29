@@ -338,3 +338,22 @@ def test_failure_releases_only_the_temporary_build_root(lab, monkeypatch):
     assert manager.prepare().state == "failed"
     assert not manager.link.is_symlink()
     assert result.is_dir() and manager.s.profile.resolve() == manager.s.running_target
+
+
+def test_cancel_authentication_preserves_verified_candidate(lab):
+    manager, _, result = lab
+    reviewed = manager.prepare()
+    manager.ops.authenticate = Mock(side_effect=ValueError("Authentication cancelled"))
+    with pytest.raises(ValueError, match="cancelled"):
+        manager.install(reviewed)
+    assert manager.status() == reviewed
+    assert manager.link.resolve() == result
+
+
+def test_stale_pending_is_not_a_permanent_up_to_date_indicator(lab, monkeypatch):
+    manager, _, result = lab
+    pending = manager.install(manager.prepare())
+    manager.s.active_path = result / "etc/framework/settings.json"
+    manager.s.refresh_active()
+    monkeypatch.setattr(updates.time, "time", lambda: pending.timestamp + updates.WEEK)
+    assert manager.status().state == "stale"

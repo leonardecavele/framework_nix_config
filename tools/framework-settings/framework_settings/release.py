@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+from .resources import regular
 from .session import run
 
 PIN_FILE = "nixpkgs-channel"
@@ -23,11 +24,15 @@ def version_of(pin: str) -> str:
     return version
 
 
+def pinned(repo: Path) -> str:
+    return version_of(regular(repo / PIN_FILE, 512).decode().removesuffix("\n"))
+
+
 def installed(system: Path) -> str:
     expected, actual = (system / "etc/framework/release").read_text().splitlines()
     if expected != actual:
         raise ValueError(
-            "Running Nixpkgs differs from its pin. Check the root channel."
+            "Nixpkgs differs from its pin. Check NIX_PATH and the root channel."
         )
     url(actual)
     return actual

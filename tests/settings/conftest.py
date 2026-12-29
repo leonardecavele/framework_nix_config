@@ -14,6 +14,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root.mkdir()
     (root / "configuration.nix").touch()
     source = Path(__file__).resolve().parents[2]
+    shutil.copyfile(source / "nixpkgs-channel", root / "nixpkgs-channel")
     (root / "settings").mkdir()
     shutil.copytree(source / "settings/palettes", root / "settings/palettes")
     for name in ("schema.json", "themes.json"):

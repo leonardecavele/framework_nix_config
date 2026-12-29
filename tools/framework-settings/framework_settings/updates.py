@@ -112,7 +112,7 @@ class UpdateManager:
                 message="Another generation is selected. Start NixOS to use it, or review the system profile.",
             )
         if record.state == "pending" and active and str(active) == record.result:
-            return replace(
+            record = replace(
                 record,
                 state="current",
                 current=current,
@@ -264,6 +264,7 @@ class UpdateManager:
                 )
             )
             activated = False
+            authenticating = False
             try:
                 if candidate.inputs(self.ops) != reviewed.source:
                     raise ValueError(
@@ -279,7 +280,9 @@ class UpdateManager:
                         "Rebuilt system differs from the reviewed build. Prepare it again."
                     )
                 candidate.check(self.ops, result)
+                authenticating = True
                 self.ops.authenticate()
+                authenticating = False
                 if (
                     candidate.inputs(self.ops) != reviewed.source
                     or self.read() != progress
@@ -301,6 +304,10 @@ class UpdateManager:
                     )
                 )
             except ERRORS as exc:
+                # Cancelling the system password prompt leaves a checked build intact.
+                if authenticating and self.read() == progress:
+                    self.save(reviewed)
+                    raise
                 note = str(exc)
                 if activated:
                     note = (

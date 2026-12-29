@@ -114,8 +114,9 @@ async def test_failed_build_screen(
 ) -> None:
     ui = Settings(session, "system")
 
-    def fail(action: str) -> str:
+    def fail(action: str, reviewed_pin: str) -> str:
         assert action == "build"
+        assert reviewed_pin
         raise ValueError("fixture failed")
 
     monkeypatch.setattr(ui.ops, "run", fail)

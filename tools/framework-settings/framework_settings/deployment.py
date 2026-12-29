@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
-from . import resources
+from . import hardware, release, resources
 from .model import Values, changes, display
 from .operations import Operations
 from .plan import plan
@@ -187,6 +187,11 @@ class Deployment:
         if automatic and action == "none":
             await self.view.review("No rebuild needed", decision.effect + issues)
             return
+        pinned = (
+            release.pinned(s.repo)
+            if action in ("build", "boot", "switch", "update")
+            else ""
+        )
         if automatic:
             title = (
                 "Review changes    /    "
@@ -206,7 +211,7 @@ class Deployment:
             if validate:
                 body += self.report()
             elif action == "update":
-                body += (s.repo / "nixpkgs-channel").read_text()
+                body += release.url(pinned)
         if action in ("switch", "boot", "build"):
             if (
                 action != "build"
@@ -236,7 +241,7 @@ class Deployment:
                     "\n\nWeekly retention   /   current profile before rebuild\n"
                     + candidates
                 )
-            body += f"\n\nFull NixOS configuration   {self.ops.entry()}\nReview other changes in this trusted checkout before authenticating."
+            body += f"\n\nNixpkgs pin   {pinned}\nFull NixOS configuration   {self.ops.entry()}\nReview other changes in this trusted checkout before authenticating."
         primary = (
             "Save & Apply" if automatic and action != "save" else OPERATIONS[action]
         )
@@ -257,7 +262,7 @@ class Deployment:
         done = await self.view.start_progress()
         error = ""
         try:
-            result = await asyncio.to_thread(self.ops.run, action)
+            result = await asyncio.to_thread(self.ops.run, action, pinned)
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             error = str(exc)
             result = ""
@@ -322,9 +327,7 @@ class Deployment:
                 raise ValueError(
                     "The next system is no longer verified. Check the profile."
                 )
-            process = await asyncio.create_subprocess_exec("systemctl", "reboot")
-            if await process.wait():
-                raise ValueError("Restart was refused. Restart manually when ready.")
+            await asyncio.to_thread(hardware.power_action, "reboot")
 
     async def publish(self, version: str = "") -> None:
         try:
