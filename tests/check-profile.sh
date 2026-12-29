@@ -31,6 +31,14 @@ test "$(cat "$system/etc/hostname")" = framework
 test ! -e "$system/etc/devbook"
 test ! -L "$system/etc/devbook"
 export XDG_CONFIG_HOME="$system/etc/framework"
+jq -e '
+  has("hardware-configuration.nix") and has("config/waybar/tasks.c") and
+  has("config/bash/interactive.bash") and has("config/sway/bar.sh") and
+  has("migrations/rename-links.bash") and has("settings/palettes/interface.json") and
+  has("tools/framework-settings/framework_settings/desktop.css") and
+  (keys | all(startswith("settings/local/") | not)) and
+  (has("settings/preferences.json") | not)
+' "$XDG_CONFIG_HOME/update-inputs.json" >/dev/null
 export ATUIN_CONFIG_DIR="$system/etc/framework/atuin"
 grep -Fxq 'theme = "Framework"' "$XDG_CONFIG_HOME/macchina/macchina.toml"
 links=$(grep -o '/nix/store/[^ ]*-framework-links.bash' "$system/etc/profile")

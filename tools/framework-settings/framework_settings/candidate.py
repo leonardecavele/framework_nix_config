@@ -75,12 +75,17 @@ def inputs(ops: Operations) -> str:
             "The repository pin differs from the running system. Review the pin and pending boot."
         )
     expected = decode((directory / "update-inputs.json").read_bytes())
-    if not expected or any(
-        hashlib.sha256((s.repo / name).read_bytes()).hexdigest() != digest
-        for name, digest in expected.items()
-    ):
+    if not expected:
+        raise ValueError("Missing update input hashes. Review the running system.")
+    for name, digest in expected.items():
+        path = s.repo / name
+        # The installation guide links this file to /etc/nixos.
+        if name == "hardware-configuration.nix":
+            path = path.resolve(strict=True)
+        if hashlib.sha256(regular(path)).hexdigest() == digest:
+            continue
         raise ValueError(
-            "Configuration or hardware changed. Review and deploy those changes separately."
+            f"Configuration or hardware changed ({name}). Review and deploy those changes separately."
         )
     git = Git(s)
     head = git.main()

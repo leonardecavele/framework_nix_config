@@ -13,6 +13,7 @@ from framework_settings import candidate, operations, release, updates
 from framework_settings.deployment import Deployment
 from framework_settings.operations import Operations, exclusive
 from framework_settings.storage import Session
+from framework_settings.update_view import primary
 from framework_settings.updates import UpdateManager
 
 CURRENT = "26.11.2320.ff8c1669a92f"
@@ -125,6 +126,47 @@ def lab(repo, tmp_path, monkeypatch):
         candidate, "check", lambda ops, path: calls.append(["test", path])
     )
     return manager, calls, result
+
+
+def test_clean_checkout_must_still_match_deployed_files(lab, tmp_path):
+    manager, calls, _ = lab
+    s = manager.s
+    hardware = tmp_path / "host.nix"
+    hardware.write_text("{}")
+    (s.repo / "hardware-configuration.nix").symlink_to(hardware)
+    palette = "settings/palettes/interface.json"
+    manifest = s.running_target / "etc/framework/update-inputs.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                path: hashlib.sha256((s.repo / path).read_bytes()).hexdigest()
+                for path in ("hardware-configuration.nix", palette)
+            }
+        )
+    )
+
+    def git(*args):
+        return subprocess.check_output(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                *args,
+            ],
+            cwd=s.repo,
+        )
+
+    git("add", "hardware-configuration.nix")
+    git("commit", "-m", "Link the machine configuration")
+    assert candidate.inputs(manager.ops)
+    with (s.repo / palette).open("a") as out:
+        out.write("\n")
+    git("commit", "-am", "Change a deployed palette")
+    assert not git("status", "--porcelain")
+    report = manager.prepare()
+    assert not report.ready and palette in report.message and not calls
 
 
 def test_review_and_install_exact_build(lab):
@@ -250,8 +292,49 @@ def test_partial_failure_is_not_reported_as_success(lab):
     m.ops.sync_channel = Mock(side_effect=ValueError("offline"))
     with pytest.raises(ValueError, match="Boot profile updated"):
         m.install(ready)
+    m.s.refresh_active()
     assert m.s.profile.resolve() == result and m.status().state == "failed"
     assert "Sync pinned" in m.status().message
+    assert not primary(m.status(), m.s, False)
+
+
+@pytest.mark.parametrize("event", ["expired", "lost"])
+def test_review_must_still_be_valid_after_password_prompt(lab, monkeypatch, event):
+    manager, calls, _ = lab
+    ready = manager.prepare()
+
+    def authenticate():
+        if event == "expired":
+            monkeypatch.setattr(
+                updates.time, "time", lambda: ready.timestamp + updates.WEEK
+            )
+        else:
+            manager.link.unlink()
+
+    manager.ops.authenticate = authenticate
+    with pytest.raises(ValueError, match="changed"):
+        manager.install(ready)
+    assert all(cmd[0] != "sudo" for cmd in calls)
+    assert manager.s.profile.resolve() == manager.s.running_target
+    assert release.pinned(manager.s.repo) == CURRENT
+
+
+@pytest.mark.parametrize("phase", ["activating", "failed"])
+def test_open_update_page_observes_another_sessions_failed_switch(lab, phase):
+    manager, calls, _ = lab
+    ready = manager.prepare()
+    session = manager.s
+    other = Session(session.repo, active=session.active_path, profile=session.profile)
+    # A late switch failure can leave both profile links unchanged.
+    other.record_apply("switch", phase)
+    with pytest.raises(ValueError):
+        manager.install(ready)
+    assert all(cmd[0] not in ("auth", "sudo") for cmd in calls)
+    assert session.receipt.read_text().endswith("switch " + phase)
+    status = manager.status()
+    assert not status.ready and not primary(status, session, False)
+    other.record_apply("switch", "verified")
+    assert manager.status() == ready
 
 
 def test_stopped_job_and_duplicate_requests(lab):

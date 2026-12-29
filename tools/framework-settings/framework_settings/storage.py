@@ -101,6 +101,7 @@ class Session:
         self.draft = self.state / f"draft-{os.getpid()}-{os.urandom(4).hex()}.json"
 
         self.receipt = self.state / "last-apply"
+        self.unverified = self.last_phase = ""
         self.refresh_active()
 
     def targets(self) -> tuple[Path | None, Path | None]:
@@ -140,8 +141,11 @@ class Session:
             self.scheduled = self.snapshot(
                 self.next_target / "etc/framework/settings.json"
             )
-        self.unverified = ""
-        self.last_phase = ""
+        self.refresh_verification()
+
+    def refresh_verification(self) -> None:
+        """Read another session's deployment result without changing reviewed targets."""
+        result = ("", "")
         if self.receipt.exists():
             try:
                 digest, action, phase = regular(self.receipt, 256).decode().split()
@@ -149,9 +153,10 @@ class Session:
                     digest == hashlib.sha256(self.raw).hexdigest()
                     and phase != "verified"
                 ):
-                    self.unverified, self.last_phase = action, phase
+                    result = (action, phase)
             except (OSError, ValueError):
-                self.unverified, self.last_phase = "boot", "unknown"
+                result = ("boot", "unknown")
+        self.unverified, self.last_phase = result
 
     def writable(self) -> None:
         if self.readonly:

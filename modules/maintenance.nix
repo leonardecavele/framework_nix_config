@@ -10,26 +10,26 @@ let
   channel = lib.removeSuffix "\n" (builtins.readFile ../nixpkgs-channel);
   # A candidate overrides only the subscription in its isolated evaluation.
   expected = lib.removePrefix "nixos-" (builtins.baseNameOf config.system.defaultChannel);
-  # Include the code exercised by unattended checks, even after a clean git pull.
-  # Only file hashes are deployed. Never traverse settings/local or a home directory.
+  # Git can be clean after a pull that changed deployed scripts or assets.
+  # Only hash known source types. Never traverse settings/local or a home directory.
   sourceFiles =
-    directory: suffix:
+    directory: pattern:
     map (path: lib.removePrefix (toString ../. + "/") (toString path)) (
-      lib.filter (path: lib.hasSuffix suffix (toString path)) (
-        lib.filesystem.listFilesRecursive directory
-      )
+      lib.filter (
+        path: builtins.match pattern (baseNameOf path) != null && builtins.readFileType path == "regular"
+      ) (lib.filesystem.listFilesRecursive directory)
     );
   inputs = [
     "configuration.nix"
     "hardware-configuration.nix"
-    "config/sway/config"
-    "config/zellij/config.kdl"
     "settings/schema.json"
     "settings/themes.json"
   ]
-  ++ sourceFiles ./. ".nix"
-  ++ sourceFiles ../tools/framework-settings ".py"
-  ++ sourceFiles ../config/nvim ".lua";
+  ++ sourceFiles ./. ".*[.]nix"
+  ++ sourceFiles ../config "config|LICENSE|.*[.](bash|c|conf|css|json|kdl|lua|sh|svg|theme|toml|yml)"
+  ++ sourceFiles ../migrations ".*[.]bash"
+  ++ sourceFiles ../settings/palettes ".*[.]json"
+  ++ sourceFiles ../tools/framework-settings ".*[.](py|css|tcss|png)";
   prepare = {
     Type = "oneshot";
     ExecStart = "${updateJob}/bin/framework-update";

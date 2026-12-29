@@ -83,10 +83,17 @@ class UpdateManager:
                 message="Invalid local update report. Check again to replace it.",
             )
 
+    def fresh(self, record: UpdateStatus) -> bool:
+        return 0 <= time.time() - record.timestamp < WEEK and (
+            not record.ready
+            or (self.link.exists() and str(self.link.resolve()) == record.result)
+        )
+
     def status(self) -> UpdateStatus:
         record = self.read()
         active, profile = self.s.targets()
         current = current_version(active)
+        self.s.refresh_verification()
         if record.state in ACTIVE:
             if running(self.s.state / "operation.lock"):
                 return record
@@ -94,6 +101,13 @@ class UpdateManager:
                 record,
                 state="stale",
                 message="Interrupted. Check your system profile and retry.",
+            )
+        if self.s.unverified and record.state != "failed":
+            return replace(
+                record,
+                state="blocked",
+                current=current,
+                message="The last deployment was not verified. Review the system profile and logs before updating.",
             )
         if profile and profile != active:
             if record.state == "failed" and record.result == str(profile):
@@ -121,17 +135,7 @@ class UpdateManager:
             )
         if record.state == "pending" or (
             record.state in ("ready", "current")
-            and (
-                record.current != current
-                or not 0 <= time.time() - record.timestamp < WEEK
-                or (
-                    record.ready
-                    and (
-                        not self.link.exists()
-                        or str(self.link.resolve()) != record.result
-                    )
-                )
-            )
+            and (record.current != current or not self.fresh(record))
         ):
             return replace(
                 record,
@@ -156,6 +160,7 @@ class UpdateManager:
     def request(self) -> None:
         """Let the installed user unit own long builds, even if the panel closes."""
         self.s.current()
+        self.s.refresh_verification()
         if self.s.saved != self.s.values:
             raise ValueError("Review unsaved preferences first.")
         if self.s.unverified or self.s.profile_target:
@@ -175,6 +180,7 @@ class UpdateManager:
     def prepare(self) -> UpdateStatus:
         self.s.writable()
         with exclusive(self.s), tempfile.TemporaryDirectory() as work:
+            self.s.refresh_verification()
             self.ops.start_log("prepare")
             status = self.save(
                 UpdateStatus(
@@ -283,8 +289,10 @@ class UpdateManager:
                 authenticating = True
                 self.ops.authenticate()
                 authenticating = False
+                s.refresh_verification()
                 if (
-                    candidate.inputs(self.ops) != reviewed.source
+                    not self.fresh(reviewed)
+                    or candidate.inputs(self.ops) != reviewed.source
                     or self.read() != progress
                 ):
                     raise ValueError(
@@ -335,7 +343,7 @@ def background(scheduled: bool) -> None:
 
     manager = UpdateManager(Operations(s, no_auth))
     previous = manager.status()
-    if previous.state in ACTIVE or s.profile_target:
+    if previous.state in ACTIVE or s.profile_target or s.unverified:
         return
     if scheduled:
         interval = WEEK if previous.state in ("current", "ready") else DAY

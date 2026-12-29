@@ -20,6 +20,8 @@ def primary(status, session, embedded: bool) -> str:
     if (
         session.readonly
         or session.values != session.saved
+        or session.unverified
+        or session.profile_target
         or status.state not in TITLES
         or status.state in ACTIVE
         or status.state == "pending"
