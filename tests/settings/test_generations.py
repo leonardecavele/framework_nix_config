@@ -49,11 +49,47 @@ def test_small_profile(tmp_path):
     assert g.inspect(*fixture(tmp_path, 6)).candidates(8, 0) == []
 
 
+@pytest.mark.parametrize("title", ["'custom'", "custom", '"Windows 11"'])
+def test_unrecognized_entries_after_windows_stop_retention(tmp_path, title):
+    profile, menu, run, store = fixture(tmp_path)
+    with menu.open("a") as out:
+        out.write(
+            '\nmenuentry "Windows 11" --class windows --id framework-windows {\n chainloader "$windows_efi"\n}\n'
+        )
+    assert 8 in g.inspect(profile, menu, run, store).candidates(8, 0)
+    with menu.open("a") as out:
+        out.write(
+            f"menuentry {title} {{\n linux /kernel init={store}/system-8/init\n}}\n"
+        )
+    with pytest.raises(ValueError):
+        g.inspect(profile, menu, run, store)
+
+
+def test_nested_esp_and_optional_boot_mount(tmp_path, monkeypatch):
+    monkeypatch.setattr(g, "ESP", tmp_path / "esp")
+    monkeypatch.setattr(g, "FSTAB", tmp_path / "fstab")
+    mounted = {"/boot/efi"}
+    monkeypatch.setattr(g.os.path, "ismount", mounted.__contains__)
+    g.ESP.write_text("/boot/efi")
+    g.FSTAB.write_text("/dev/root / ext4 defaults\n# /boot is on root\n")
+    g.check_mounts()
+    g.FSTAB.write_text("/dev/boot /boot ext4 defaults\n")
+    with pytest.raises(ValueError, match="separate"):
+        g.check_mounts()
+    mounted.add("/boot")
+    g.check_mounts()
+    mounted.remove("/boot/efi")
+    with pytest.raises(ValueError, match="EFI"):
+        g.check_mounts()
+
+
 def test_no_delete_on_change_or_failure(tmp_path, monkeypatch):
     args = fixture(tmp_path)
     inv = g.inspect(*args)
     monkeypatch.setattr(g, "PROFILE", args[0])
     monkeypatch.setattr(g, "SWITCH", tmp_path / "activation.lock")
+    monkeypatch.setattr(g, "ESP", tmp_path / "esp")
+    g.ESP.write_text("/boot")
     monkeypatch.setattr(g.os, "geteuid", lambda: 0)
     monkeypatch.setattr(g.os.path, "ismount", lambda _: True)
     monkeypatch.setattr(g, "rebuilding", lambda: False)

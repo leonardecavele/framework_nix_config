@@ -12,6 +12,8 @@ from pathlib import Path
 PROFILE = Path("/nix/var/nix/profiles/system")
 MENU = Path("/boot/grub/grub.cfg")
 SWITCH = Path("/run/nixos/switch-to-configuration.lock")
+ESP = Path("/etc/framework/esp")
+FSTAB = Path("/etc/fstab")
 
 
 @dataclass(frozen=True)
@@ -84,20 +86,25 @@ def inspect(
     visible = set()
     seen_default = False
     text = menu.read_text()
-    entries = re.split(r'(?m)^\s*menuentry "', text)[1:]
+    entries = re.split(r"(?m)^[ \t]*menuentry\b", text)[1:]
     for entry in entries:
-        name = entry.partition('"')[0]
-        if name == "Windows 11":
+        title = re.match(r'[ \t]+"([^"\n]+)"', entry)
+        if not title:
+            raise ValueError("Unrecognized boot menu entry")
+        name = title[1]
+        init = re.findall(r"\binit=([^\s]+)", entry)
+        if name == "Windows 11" and not init and 'chainloader "$windows_efi"' in entry:
             continue
         old = re.match(r"^#(\d+)\b", name)
         if old:
             number = int(old[1])
         elif name in ("NixOS", "NixOS — Current generation"):
             number = scheduled
+            if seen_default:
+                raise ValueError("Duplicate default entry")
             seen_default = True
         else:
             raise ValueError("Unrecognized boot menu entry")
-        init = re.findall(r"\binit=([^\s]+)", entry)
         if number not in targets or init != [
             str((targets[number] / "init").resolve(strict=True))
         ]:
@@ -130,9 +137,22 @@ def rebuilding() -> bool:
     return False
 
 
+def check_mounts() -> None:
+    esp = ESP.read_text().strip()
+    if esp not in {"/boot", "/boot/efi"} or not os.path.ismount(esp):
+        raise ValueError("Check the configured EFI partition")
+    # With a nested ESP, GRUB may live on the root filesystem or a separate /boot.
+    if esp == "/boot/efi":
+        for line in FSTAB.read_text().splitlines():
+            fields = line.partition("#")[0].split()
+            if fields[1:2] == ["/boot"] and not os.path.ismount("/boot"):
+                raise ValueError("Check the separate boot partition")
+
+
 def weekly(count: int, rescue: int) -> None:
-    if os.geteuid() != 0 or not os.path.ismount("/boot"):
-        raise ValueError("Root and mounted boot partition required")
+    if os.geteuid() != 0:
+        raise ValueError("Root required")
+    check_mounts()
     with SWITCH.open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         snapshot = inspect()
@@ -152,6 +172,7 @@ def weekly(count: int, rescue: int) -> None:
         # Check Nix's profile lock without holding it across nix-env's own lock.
         with PROFILE.with_suffix(".lock").open("a") as file:
             fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            check_mounts()
             if (
                 os.fstat(file.fileno()).st_nlink != 1
                 or rebuilding()
