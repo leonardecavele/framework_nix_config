@@ -317,6 +317,35 @@ def test_partial_switch_requires_verified_retry(
     assert not s.unverified and plan(s).action == "none"
 
 
+@pytest.mark.parametrize("stage", ["review", "authentication"])
+def test_rollback_rejects_changed_profile(
+    repo: Path, system: Path, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    s = installed(repo)
+    generation = repo.parent / "profile-2-link"
+    generation.symlink_to(s.running_target)
+    s.profile.unlink()
+    s.profile.symlink_to(generation.name)
+    s.refresh_active()
+
+    def replace_generation() -> None:
+        # A profile can keep its link name but point to a different system.
+        generation.unlink()
+        generation.symlink_to(system)
+
+    if stage == "review":
+        replace_generation()
+
+    def authenticate() -> None:
+        assert stage == "authentication"
+        replace_generation()
+
+    ops = Operations(s, authenticate)
+    monkeypatch.setattr(ops, "command", lambda *_: pytest.fail("Unexpected rollback"))
+    with pytest.raises(ValueError, match="profile changed"):
+        ops.run("rollback")
+
+
 def test_reject_profile_change_while_authenticating(
     repo: Path, system: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

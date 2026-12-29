@@ -1,5 +1,6 @@
 """Small, keyboard-accessible Textual screens. No operations run on confirmation alone."""
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -403,13 +404,20 @@ class Progress(ModalScreen[None]):
         self.set_interval(0.35, self.tick)
 
     def tick(self) -> None:
-        if self.ops.log and self.ops.log.exists():
-            with self.ops.log.open("rb") as stream:
-                stream.seek(max(0, self.ops.log.stat().st_size - 4096))
-                lines = stream.read().decode(errors="replace").splitlines()
-            self.query_one("#live", Static).update(
-                "\n".join(line[:100] for line in lines[-10:])
-            )
+        log = self.ops.log
+        if log is None:
+            return
+        try:
+            with log.open("rb") as stream:
+                size = stream.seek(0, os.SEEK_END)
+                stream.seek(max(0, size - 4096))
+                lines = stream.read(4096).decode(errors="replace").splitlines()
+        except OSError:
+            # A missing log must not interrupt the operation being monitored.
+            return
+        self.query_one("#live", Static).update(
+            "\n".join(line[:100] for line in lines[-10:])
+        )
 
 
 class Controls(ModalScreen[str]):

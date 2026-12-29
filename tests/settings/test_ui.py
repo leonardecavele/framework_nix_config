@@ -1,8 +1,9 @@
 from pathlib import Path
+from unittest.mock import Mock, PropertyMock
 
 import pytest
 from framework_settings.cli import parse
-from framework_settings.dialogs import Edit, Menu, Review
+from framework_settings.dialogs import Edit, Menu, Progress, Review
 from framework_settings.storage import Session
 from framework_settings.themes_ui import ThemePicker
 from framework_settings.ui import Settings
@@ -326,3 +327,17 @@ def test_review_follows_the_current_draft(session: Session) -> None:
     assert message in ui.deployment.report()
     session.edit(session.saved)
     assert message not in ui.deployment.report()
+
+
+def test_progress_handles_log_rotation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    log = tmp_path / "build.log"
+    log.write_text("Building\n")
+    ops = Mock()
+    # The worker clears the previous path before opening the next operation's log.
+    type(ops).log = PropertyMock(side_effect=[log, None, tmp_path / "missing.log"])
+    progress = Progress(ops)
+    live = Mock()
+    monkeypatch.setattr(progress, "query_one", lambda *_: live)
+    for _ in range(3):
+        progress.tick()
+    live.update.assert_called_once_with("Building")

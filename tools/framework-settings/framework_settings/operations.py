@@ -152,7 +152,7 @@ class Operations:
             raise ValueError(
                 "Nixpkgs pin changed during review. Check the new version."
             )
-        if applying:
+        if applying or action == "rollback":
             s.check_targets()
         if action in ("build", "switch", "boot"):
             s.save()
@@ -188,6 +188,7 @@ class Operations:
             previous = PROFILE.readlink()
             self.authenticate()
             s.trusted()
+            s.check_targets()
             if PROFILE.readlink() != previous:
                 raise ValueError(
                     "System profile changed. Review the rollback target again."
