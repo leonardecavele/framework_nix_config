@@ -105,7 +105,11 @@ let
       ${lib.optionalString (name == "framework-window") ''
         case "$1" in
           menu|search|quick|projects|settings|more|calendar)
-            ${pkgs.glib.bin}/bin/gapplication action org.framework.Desktop show "['$1']" 2>/dev/null && exit 0
+            # A timed-out toggle can already be queued. Choose the receiver
+            # before sending it, otherwise the fallback closes the new panel.
+            if ${pkgs.glib.bin}/bin/gdbus wait --session --timeout 1 org.framework.Desktop; then
+              exec ${pkgs.glib.bin}/bin/gapplication action org.framework.Desktop show "['$1']"
+            fi
             ;;
         esac
       ''}

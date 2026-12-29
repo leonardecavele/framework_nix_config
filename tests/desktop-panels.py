@@ -3,6 +3,7 @@
 import json
 import select
 import subprocess
+import sys
 import time
 
 from gi.repository import Gio, GLib
@@ -72,9 +73,37 @@ def exercise(stream, app):
     print("Sway panel replacement, twenty requests and final toggle passed")
 
 
+def delayed_activation(app):
+    """Run on a private session bus with the packaged launcher on PATH."""
+    if app.get_is_remote():
+        raise SystemExit("Use dbus-run-session with no desktop on its private bus.")
+    received = []
+    show = Gio.SimpleAction.new("show", GLib.VariantType.new("as"))
+    show.connect("activate", lambda _, args: received.append(args.unpack()))
+    app.add_action(show)
+    # Leave the request queued until the client gives up waiting for its reply.
+    # A launcher that retries via Python can send a second toggle or hang here.
+    result = subprocess.run(
+        ["framework-window", "menu"], capture_output=True, timeout=50, check=False
+    )
+    if not result.returncode:
+        raise AssertionError("Unexpected success before the receiver started")
+    deadline = time.monotonic() + 3
+    context = GLib.MainContext.default()
+    while time.monotonic() < deadline:
+        context.iteration(False)
+        time.sleep(0.01)
+    if received != [["menu"]]:
+        raise AssertionError(f"Expected one queued menu request, received {received}")
+    print("Delayed activation delivered exactly once")
+
+
 if __name__ == "__main__":
     app = Gio.Application(application_id="org.framework.Desktop")
     app.register(None)
+    if sys.argv[1:] == ["--delayed"]:
+        delayed_activation(app)
+        sys.exit(0)
     if not app.get_is_remote():
         raise SystemExit(
             "Start the Framework desktop in an isolated Sway session first."
