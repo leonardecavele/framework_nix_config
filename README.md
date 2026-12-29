@@ -18,6 +18,7 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 | Savoir ce qui a été testé et vérifier la VM | [Vérification et dépannage](docs/verification.md) |
 | Comprendre les modules et modifier la configuration | [Architecture](docs/architecture.md) |
 | Suivre les exigences, les scénarios A à I et les limites matérielles | [Audit de Framework Settings et du poste](docs/framework-settings-audit.md) |
+| Comprendre les corrections de fiabilité et leurs limites | [Revue du 29 décembre](docs/review.md) |
 | Examiner les défauts, mesures et tests du 14 décembre | [Audit de maintenance](docs/engineering-audit.md) et [historique](docs/audit.md) |
 | Préparer le Framework, le dual boot et le NAS | [Migration matérielle](docs/migration.md) |
 
@@ -138,7 +139,7 @@ sudo nixos-rebuild boot -I nixos-config="$PWD/configuration.nix" &&
 sudo systemctl reboot
 ```
 
-`boot` prépare la nouvelle génération pour GRUB. `&&` conditionne le redémarrage à sa réussite. Au démarrage, entrer `leona` et le mot de passe existant sur TTY1 avec le clavier **US**. Sway lance Kitty et rattache la session Zellij `dev`. `Super+b` ouvre Firefox. `Super+Shift+e`, puis `Entrée`, ramène au shell local.
+`boot` prépare la nouvelle génération pour GRUB. `&&` conditionne le redémarrage à sa réussite. Au démarrage, entrer `leona` et le mot de passe existant sur TTY1 avec le clavier **US**. Sway lance Kitty et rattache la session Zellij `dev`. `Super+b` ouvre Firefox. `Super+Shift+e` puis `Entrée` ferme la session automatique et rend la main à l’écran de connexion de TTY1. Pour un shell de secours, utiliser `Ctrl+Alt+F2`.
 
 ### Utiliser ce clone pour les futures reconstructions
 
