@@ -137,16 +137,20 @@ def rebuilding() -> bool:
     return False
 
 
-def check_mounts() -> None:
-    esp = ESP.read_text().strip()
+def check_mounts(esp_file: Path | None = None) -> Path:
+    """Check the target system's EFI path against the host's current mounts."""
+    esp = (esp_file or ESP).read_text().strip()
     if esp not in {"/boot", "/boot/efi"} or not os.path.ismount(esp):
-        raise ValueError("Check the configured EFI partition")
+        raise ValueError(
+            "The EFI partition is not mounted at /boot or /boot/efi. Check the configured boot mount."
+        )
     # With a nested ESP, GRUB may live on the root filesystem or a separate /boot.
     if esp == "/boot/efi":
         for line in FSTAB.read_text().splitlines():
             fields = line.partition("#")[0].split()
             if fields[1:2] == ["/boot"] and not os.path.ismount("/boot"):
                 raise ValueError("Check the separate boot partition")
+    return Path(esp)
 
 
 def weekly(count: int, rescue: int) -> None:

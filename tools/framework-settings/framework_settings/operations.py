@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import release
+from .generations import check_mounts
 from .model import Values
 from .storage import Session, private
 
@@ -186,6 +187,7 @@ class Operations:
             return "Root channel synchronized. Build separately to use it."
         if action == "rollback":
             previous = PROFILE.readlink()
+            check_mounts()
             self.authenticate()
             s.trusted()
             s.check_targets()
@@ -193,6 +195,7 @@ class Operations:
                 raise ValueError(
                     "System profile changed. Review the rollback target again."
                 )
+            check_mounts()
             try:
                 self.command(
                     sudo + ["nixos-rebuild", "switch", "--rollback", "--no-reexec"], cwd
@@ -221,6 +224,7 @@ class Operations:
             self.verified = s.raw
             return f"Built {result.name}. No activation."
         s.check_targets()
+        check_mounts(result / "etc/framework/esp")
         self.authenticate()
         s.trusted()
         s.current()
@@ -257,6 +261,7 @@ class Operations:
     def activate(self, action: str, result: Path, cwd: Path) -> str:
         s = self.session
         sudo = ["sudo", "-n", "--"]
+        check_mounts(result / "etc/framework/esp")
         s.record_apply(action, "activating")
         self.note(
             f"Applying {result}. If interrupted, inspect the system profile from a TTY."

@@ -110,19 +110,18 @@ class UpdateManager:
                 message="The last deployment was not verified. Review the system profile and logs before updating.",
             )
         if profile and profile != active:
-            if record.state == "failed" and record.result == str(profile):
-                return record
-            if record.state == "pending" and str(profile) == record.result:
-                return record
-            try:
-                version = release.installed(profile)
-            except (OSError, ValueError):
-                version = "Unknown"
-            return replace(
-                record,
+            if record.state in ("failed", "pending") and record.result == str(profile):
+                # GRUB can start a different generation without changing the profile.
+                return replace(
+                    record,
+                    current=current,
+                    details=record.details if current == record.current else "",
+                )
+            # A different profile did not pass this candidate's checks.
+            return UpdateStatus(
                 state="pending",
                 current=current,
-                candidate=version,
+                candidate=current_version(profile),
                 message="Another generation is selected. Start NixOS to use it, or review the system profile.",
             )
         if record.state == "pending" and active and str(active) == record.result:
@@ -160,6 +159,7 @@ class UpdateManager:
     def request(self) -> None:
         """Let the installed user unit own long builds, even if the panel closes."""
         self.s.current()
+        self.s.check_targets()
         self.s.refresh_verification()
         if self.s.saved != self.s.values:
             raise ValueError("Review unsaved preferences first.")

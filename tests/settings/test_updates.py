@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from framework_settings import candidate, operations, release, updates
+from framework_settings import candidate, generations, operations, release, updates
 from framework_settings.deployment import Deployment
 from framework_settings.operations import Operations, exclusive
 from framework_settings.storage import Session
@@ -45,7 +45,7 @@ def system(path, repo, version):
         (repo / "settings/preferences.json").read_bytes()
     )
     (data / "repository").write_text(str(repo))
-    (data / "esp").write_text("/")
+    (data / "esp").write_text("/boot")
     (data / "release").write_text(f"{version}\n{version}\n")
     (data / "components.json").write_text(
         json.dumps({"Kernel": "6.18" if version == CURRENT else "6.19"})
@@ -116,6 +116,7 @@ def lab(repo, tmp_path, monkeypatch):
     monkeypatch.setattr(operations, "STORE", store)
     monkeypatch.setattr(operations, "PROFILE", profile)
     monkeypatch.setattr(operations, "ENTRY", tmp_path / "absent")
+    monkeypatch.setattr(generations.os.path, "ismount", lambda path: path == "/boot")
     monkeypatch.setattr(updates, "INSTALLED_REPO", active / "etc/framework/repository")
     monkeypatch.setattr(ops, "command", simulate)
     monkeypatch.setattr(subprocess, "run", execute)
@@ -386,6 +387,74 @@ def test_missing_efi_mount_blocks_build(lab):
     (manager.s.active_path.parent / "esp").write_text(str(manager.s.repo))
     assert "not mounted" in manager.prepare().message
     assert [cmd[0] for cmd in calls] == ["curl"]
+
+
+@pytest.mark.parametrize("stage", ["prepare", "password"])
+def test_missing_separate_boot_blocks_update(lab, monkeypatch, tmp_path, stage):
+    manager, calls, result = lab
+    for path in (manager.s.running_target, result):
+        (path / "etc/framework/esp").write_text("/boot/efi")
+    monkeypatch.setattr(generations, "FSTAB", tmp_path / "fstab")
+    generations.FSTAB.write_text("/dev/boot /boot ext4 defaults\n")
+    mounted = {"/boot/efi"}
+    monkeypatch.setattr(generations.os.path, "ismount", mounted.__contains__)
+    if stage == "prepare":
+        status = manager.prepare()
+        assert status.state == "failed" and "separate" in status.message
+        assert [cmd[0] for cmd in calls] == ["curl"]
+    else:
+        mounted.add("/boot")
+        reviewed = manager.prepare()
+        assert reviewed.ready
+        manager.ops.authenticate = lambda: mounted.remove("/boot")
+        with pytest.raises(ValueError, match="separate"):
+            manager.install(reviewed)
+        assert all(cmd[0] != "sudo" for cmd in calls)
+        assert manager.s.profile.resolve() == manager.s.running_target
+        assert release.pinned(manager.s.repo) == CURRENT
+
+
+def test_unrelated_next_boot_never_inherits_a_candidates_checks(lab, tmp_path):
+    manager, calls, _ = lab
+    ready = manager.prepare()
+    assert ready.ready and ready.details
+    other = tmp_path / "other"
+    system(other, manager.s.repo, CURRENT)
+    manager.s.profile.unlink()
+    manager.s.profile.symlink_to(other)
+    status = manager.status()
+    assert status.state == "pending" and status.candidate == CURRENT
+    assert not status.details and not status.source and not status.result
+    assert not primary(status, manager.s, False)
+    assert manager.read() == ready
+    assert all(cmd[0] != "sudo" for cmd in calls)
+
+
+def test_changed_profile_stops_stale_prepare_request(lab, monkeypatch):
+    from framework_settings import session
+
+    manager, _, result = lab
+    manager.s.profile.unlink()
+    manager.s.profile.symlink_to(result)
+    request = Mock()
+    monkeypatch.setattr(session, "run", request)
+    with pytest.raises(ValueError, match="profile changed"):
+        manager.request()
+    request.assert_not_called()
+
+
+def test_booting_an_older_generation_updates_the_running_release(lab, tmp_path):
+    manager, _, result = lab
+    pending = manager.install(manager.prepare())
+    old = "26.11.1111.111111111111"
+    fallback = tmp_path / "fallback"
+    system(fallback, manager.s.repo, old)
+    manager.s.active_path = fallback / "etc/framework/settings.json"
+    manager.s.refresh_active()
+    status = manager.status()
+    assert status.state == "pending" and status.candidate == NEXT
+    assert status.current == old and not status.details
+    assert manager.read() == pending and manager.s.profile.resolve() == result
 
 
 def test_git_publication_keeps_other_files_out_of_the_commit(lab, tmp_path):

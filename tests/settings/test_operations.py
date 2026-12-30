@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from framework_settings import operations
+from framework_settings import generations, operations
 from framework_settings.operations import Operations
 from framework_settings.storage import PREFERENCES, Session
 from framework_settings.vcs import Git
@@ -98,6 +98,9 @@ def system(session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     )
     (etc / "release").write_text(f"{version}\n{version}\n")
     (etc / "repository").write_text(str(session.repo))
+    (etc / "esp").write_text("/boot")
+    monkeypatch.setattr(generations, "ESP", etc / "esp")
+    monkeypatch.setattr(generations.os.path, "ismount", lambda path: path == "/boot")
     (etc / "settings.json").write_bytes(session.raw)
     monkeypatch.setattr(operations, "STORE", store)
     monkeypatch.setattr(operations, "PROFILE", tmp_path / "profile")
@@ -181,6 +184,34 @@ def test_embedded_activation_is_disabled(session: Session) -> None:
         ops.run("switch")
     with pytest.raises(ValueError, match="disabled"):
         ops.run("rollback")
+
+
+@pytest.mark.parametrize("stage", ["before", "password"])
+@pytest.mark.parametrize("action", ["boot", "switch", "rollback"])
+def test_missing_efi_blocks_system_writes(
+    repo: Path, system: Path, monkeypatch: pytest.MonkeyPatch, action: str, stage: str
+) -> None:
+    session = installed(repo)
+    calls = []
+    mounted = {"/boot"} if stage == "password" else set()
+    monkeypatch.setattr(generations.os.path, "ismount", mounted.__contains__)
+
+    def authenticate():
+        calls.append("auth")
+        mounted.clear()
+
+    def command(argv: list[str], cwd: Path) -> None:
+        calls.append(argv[0])
+        if argv[0] != "sudo":
+            (cwd / "result").symlink_to(system)
+
+    ops = Operations(session, authenticate)
+    monkeypatch.setattr(ops, "command", command)
+    with pytest.raises(ValueError, match="EFI"):
+        ops.run(action)
+    assert "sudo" not in calls
+    assert ("auth" in calls) == (stage == "password")
+    assert session.profile.resolve() == session.running_target
 
 
 def test_push_target_cannot_silently_change(

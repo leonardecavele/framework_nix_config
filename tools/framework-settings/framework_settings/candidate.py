@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from . import release
+from .generations import check_mounts
 from .model import decode
 from .operations import Operations
 from .resources import regular
@@ -23,11 +24,7 @@ def space(system: Path, build: bool = False) -> None:
         raise ValueError(
             "Less than 4 GiB free on /nix. Review storage before building."
         )
-    esp = Path((system / "etc/framework/esp").read_text().strip())
-    if not esp.is_absolute() or not esp.is_mount():
-        raise ValueError(
-            "The EFI system partition is not mounted. Check the boot mount before updating."
-        )
+    esp = check_mounts(system / "etc/framework/esp")
     for path in {esp, Path("/boot")}:
         if shutil.disk_usage(path).free < BOOT_RESERVE:
             raise ValueError(
