@@ -79,6 +79,15 @@ class Deployment:
         self.ops = Operations(session, authenticate, embedded)
         self.updates = UpdateManager(self.ops)
 
+    def operations(self) -> dict[str, str]:
+        if self.s.readonly:
+            return {}
+        return {
+            key: label
+            for key, label in OPERATIONS.items()
+            if not self.ops.embedded or key not in ("switch", "rollback")
+        }
+
     async def prepare_update(self) -> None:
         await asyncio.to_thread(self.updates.request)
         self.view.notice("Check requested. You can close this panel while it runs.")

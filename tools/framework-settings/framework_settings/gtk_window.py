@@ -63,7 +63,7 @@ def button(text, action, style="", image="", hint=""):
     if image:
         child = box(icon(image))
         if text:
-            child.append(label(text, expand=True))
+            child.append(label(text, expand=True, wrap=style == "nav"))
         b.set_child(child)
     else:
         b.set_label(text)
@@ -501,7 +501,7 @@ class Window:
             items.append(b)
             self.nav[name] = b
         self.sidebar.append(scroll(items))
-        self.heading = label("", "headline", True)
+        self.heading = label("", "headline", True, True)
         self.search.set_size_request(184, -1)
         self.top = box(
             button("", self.menu_toggle, "flat", "PanelLeft", "Toggle navigation"),

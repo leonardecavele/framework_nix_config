@@ -11,6 +11,7 @@ from .gtk_window import Gdk, GLib, Gtk, Pango, Window, box, button, icon, label,
 from .model import changes
 from .operations import info
 from .storage import LIMIT
+from .update_view import matches
 
 ICONS = {
     "overview": "House",
@@ -54,14 +55,56 @@ class Config(Window):
         )
         self.nav["general"].add_css_class("group-start")
         self.nav["bootloader"].add_css_class("group-start")
-        self.footer.append(button("Actions   F3", self.actions))
+        self.update_report = button(
+            "Update report",
+            lambda: self.task(self.deployment.update_report, self.updated),
+            hint="Inspect versions, free space and the last backup",
+        )
         self.discard = button("Discard", self.drop)
         self.apply = button(
             "Save & Apply   F2", lambda: self.deploy("apply"), "primary"
         )
-        self.footer.append(self.discard)
-        self.footer.append(self.apply)
-        self.go("appearance" if section == "overview" else section)
+        self.commands = box(
+            button("Actions   F3", self.actions),
+            self.discard,
+            self.apply,
+            self.update_report,
+        )
+        self.commands.set_halign(Gtk.Align.END)
+        self.footer.append(self.commands)
+        self.go(section)
+
+    def adapt(self, *_):
+        super().adapt()
+        if hasattr(self, "commands"):
+            self.fit_footer()
+
+    def fit_footer(self):
+        # The three commands and a normal status need about 33 em, including
+        # padding. Use the applied size even before GTK has measured new labels.
+        width = self.win.get_default_size()[0]
+        if self.sidebar.get_visible():
+            width -= self.sidebar.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+        em = round(self.owner.prefs["appearance.size"] * 4 / 3)
+        self.footer.set_orientation(
+            Gtk.Orientation.VERTICAL if width < 33 * em else Gtk.Orientation.HORIZONTAL
+        )
+
+    def needs_reload(self, fresh):
+        # A hidden editor can coexist with a terminal session. Never drop
+        # a draft, including a partially typed color still local to its entry.
+        s = self.s
+        if s.saved != s.values or (
+            self.editing_colors and not self.apply.get_sensitive()
+        ):
+            return False
+        return (
+            s.raw != fresh.raw
+            or s.contract != fresh.contract
+            or s.running_target != fresh.running_target
+            or s.next_target != fresh.next_target
+            or s.last_phase != fresh.last_phase
+        )
 
     def authenticate(self):
         # Use the distribution's GTK askpass helper. sudo owns the password and timestamp.
@@ -109,7 +152,9 @@ class Config(Window):
         return True
 
     def key(self, _, key, code, state):
-        if not self.busy:
+        if not self.busy and self.popup is None:
+            if not self.content.get_visible():
+                return super().key(_, key, code, state)
             actions = {
                 Gdk.KEY_F1: lambda: self.navigate(page_for(self.page)),
                 Gdk.KEY_F2: lambda: self.deploy("apply"),
@@ -122,6 +167,9 @@ class Config(Window):
                 ),
             }
             if self.page == "updates" and not self.query:
+                if key in (Gdk.KEY_F2, Gdk.KEY_F6, Gdk.KEY_F8):
+                    self.notice("Open preferences or use Actions   F3")
+                    return True
                 actions[Gdk.KEY_F5] = self.draw
             if key in actions:
                 actions[key]()
@@ -129,7 +177,7 @@ class Config(Window):
         return super().key(_, key, code, state)
 
     def deploy(self, action):
-        if not self.s.readonly and self.apply.get_sensitive():
+        if self.apply.get_visible() and self.apply.get_sensitive():
             self.task(lambda: self.deployment.operation(action), self.updated)
 
     def drop(self):
@@ -212,6 +260,8 @@ class Config(Window):
         updates = section == "updates" and not query
         self.apply.set_visible(not updates and not s.readonly)
         self.discard.set_visible(not updates and not s.readonly)
+        self.update_report.set_visible(updates)
+        self.fit_footer()
         self.apply.set_sensitive(not s.readonly)
         self.discard.set_sensitive(not s.readonly and count != 0)
         status = register.status(s)
@@ -292,7 +342,7 @@ class Config(Window):
         if not query and section == "editors":
             self.editor_actions()
         if query:
-            update_match = gtk_updates.matches(query)
+            update_match = matches(query)
             self.search_summary(len(keys) + int(update_match))
             if update_match:
                 self.body.append(gtk_updates.entry(lambda: self.go("updates")))
@@ -341,12 +391,6 @@ class Config(Window):
         s = self.s
         spec = self.schema.fields[k]
         value = register.value(s, s.values, k)
-        if k == "appearance.size" and value == "13":
-            value = "Large · 13 pt"
-        if k == "appearance.paper" and value == "mars-express":
-            value = "Mars Express"
-        if k in ("terminal.opacity", "terminal.floatOpacity"):
-            value = f"{s.values[k] * 100:.0f}%"
         dirty = s.saved[k] != s.values[k]
         title = spec["title"] + ("  ·  Edited" if dirty else "")
         b = button(f"{title}   {value}", lambda: self.change(k), "choice")
@@ -424,15 +468,9 @@ class Config(Window):
                 ),
                 lambda path: image.set_filename(str(path)),
             )
-        self.body.append(
-            box(
-                image,
-                header,
-                button("Edit colors", self.edit_colors),
-                style="card",
-                gap=16,
-            )
-        )
+        edit = button("Edit colors", self.edit_colors)
+        edit.set_valign(Gtk.Align.CENTER)
+        self.body.append(box(image, header, edit, style="card", gap=16))
 
         self.body.append(
             button(
@@ -456,7 +494,12 @@ class Config(Window):
                     ("Active", s.active),
                     ("Saved", s.saved),
                     ("Draft", s.values),
-                    ("Next boot", s.scheduled or s.active),
+                    (
+                        "Next boot",
+                        s.scheduled
+                        if s.profile_target or not s.profile_available
+                        else s.active,
+                    ),
                 )
             )
         )
@@ -614,7 +657,7 @@ class Config(Window):
 
         self.task(run, self.updated)
 
-    def actions(self):
+    def actions(self, selected=None):
         async def run():
             actions = {
                 "updates": "Framework Update",
@@ -624,7 +667,7 @@ class Config(Window):
                 "history": "Preference history",
             }
             if not self.s.readonly:
-                actions |= OPERATIONS | {
+                actions |= self.deployment.operations() | {
                     "recover": "Recover draft",
                     "import": "Import preferences",
                     "export": "Export portable preferences",
@@ -639,7 +682,7 @@ class Config(Window):
                     actions["retry"] = "Retry pending push"
                 elif self.ops.verified:
                     actions["publish"] = "Review commit and push"
-            key = await self.choose("Actions", actions)
+            key = selected or await self.choose("Actions", actions)
             if key == "updates":
                 return key
             elif key in OPERATIONS:

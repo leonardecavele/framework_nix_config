@@ -16,7 +16,7 @@ def update_summary(status: UpdateStatus, prefs: Values) -> str:
     """Keep local paths, command output and NAS credentials out of exports."""
     lines = [
         f"Running    {status.current}",
-        f"Candidate    {status.candidate or '—'}",
+        f"{'Next boot' if status.state == 'pending' else 'Candidate'}    {status.candidate or '—'}",
         f"Last check    {status.checked or 'No record'}",
         status.message,
     ]

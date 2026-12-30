@@ -25,4 +25,5 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def session(repo: Path) -> Session:
-    return Session(repo, active=repo / "absent")
+    # Never pair the synthetic active path with the host's real boot profile.
+    return Session(repo, active=repo / "absent", profile=repo / "absent-profile")

@@ -1,12 +1,7 @@
 """Framework Update. Opening or refreshing this page only reads local status."""
 
 from .gtk_window import GLib, Gtk, box, button, clear, icon, label, link
-from .update_view import ACTIVE, TITLES, primary
-
-
-def matches(query):
-    terms = "framework updates nixos upgrade stable release nixpkgs maintenance"
-    return all(word in terms for word in query.casefold().split())
+from .update_view import ACTIVE, PROBLEMS, TITLES, primary, restriction
 
 
 def entry(open_updates):
@@ -35,8 +30,13 @@ def draw(view):
             status = str(error)
         if status != previous:
             previous = status
-            if not view.s.readonly and view.s.values == view.s.saved:
-                view.status.set_text("Nothing restarts automatically.")
+            if (
+                not view.s.readonly
+                and view.s.values == view.s.saved
+                and not view.s.unverified
+                and not view.s.profile_target
+            ):
+                view.status.set_text("No automatic restart.")
             clear(pane)
             if isinstance(status, str):
                 pane.append(label("Update status unavailable", "error"))
@@ -81,7 +81,7 @@ def render(view, pane, status):
     headline = label(
         TITLES.get(state, "Status unavailable"), "update-title", True, True
     )
-    if state in ("failed", "blocked", "stale"):
+    if state in PROBLEMS:
         headline.add_css_class("error" if state == "failed" else "warning")
     header.append(
         box(
@@ -95,27 +95,21 @@ def render(view, pane, status):
             gap=16,
         )
     )
+    note = restriction(status, view.s, view.ops.embedded)
     if state in ACTIVE:
         progress = Gtk.Spinner(spinning=True)
         header.append(
             box(progress, label("Status refreshes automatically.", "muted", True))
         )
-    elif view.s.readonly:
-        header.append(
-            label(
-                "Read only   ·   Open a writable checkout to prepare an update.",
-                "muted",
-                True,
-                True,
-            )
-        )
-    elif view.s.values != view.s.saved:
-        header.append(
-            box(
-                label("Review your unsaved preferences first.", "muted", True, True),
-                button("Review draft", lambda: view.go("overview")),
-            )
-        )
+    elif note:
+        guidance = box(label(note, "muted", True, True))
+        if not view.s.readonly and (
+            view.s.values != view.s.saved
+            or view.s.active
+            and view.s.active != view.s.saved
+        ):
+            guidance.append(button("Overview", lambda: view.go("overview")))
+        header.append(guidance)
     elif choice:
         if choice == "review":
             action = button(
@@ -134,23 +128,13 @@ def render(view, pane, status):
             )
             note = "Build and test without installing."
         header.append(box(label(note, "muted", True, True), action))
-    elif status.ready and view.ops.embedded:
-        header.append(
-            label(
-                "Open standalone Framework Config to install this update.",
-                "muted",
-                True,
-                True,
-            )
-        )
     pane.append(header)
 
-    pane.append(
-        box(
-            label("Release details", "section", True),
-            button("", view.draw, "flat", "RefreshCcw", "Refresh local status   F5"),
-        )
+    refresh = button(
+        "Refresh   F5", view.draw, "flat", "RefreshCcw", "Refresh local status   F5"
     )
+    refresh.set_hexpand(False)
+    pane.append(box(label("Release details", "section", True), refresh))
     facts = box(vertical=True, gap=9, style="card")
     for title, value in (
         ("Running", status.current),
@@ -162,17 +146,18 @@ def render(view, pane, status):
             text.set_selectable(True)
             text.set_xalign(1)
             facts.append(box(label(title, "muted"), text))
+    if status.ready and status.details:
+        facts.append(label(status.details.partition("\n")[0], "muted", True, True))
     pane.append(facts)
-    pane.append(
-        link(
-            "Update report",
-            lambda: view.task(view.deployment.update_report, view.updated),
-            "SquareTerminal",
-            status.details.partition("\n")[0]
-            if status.ready and status.details
-            else "Inspect the last check and any errors.",
+    if state in PROBLEMS or view.s.unverified:
+        pane.append(
+            link(
+                "Previous operations",
+                lambda: view.actions("logs"),
+                "SquareTerminal",
+                "Read the private build logs.",
+            )
         )
-    )
     prefs = view.s.active or {}
     automatic = prefs.get("system.autoPrepare")
     if automatic is None:

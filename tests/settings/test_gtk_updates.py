@@ -111,6 +111,51 @@ def test_launcher_keeps_selection_when_project_scan_finishes(repo, monkeypatch):
         view.finish()
 
 
+def test_hidden_checkout_tracks_disk_without_dropping_drafts(repo):
+    from framework_settings.cli import parse
+    from framework_settings.gtk_desktop import Desktop
+    from framework_settings.storage import Session
+
+    owner = SimpleNamespace(
+        parse=parse,
+        prefs={"appearance.size": 13},
+        prepared=None,
+        configs={},
+        finished=lambda *_: None,
+        paint=lambda *_: None,
+        blur=lambda *_: False,
+    )
+
+    def open_config(*options):
+        return Desktop.build(
+            owner,
+            "config",
+            ["--repo", str(repo), *options],
+            {"width": 1024, "height": 768},
+        )
+
+    try:
+        original = open_config()
+        assert original.page == "appearance"
+        external = Session(repo)
+        external.edit({"general.hostname": "external"})
+        external.save()
+        updated = open_config("--section=overview")
+        assert original.closed and updated.page == "overview"
+        assert updated.s.saved["general.hostname"] == "external"
+        updated.s.edit({"general.hostname": "draft"})
+        external.edit({"general.hostname": "newer"})
+        external.save()
+        assert open_config() is updated and updated.s.draft.exists()
+        assert updated.s.values["general.hostname"] == "draft"
+        with pytest.raises(ValueError, match="changed on disk"):
+            updated.s.save()
+        assert Session(repo).saved["general.hostname"] == "newer"
+    finally:
+        for config in list(owner.configs.values()):
+            config.finish()
+
+
 def test_update_review_and_search(session, monkeypatch):
     from framework_settings.cli import parse
     from framework_settings.gtk_config import Config
@@ -131,12 +176,15 @@ def test_update_review_and_search(session, monkeypatch):
             yield from buttons(child)
 
     owner = SimpleNamespace(
+        prefs={"appearance.size": 13},
         paint=lambda *_: None,
         finished=lambda *_: None,
         blur=lambda *_: False,
         parse=parse,
         prepared=None,
     )
+    session.active = session.saved.copy()
+    session.profile_available = True
     config = Config(session, "general", "", False, 1024, 768, owner)
     manager = config.deployment.updates
     requests = []
@@ -160,7 +208,12 @@ def test_update_review_and_search(session, monkeypatch):
         assert config.page == "general" and not requests
         destination.emit("clicked")
         assert config.page == "updates" and not config.apply.get_visible()
+        assert config.update_report.get_visible()
         wait_for(primary)
+        with monkeypatch.context() as keys:
+            keys.setattr(config, "task", lambda *_: pytest.fail("Hidden action"))
+            for key in (Gdk.KEY_F2, Gdk.KEY_F6, Gdk.KEY_F8):
+                assert config.key(None, key, 0, 0)
         (review,) = primary()
         assert review.get_label() == "Review update"
         review.emit("clicked")
@@ -182,6 +235,7 @@ def test_update_review_and_search(session, monkeypatch):
         wait_for(lambda: not config.busy)
         assert requests == ["request"]
         config.go("system")
+        assert not config.update_report.get_visible()
         key = "system.autoPrepare"
         config.change(key)
         wait_for(lambda: not config.busy)
@@ -207,6 +261,12 @@ def test_update_review_and_search(session, monkeypatch):
         assert session.saved != session.values
 
         config.win.set_default_size(710, 520)
+        owner.prefs["appearance.size"] = 20
+        config.draw()
+        assert config.footer.get_orientation() == Gtk.Orientation.VERTICAL
+        owner.prefs["appearance.size"] = 13
+        config.draw()
+        assert config.footer.get_orientation() == Gtk.Orientation.HORIZONTAL
         config.menu_toggle()
         assert config.sidebar.get_visible() and not config.content.get_visible()
         assert config.key(None, Gdk.KEY_Escape, 0, 0)

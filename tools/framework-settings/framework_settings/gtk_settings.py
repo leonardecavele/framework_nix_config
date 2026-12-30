@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import threading
 
-from . import audio, gtk_updates, session
+from . import audio, gtk_updates, session, update_view
 from .controls import LINKS, PAGES, perform
 from .gtk_menu import power
 from .gtk_window import (
@@ -154,7 +154,7 @@ class Settings(Window):
         query = self.query.casefold()
         if query:
             matches = []
-            if gtk_updates.matches(query):
+            if update_view.matches(query):
                 matches.append(self.update_link())
             for page, (title, image) in NAV.items():
                 actions = ACTIONS.get(page, PAGES.get(page, {}))

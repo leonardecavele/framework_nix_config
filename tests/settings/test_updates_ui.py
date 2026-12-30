@@ -7,6 +7,7 @@ from framework_settings.cli import parse
 from framework_settings.daily import Daily, Panel
 from framework_settings.dialogs import List, Menu, Review
 from framework_settings.ui import Settings
+from framework_settings.update_view import primary, restriction
 from framework_settings.updates import UpdateStatus
 from framework_settings.updates_ui import Updates
 from textual.widgets import Static
@@ -22,9 +23,47 @@ def status(state):
     )
 
 
+def installed(session):
+    session.active = session.saved.copy()
+    session.profile_available = True
+    session.profile_target = session.scheduled = None
+    return session
+
+
+def test_unavailable_actions_explain_the_next_step(session):
+    ready = status("ready")
+    assert not primary(ready, session, False)
+    assert "Cannot verify" in restriction(ready, session, False)
+    installed(session)
+    assert primary(ready, session, False) == "review"
+    session.active["general.hostname"] = "previous"
+    assert not primary(ready, session, False)
+    assert "Overview" in restriction(ready, session, False)
+    session.unverified = "boot"
+    assert "Previous operations" in restriction(ready, session, False)
+    assert not primary(ready, session, False)
+
+
+@pytest.mark.asyncio
+async def test_hidden_shortcuts_and_shared_search(session, monkeypatch):
+    ui = Settings(installed(session), "updates", embedded=True)
+    operation = AsyncMock()
+    monkeypatch.setattr(ui.deployment, "operation", operation)
+    monkeypatch.setattr(ui.deployment.updates, "status", lambda: status("idle"))
+    async with ui.run_test(size=(70, 18)) as pilot:
+        assert not {"switch", "rollback"}.intersection(ui.menu())
+        await pilot.press("f2", "f8", "f4", "f6")
+        operation.assert_not_awaited()
+        assert len(ui.screen_stack) == 1
+        await pilot.press("slash", *"nixpkgs")
+        assert ":updates" in ui.rows
+        await pilot.press("escape", "escape", "f8")
+        operation.assert_awaited_once_with("build")
+
+
 @pytest.mark.asyncio
 async def test_updates_access_and_resize(session, monkeypatch):
-    ui = Settings(session, "system")
+    ui = Settings(installed(session), "system")
     read = Mock(return_value=status("idle"))
     prepare = AsyncMock()
     monkeypatch.setattr(ui.deployment.updates, "status", read)
@@ -39,9 +78,12 @@ async def test_updates_access_and_resize(session, monkeypatch):
         prepare.assert_not_awaited()
         await pilot.press("enter")
         prepare.assert_awaited_once()
+        ui.hint()
         for size in ((80, 24), (48, 14), (120, 32)):
             await pilot.resize_terminal(*size)
             await pilot.pause()
+            hint = str(ui.query_one("#status", Static).content)
+            assert "Refresh" in hint and "Back" in hint and len(hint) <= size[0] - 2
             for bar in ("#nav", "#bar"):
                 assert all(
                     b.region.right <= ui.query_one(bar).region.right
@@ -69,6 +111,7 @@ async def test_updates_access_and_resize(session, monkeypatch):
 @pytest.mark.asyncio
 async def test_background_result_does_not_change_action_under_cursor(repo, monkeypatch):
     ui = Settings(*parse(["--repo", str(repo), "--section", "updates"]))
+    installed(ui.s)
     read = Mock(return_value=status("building"))
     review, report = AsyncMock(), AsyncMock()
     monkeypatch.setattr(ui.deployment.updates, "status", read)
@@ -94,6 +137,7 @@ async def test_background_result_does_not_change_action_under_cursor(repo, monke
 async def test_restricted_update_actions(repo, mode, monkeypatch):
     flags = [] if mode == "draft" else [mode]
     ui = Settings(*parse(["--repo", str(repo), "--section", "updates", *flags]))
+    installed(ui.s)
     if mode == "draft":
         ui.s.edit({"general.hostname": "draft"})
     read = Mock(return_value=status("ready"))
@@ -111,7 +155,7 @@ async def test_restricted_update_actions(repo, mode, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_real_review_defaults_to_cancel(session, monkeypatch):
-    ui = Settings(session, "updates")
+    ui = Settings(installed(session), "updates")
     install = Mock()
     monkeypatch.setattr(ui.deployment.updates, "status", lambda: status("ready"))
     monkeypatch.setattr(ui.deployment.updates, "install", install)
@@ -126,7 +170,7 @@ async def test_real_review_defaults_to_cancel(session, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_unavailable_report_recovers_on_refresh(session, monkeypatch):
-    ui = Settings(session, "updates")
+    ui = Settings(installed(session), "updates")
     read = Mock(side_effect=PermissionError("Access denied"))
     monkeypatch.setattr(ui.deployment.updates, "status", read)
     async with ui.run_test() as pilot:

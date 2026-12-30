@@ -205,7 +205,7 @@ class Desktop:
 
     def visit(self, page, config=False, readonly=False):
         args = ["config", "--section", page] if config else [page]
-        if config and page == "overview":
+        if config and not page:
             args = ["config"]
         if readonly:
             args.append("--read-only")
@@ -290,10 +290,18 @@ class Desktop:
             key, section, app, embedded = self.parse(options, graphical=True)
             context = (key.repo, key.readonly, embedded)
             config = self.configs.get(context)
-            if config is None:
+            explicit = any(
+                option.partition("=")[0] == "--section" for option in options
+            )
+            if config is None or config.needs_reload(key):
+                previous = config
+                if previous and not explicit:
+                    section, app = previous.page, previous.app_filter
                 config = Config(key, section, app, embedded, w, h, self)
                 self.configs[context] = config
-            elif any(option.partition("=")[0] == "--section" for option in options):
+                if previous:
+                    previous.finish()
+            elif explicit:
                 config.app_filter = app
                 config.go(section)
             width, height = config.win.get_default_size()

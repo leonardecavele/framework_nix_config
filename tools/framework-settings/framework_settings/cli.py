@@ -11,7 +11,7 @@ def parse(
 ) -> tuple[Session, str, str, bool]:
     parser = argparse.ArgumentParser(prog="framework-config")
     parser.add_argument("--repo", type=Path, help="Trusted configuration clone")
-    parser.add_argument("--section", default="overview")
+    parser.add_argument("--section", default="appearance" if graphical else "overview")
     parser.add_argument(
         "--app", default="", help="Limit keybindings to one application"
     )

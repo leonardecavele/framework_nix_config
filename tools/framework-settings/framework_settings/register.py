@@ -97,7 +97,7 @@ def overview(s: Session, section: str) -> tuple[str, str, str, str]:
     elif key and s.active:
         current = value(s, s.active, key)
         if section == "terminal":
-            current = "Kitty " + current + " pt"
+            current = "Kitty " + current
         elif section == "desktop":
             current = "Lock " + current + " min"
         elif section == "neovim":
@@ -119,8 +119,12 @@ def value(s: Session, values: Values | None, key: str) -> str:
     raw = display(values[key])
     if key == "bootloader.theme":
         return s.schema.themes.get(raw, {}).get("name", raw).removesuffix(" GRUB Theme")
-    if key == "appearance.wallpaper" and raw == "mars-express":
+    if key in ("appearance.wallpaper", "appearance.paper") and raw == "mars-express":
         return "Mars Express"
+    if key in ("terminal.opacity", "terminal.floatOpacity"):
+        return f"{values[key] * 100:g}%"
+    if key in ("appearance.size", "terminal.size"):
+        return f"{raw} pt"
     return raw
 
 

@@ -60,7 +60,7 @@ class Projects(Window):
             label(getpass.getuser(), "strong", True),
             button(
                 "Config",
-                lambda: self.navigate("overview", True),
+                lambda: self.navigate("", True),
                 "flat",
                 "SlidersHorizontal",
             ),

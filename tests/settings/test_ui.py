@@ -2,12 +2,22 @@ from pathlib import Path
 from unittest.mock import Mock, PropertyMock
 
 import pytest
+from framework_settings import register
 from framework_settings.cli import parse
 from framework_settings.dialogs import Edit, Menu, Progress, Review
 from framework_settings.storage import Session
 from framework_settings.themes_ui import ThemePicker
 from framework_settings.ui import Settings
 from textual.widgets import Input, Static
+
+
+def test_comparison_units(session):
+    session.active = session.saved.copy()
+    session.edit({"terminal.opacity": 0.815, "terminal.size": 14})
+    assert register.value(session, session.saved, "terminal.opacity") == "78%"
+    assert register.value(session, session.values, "terminal.opacity") == "81.5%"
+    assert register.value(session, session.values, "terminal.size") == "14 pt"
+    assert register.overview(session, "terminal")[2] == "Kitty 18 pt"
 
 
 def test_sections(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -11,11 +11,11 @@ from textual.widgets.option_list import Option
 
 from .deployment import Deployment
 from .dialogs import List
-from .update_view import TITLES, primary
+from .update_view import PROBLEMS, TITLES, primary, restriction
 from .updates import UpdateStatus
 
 LABELS = {
-    "review": ("Review for next boot…", "Inspect the build before deciding."),
+    "review": ("Review update", "Decide whether to schedule the next boot."),
     "prepare": ("Check & prepare", "Build and test without installing."),
     "report": ("View or export report…", "Free space, last backup and cleanup policy."),
     "logs": ("Previous operations", "Read the private build logs."),
@@ -58,17 +58,18 @@ class Updates(Vertical):
         embedded = self.deployment.ops.embedded
         action = primary(status, session, embedded)
         wide = self.app.size.width >= 76
-        layout_key = (action, wide, session.saved != session.values)
+        note = restriction(status, session, embedded)
+        layout_key = (action, wide, note)
         if status == self.status and layout_key == self.layout_key:
             return
         if status != self.status:
             self.query_one("#update-info", VerticalScroll).scroll_home(animate=False)
         self.status = status
         self.layout_key = layout_key
-        self.summary(status)
+        self.summary(status, note)
         self.actions(status, action, wide)
 
-    def summary(self, status: UpdateStatus) -> None:
+    def summary(self, status: UpdateStatus, note: str) -> None:
         session = self.deployment.s
         self.query_one("#update-state", Static).update(
             Text(
@@ -90,13 +91,6 @@ class Updates(Vertical):
                 "Weekly on AC power" if automatic else "Manual"
             )
         self.query_one("#update-versions", Static).update(versions)
-        note = ""
-        if session.readonly:
-            note = "Read only. Open Framework Config to prepare or install updates."
-        elif session.saved != session.values:
-            note = "Review your unsaved preferences first."
-        elif self.deployment.ops.embedded:
-            note = "Use standalone Framework Config to install a prepared update."
         details = status.details if status.state in ("ready", "pending") else ""
         self.query_one("#update-details", Static).update(
             "\n\n".join(filter(None, (note, details)))
@@ -104,7 +98,7 @@ class Updates(Vertical):
 
     def actions(self, status: UpdateStatus, action: str, wide: bool) -> None:
         actions = [action, "report"] if action else ["report"]
-        if status.state in ("blocked", "failed", "stale"):
+        if status.state in PROBLEMS or self.deployment.s.unverified:
             actions.append("logs")
         actions.extend(("backups", "system"))
         rows = self.query_one(List)

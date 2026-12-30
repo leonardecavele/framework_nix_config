@@ -16,10 +16,11 @@ from textual.widgets.option_list import Option
 from . import register, resources
 from .deployment import OPERATIONS, WARNINGS, Deployment, summary
 from .dialogs import Edit, List, Menu, Picker, Progress, Review
-from .model import Values, changes, display
+from .model import Values, changes
 from .operations import info
 from .storage import LIMIT, Session
 from .themes_ui import THEME, ThemePicker
+from .update_view import matches
 from .updates_ui import Updates
 
 
@@ -66,6 +67,7 @@ class Settings(App[None]):
         self.advanced = False
         self.busy = False
         self.rows: list[str] = []
+        self.showing_hint = False
         self.sections = [
             k
             for k in dict.fromkeys([*register.CATEGORIES, *self.schema.sections])
@@ -74,6 +76,7 @@ class Settings(App[None]):
         self.tabs = ["overview", *self.sections[:6], "updates", "more"]
 
     def notice(self, message: str) -> None:
+        self.showing_hint = False
         self.query_one("#status", Static).update(message)
 
     def authenticate(self) -> None:
@@ -140,7 +143,7 @@ class Settings(App[None]):
         self.populate()
         self.focus_rows()
         self.hint()
-        if self.s.unverified:
+        if self.s.unverified and not self.has_class("updates"):
             self.notice(
                 "Last application unverified. F3 logs   ·   F2 review and retry"
             )
@@ -160,14 +163,20 @@ class Settings(App[None]):
                 "/  Find" if self.has_class("tiny") else "/   Find any setting"
             )
             self.call_after_refresh(self.populate)
+            if self.showing_hint:
+                self.hint()
 
     def hint(self) -> None:
-        self.notice(
-            "Enter  Open    Shift+Tab  Details    Esc  Back"
-            + ("" if self.has_class("tiny") else "    F5  Refresh")
-            if self.has_class("updates")
-            else "j k  Move    Enter  Open    /  Find    Esc  Back    ?  Help    q  Quit"
-        )
+        if self.has_class("updates"):
+            short = "Enter Open   F5 Refresh   Esc Back"
+            full = "Enter  Open    Shift+Tab  Details    F5  Refresh    Esc  Back"
+        else:
+            short = "j k Move   Enter Open   / Find   Esc Back"
+            full = (
+                "j k  Move    Enter  Open    /  Find    Esc  Back    ?  Help    q  Quit"
+            )
+        self.notice(short if self.has_class("tiny") else full)
+        self.showing_hint = True
 
     def focus_rows(self) -> None:
         self.query_one(
@@ -184,6 +193,8 @@ class Settings(App[None]):
         shortcuts = self.section == "keybindings" and not query
         title = "Framework Config"
         status = register.status(self.s)
+        if updates and status == "All changes applied":
+            status = ""
         width = max(28, self.size.width - (2 if self.has_class("compact") else 8))
         if width > 86:
             title += (
@@ -262,10 +273,7 @@ class Settings(App[None]):
             and not self.modified
             and not self.category
             and not self.app_filter
-            and all(
-                word in "system updates stable nixos release"
-                for word in query.lower().split()
-            )
+            and matches(query)
         ):
             self.rows.append(":updates")
             options.append(Option("System updates…", id=":updates"))
@@ -335,7 +343,7 @@ class Settings(App[None]):
                 str(i) for i in self.issues if i.key == key or key + " " in i.message
             ]
             body = (
-                f"{key}    Default  {display(spec['default'])}\n"
+                f"{key}    Default  {register.value(self.s, self.schema.defaults, key)}\n"
                 f"Active  {register.value(self.s, self.s.active, key)}    Saved  {register.value(self.s, self.s.saved, key)}    Draft  {register.value(self.s, self.s.values, key)}{profile}\n"
                 + ("\n".join(details) or context)
             )
@@ -429,12 +437,8 @@ class Settings(App[None]):
         }
         if self.s.readonly:
             return result
-        operations = OPERATIONS.copy()
-        if self.ops.embedded:
-            for name in ("switch", "rollback"):
-                del operations[name]
         result = (
-            operations
+            self.deployment.operations()
             | result
             | {
                 "discard": "Discard unsaved changes",
@@ -499,6 +503,14 @@ class Settings(App[None]):
 
     @work
     async def action_execute(self, action: str) -> None:
+        if self.has_class("updates") and action in (
+            "apply",
+            "build",
+            "filter",
+            "preview",
+        ):
+            self.notice("Esc  Back to preferences    F3  All actions")
+            return
         if self.s.readonly and action in OPERATIONS:
             self.notice("Read only")
             return
