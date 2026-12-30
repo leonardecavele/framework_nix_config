@@ -152,6 +152,10 @@ Après contrôle, `sudo nixos-rebuild boot` prépare le prochain démarrage. Si 
 
 ### Framework Update
 
+`F5` relit le résultat local. **Check & prepare** peut interroger le réseau et construire une génération. Le bouton **Update report** reste dans la barre du bas de Config, même sur une petite fenêtre. Dans le terminal, utiliser **View or export report…**. En lecture seule, seule la consultation est proposée pour ce rapport.
+
+Si l’action de préparation ou de revue manque, lire l’indication sur la page. Comparer les préférences dans **Overview** et consulter **Previous operations** en cas de déploiement incertain. Revenir aux préférences pour utiliser `F2` ou `F8`. Un système actif inconnu, une sélection pour le prochain démarrage ou un brouillon peuvent empêcher la préparation.
+
 Dans **Framework Config → Updates**, ouvrir **Update report** pour lire le dernier contrôle, les versions suivies, l’espace libre, la dernière sauvegarde connue et la politique de conservation. Une copie privée peut être exportée dans le dossier d’état du clone. Avant de la partager, relire les éventuels messages d’erreur. Le rapport ne contient ni le journal de construction ni le contenu des sauvegardes.
 
 | Ce que tu vois | Ce que tu peux faire |
@@ -170,6 +174,8 @@ La préparation exige la version déployée du gestionnaire, le clone indiqué p
 Le rapport compare une sélection de composants, dont noyau, Firefox, Neovim et Rust s’il est activé. Les contrôles lancent Sway en validation, Zellij avec le KDL construit et Neovim sans interface, dans un dossier personnel temporaire. Ils ne valident ni la connexion, ni le matériel, ni les projets personnels. L’installation revérifie le résultat après une nouvelle évaluation Nix. Le cache sert quand il est disponible. Les canaux personnels et fichiers de projet restent en place. Les projets qui utilisent le canal système par défaut peuvent voir de nouvelles versions.
 
 ### En cas de problème
+
+Si Config signale une partition de démarrage absente, ne pas forcer le déploiement. Lire `cat /etc/framework/esp`, `findmnt --mountpoint /boot` et, pour une partition imbriquée, `findmnt --mountpoint /boot/efi`. Comparer avec `/etc/fstab` et `hardware-configuration.nix`. Un dossier `/boot` sur la racine est normal avec une ESP montée dans `/boot/efi` si aucun montage séparé de `/boot` n’est déclaré. Une construction seule reste possible.
 
 Même après un `git pull` propre, une modification d’un fichier déployé peut bloquer la préparation. Le message précise le fichier concerné. Examiner la nouvelle configuration et la déployer séparément avant de relancer la mise à jour. Le gestionnaire revérifie aussi le dernier déploiement, la durée de validité de sept jours et la présence du résultat après authentification. Si la préparation a expiré, relancer **Check & prepare**. Si un déploiement a été interrompu, commencer par **F3 → Previous operations** et vérifier la génération en attente.
 

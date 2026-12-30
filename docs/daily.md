@@ -15,6 +15,8 @@ Les combinaisons sont [modifiables](shortcuts.md). Les quatre nouvelles valeurs 
 
 ## Session et connexions
 
+Pour les écrans, ouvrir **Displays → Arrange screens & preview a profile**. **Only** permet de garder une seule sortie. La confirmation **Keep** vérifie les sorties, leur état et la disposition réellement affichée. Si un autre programme a changé la résolution, l’échelle ou la position, laisser expirer l’aperçu de 25 secondes et recommencer. Un changement de connectique peut provoquer une remise en service de toutes les sorties.
+
 - `Super+i` affiche les états disponibles. `F5` les relit dans la fenêtre graphique. La TUI utilise `r`. Ouvrir **Power** dans la grille ou régler la luminosité si le matériel le permet. La VM peut n’avoir ni batterie, ni radio, ni rétroéclairage.
 - **Wi-Fi & Ethernet** ouvre NetworkManager. Dans **Activate a connection**, choisir le réseau ou le déconnecter. Dans **Edit a connection**, sélectionner le profil, puis **Delete** et confirmer pour l’oublier. Pour Bluetooth, activer le contrôleur, rechercher à la demande puis appairer ou retirer dans Bluetuith. Son aide donne les touches de la version installée. Les accès restent chez NetworkManager et BlueZ.
 - **Removable USB drives** propose le montage, le démontage puis l’éjection avec confirmation. Démonter toutes les partitions avant d’éjecter. Seuls les disques signalés amovibles et USB avec un numéro de connexion lisible (`DISK-SEQ`) sont éligibles. Si le disque a été rebranché ou le montage a changé, rouvrir le menu avant de confirmer. Un SSD USB signalé fixe peut donc manquer. Aucun montage automatique des disques internes.

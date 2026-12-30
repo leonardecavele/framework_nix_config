@@ -18,7 +18,7 @@ Poste de développement de Léona sur NixOS 26.11. Connexion sur TTY, Sway, Kitt
 | Savoir ce qui a été testé et vérifier la VM | [Vérification et dépannage](docs/verification.md) |
 | Comprendre les modules et modifier la configuration | [Architecture](docs/architecture.md) |
 | Suivre les exigences, les scénarios A à I et les limites matérielles | [Audit de Framework Settings et du poste](docs/framework-settings-audit.md) |
-| Comprendre les corrections de fiabilité et leurs limites | [Revue du 29 décembre](docs/review.md) et [stabilisation](docs/stability.md) |
+| Comprendre les corrections de fiabilité et leurs limites | [Stabilisation et cohérence des interfaces](docs/ux-stability.md), [première passe](docs/stability.md) et [revue du 29 décembre](docs/review.md) |
 | Examiner les défauts, mesures et tests du 14 décembre | [Audit de maintenance](docs/engineering-audit.md) et [historique](docs/audit.md) |
 | Préparer le Framework, le dual boot et le NAS | [Migration matérielle](docs/migration.md) |
 

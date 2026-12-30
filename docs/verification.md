@@ -2,6 +2,12 @@
 
 Voir aussi les [tests du bureau Mars Express](desktop-verification.md), des lanceurs et des deux interfaces de réglages.
 
+## Stabilisation du 30 décembre 2026
+
+Le [rapport de stabilisation et de cohérence des interfaces](ux-stability.md) décrit les mesures, leurs limites et les contrôles reproductibles. Exécuter `bash tests/quality.sh` puis `bash tests/settings.sh`. Pour les tests GTK, utiliser une session graphique jetable avec les bibliothèques de l’application et PyGObject. Vérifier le nombre de tests ignorés sur chaque exécution.
+
+Sur deux sorties virtuelles ou sur un banc de test, désactiver la seconde et rouvrir **Displays**. Pendant un nouvel aperçu, changer l’échelle depuis un autre client Sway et vérifier que **Keep** refuse la nouvelle disposition. Ne pas démonter de partition de démarrage pour reproduire les tests EFI. Les scénarios de perte du montage sont simulés dans `test_operations.py` et `test_updates.py`.
+
 ## Framework Update · 29 décembre 2026
 
 Les vérifications portent sur un clone et des profils jetables. Le [parcours utilisateur](settings.md#framework-update) sépare consultation, préparation et installation.

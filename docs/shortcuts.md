@@ -6,7 +6,9 @@
 
 Dans les [fenêtres graphiques](desktop.md), `Ctrl+f` ou `/` donne accès à la recherche. Utiliser `Tab`, `Maj+Tab`, les flèches ou `j/k` entre contrôles, puis `Entrée` ou `Espace` pour agir. Le texte reste prioritaire dans une saisie. `Échap` annule un dialogue ou demande de fermer. `F5` actualise Settings. Config garde `F2` pour la revue, `F3` pour les actions, `F6` pour les images et `F8` pour la construction. Le bouton carré bascule le plein écran Sway. Dans le sélecteur de projets, `F3` ajoute et `F4` choisit l’éditeur.
 
-**Config → Updates** ou `F3` → **Framework Update** (**System updates** dans le terminal) ouvre [Framework Update](settings.md#framework-update). `F5` relit le statut local sans lancer de téléchargement. Dans le terminal, `Maj+Tab` donne accès aux détails et `Échap` revient à la page précédente. `Entrée` sur la proposition de mise à jour ouvre une revue avant toute installation.
+**Config → Updates** ou `F3` → **Framework Update** (**System updates** dans le terminal) ouvre [Framework Update](settings.md#framework-update). `F5` relit le statut local sans télécharger. **Check & prepare** lance la recherche. **Review update** ouvre la revue du résultat. Dans le terminal, `Maj+Tab` donne accès aux détails et `Échap` revient à **Overview** après avoir quitté la recherche.
+
+Sur la page des mises à jour, les raccourcis directs `F2`, `F6`, `F8` et le filtre `F4` du terminal sont inactifs. Revenir aux préférences ou choisir explicitement une opération dans `F3`. Depuis Neovim, l’activation immédiate et le retour arrière sont absents de ce menu.
 
 ### Vue terminal
 

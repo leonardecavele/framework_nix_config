@@ -2,6 +2,8 @@
 
 ## Essayer les gestes
 
+Config conserve un brouillon par clone et mode d’ouverture. Rouvrir une fenêtre masquée sans brouillon recharge les changements enregistrés depuis le terminal. En cas de modification concurrente avec un brouillon, fermer en choisissant **Keep draft**, rouvrir le clone, puis comparer via **Actions → Recover draft**. Le bouton générique **Config** reprend la page ouverte. Un résultat **Overview** ou `--section overview` cible toujours la vue d’ensemble.
+
 | Action | Accès |
 |---|---|
 | Menu | Logo Framework ou `Super+d`. Répéter pour fermer. **Search** accepte immédiatement un nom, des mots ou une partie de chemin. |
@@ -63,6 +65,7 @@ Ouvrir **Config → Appearance**. Le préréglage Large correspond à Inter 13 p
 - Le fond principal gris perle a une opacité de 0,78. Le flottant gris utilise 0,88 pour rester lisible sur une autre fenêtre. Régler à 0,84 pour mieux voir le décor sur un espace vide ou cocher **Dense floating background** pour garantir au moins 0,96. Seuls les fonds changent. La fenêtre mesure 86 % de la largeur et 82 % de la hauteur utile. Le bureau limite les coordonnées hors écran après un retrait de sortie.
 - La densité est un choix fixe. Elle évite de surveiller les fenêtres ou d’ouvrir une commande distante Kitty. Masquer et rappeler le flottant conserve ses réglages et ses processus. Une nouvelle instance lit les nouvelles valeurs.
 - **Edit colors** propose [Monochrome, Moss et Plum](../settings/palettes/interface.json). **Custom** accepte trois valeurs `#RRGGBB` et un sélecteur. L’aperçu reste dans Config. Corriger le contraste de Text et Surface avant d’appliquer. **Reset UI colors** rétablit uniquement les couleurs. **Discard** abandonne le brouillon après confirmation. Les anciens profils `mars-express`, `white` et `latte` restent disponibles.
+- Avec un accent clair, les aplats gardent la couleur choisie. Le texte et les marques de focus utilisent des variantes assombries si nécessaire. Les valeurs d’opacité sont comparées en pourcentage. La saisie et le fichier de préférences gardent la fraction, par exemple `0.78` pour `78 %`.
 - Le fond Mars Express, les fichiers locaux et les logos restent en couleur. Les couleurs de diagnostic, de code et de terminal restent fonctionnelles. Les boutons et panneaux GTK du dépôt ont un filet et une ombre réduite en arrière-plan. Sway standard ne dessine ni ombres globales ni coins arrondis sur les fenêtres tierces. Le bureau ne filtre ni les images ni la sortie vidéo.
 - **Preview desktop defaults** présente les seuls écarts visuels avant de modifier le brouillon. Annuler laisse les choix intacts. La taille, l’opacité ou l’ancienne palette déjà enregistrées ne sont pas remplacées à la connexion.
 
