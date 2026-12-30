@@ -39,7 +39,7 @@ def current(outputs: list[Values]) -> Layout:
             "mode": mode(output["current_mode"]) if output.get("current_mode") else "",
             "x": rect["x"],
             "y": rect["y"],
-            "scale": output["scale"] or 1,
+            "scale": output.get("scale") or 1,
         }
     if not any(item["on"] for item in result.values()):
         raise ValueError("No active display to restore")
@@ -84,7 +84,7 @@ def restore() -> None:
         if set(layout) != {o["name"] for o in connected()}:
             raise ValueError("Outputs changed")
         apply(layout)
-    except (ValueError, OSError, RuntimeError, KeyError):
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError, OverflowError):
         run("swaymsg", "-q", "output * enable")
     finally:
         query("systemctl", "--user", "start", "kanshi.service")
@@ -146,12 +146,17 @@ def cancel(token: str) -> None:
 
 @display_lock()
 def keep(layout: Layout, token: str) -> None:
-    if (
-        not token
-        or token != timer_id()
-        or {o["name"] for o in connected()} != set(layout)
+    if not token or token != timer_id():
+        raise ValueError("Preview expired. Preview the layout again.")
+    observed = current(connected())
+    # Disabled outputs lose their previous mode, position and scale in Sway.
+    if observed.keys() != layout.keys() or any(
+        observed[name] != item and (observed[name]["on"] or item["on"])
+        for name, item in layout.items()
     ):
-        raise ValueError("Preview expired or displays changed")
+        raise ValueError(
+            "Displays changed. Wait for automatic rollback, then preview again."
+        )
     state = Local("displays")
     state.data[" ".join(sorted(layout))] = layout
     path = private(state.path.parent) / "kanshi.conf"

@@ -142,6 +142,7 @@ def test_display_dialog_controls_only_its_own_preview(
 def test_display_failure_preserves_a_concurrent_profile_edit(monkeypatch, repo):
     profile = displays.Local("displays").path.parent / "kanshi.conf"
     monkeypatch.setattr(displays, "connected", lambda: [{"name": n} for n in layout()])
+    monkeypatch.setattr(displays, "current", lambda _: layout())
     monkeypatch.setattr(displays, "timer_id", lambda: "1" * 32)
 
     def fail(*args):
@@ -153,6 +154,58 @@ def test_display_failure_preserves_a_concurrent_profile_edit(monkeypatch, repo):
         displays.keep(layout(), "1" * 32)
     assert profile.read_bytes() == b"edited externally"
     assert not displays.Local("displays").path.exists()
+
+
+@pytest.mark.parametrize("change", ["scale", "mode", "position", "enabled", "none"])
+def test_keep_requires_the_previewed_layout(monkeypatch, repo, change):
+    active = {
+        "name": "eDP-1",
+        "active": True,
+        "scale": 1.5,
+        "current_mode": {"width": 1920, "height": 1080, "refresh": 60000},
+        "rect": {"x": 0, "y": 0},
+    }
+    # Sway 1.12 omits scale and current_mode for a disabled connector.
+    other = {"name": "HDMI-A-1", "active": False, "rect": {"x": 0, "y": 0}}
+    outputs = [active, other]
+    monkeypatch.setattr(displays, "connected", lambda: outputs)
+    if change == "scale":
+        active["scale"] = 1
+    elif change == "mode":
+        active["current_mode"]["refresh"] = 59940
+    elif change == "position":
+        active["rect"]["x"] = 100
+    elif change == "enabled":
+        outputs[1] = active | {"name": "HDMI-A-1"}
+    else:
+        assert displays.current(outputs)["HDMI-A-1"]["scale"] == 1
+    token = "1" * 32
+    monkeypatch.setattr(displays, "timer_id", lambda: token)
+    command = Mock()
+    monkeypatch.setattr(displays, "run", command)
+    if change == "none":
+        displays.keep(layout(), token)
+        assert displays.Local("displays").data["HDMI-A-1 eDP-1"] == layout()
+    else:
+        with pytest.raises(ValueError, match="changed"):
+            displays.keep(layout(), token)
+        command.assert_not_called()
+        state = displays.Local("displays")
+        assert (
+            not state.path.exists() and not (state.path.parent / "kanshi.conf").exists()
+        )
+
+
+def test_malformed_display_rollback_restores_visible_output(monkeypatch, repo):
+    displays.Local("display-rollback").save({"eDP-1": None})
+    monkeypatch.setattr(displays, "connected", lambda: [{"name": "eDP-1"}])
+    run = Mock()
+    query = Mock()
+    monkeypatch.setattr(displays, "run", run)
+    monkeypatch.setattr(displays, "query", query)
+    displays.restore()
+    run.assert_called_once_with("swaymsg", "-q", "output * enable")
+    query.assert_called_once_with("systemctl", "--user", "start", "kanshi.service")
 
 
 @pytest.mark.parametrize("action", ["hibernate", "suspend-then-hibernate"])
