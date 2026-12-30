@@ -28,12 +28,15 @@ local function check_interface()
   local palette = vim.g.framework_palette
   for group, color in pairs({
     LineNr = palette.textMuted,
-    CursorLineNr = palette.accent,
+    CursorLineNr = palette.accentText,
     PmenuSel = palette.onAccent,
   }) do
     local hl = vim.api.nvim_get_hl(0, { name = group, link = false })
     assert(hl.fg == tonumber(color:sub(2), 16), group)
   end
+  assert(
+    vim.api.nvim_get_hl(0, { name = "PmenuSel", link = false }).bg == tonumber(palette.accent:sub(2), 16)
+  )
   for _, name in ipairs({ "Normal", "NormalFloat", "Pmenu", "ColorColumn" }) do
     local hl = vim.api.nvim_get_hl(0, { name = name, link = false })
     assert((hl.bg == nil) == (name == "Normal"), name)

@@ -1,6 +1,6 @@
-window { background-color: @color.surface@; color: @color.text@; border: 1px solid @color.accent@; font: @pixels@px Inter; }
+window { background-color: @color.surface@; color: @color.text@; border: 1px solid @color.focus@; font: @pixels@px Inter; }
 #input, #entry { padding: 6px 11px; }
 #input { background: @color.field@; color: @color.text@; }
-#input:focus { box-shadow: inset 0 -2px @color.accent@; }
-#entry:selected { background-color: @color.selection@; box-shadow: inset 3px 0 @color.accent@; }
+#input:focus { box-shadow: inset 0 -2px @color.focus@; }
+#entry:selected { background-color: @color.selection@; box-shadow: inset 3px 0 @color.focus@; }
 #text { color: @color.text@; }

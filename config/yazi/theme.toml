@@ -1,4 +1,4 @@
 [mgr]
-cwd = { fg = "@color.accent@" }
+cwd = { fg = "@color.accentText@" }
 border_style = { fg = "@color.line@" }
 find_keyword = { fg = "@color.clay@", bold = true }

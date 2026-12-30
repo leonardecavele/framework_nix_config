@@ -67,9 +67,9 @@ def editor(view):
         view.discard.set_sensitive(True)
         view.status.set_text("Custom colors · draft")
         view.owner.paint({**colors, **candidate})
-        if candidate["focus"] != candidate["accent"]:
+        if candidate["accentText"] != candidate["accent"]:
             message.set_text(
-                "Low contrast accent. Interaction outlines use a darker shade."
+                "Accent kept. Text and focus outlines darken as needed for contrast."
             )
         else:
             message.set_text(

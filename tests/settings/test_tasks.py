@@ -255,6 +255,23 @@ def test_palette_roles_migration_and_reset(session):
     assert Path(session.draft).exists() and session.values["terminal.size"] == 15
 
 
+@pytest.mark.parametrize(
+    "accent", ["#FFDD00", "#FFFFFF", "#87D7FF", "#FF55CC", "#292929"]
+)
+def test_light_accents_keep_text_and_focus_readable(accent):
+    colors = palette.derive(accent, "#F5F5F5", "#212121")
+    assert colors["accent"] == accent
+    assert palette.contrast(colors["onAccent"], accent) >= 4.5
+    backgrounds = [
+        colors[k] for k in ("surface", "sidebar", "surfaceAlt", "selection", "field")
+    ]
+    backgrounds.append(palette.blend(colors["surface"], "#000000", 0.08))
+    for bg in backgrounds:
+        for key in ("accentText", "textMuted"):
+            assert palette.contrast(colors[key], bg) >= 4.5
+        assert palette.contrast(colors["focus"], bg) >= 3
+
+
 def test_power_inhibition_and_lock_order(monkeypatch):
     from framework_settings import hardware
 

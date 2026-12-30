@@ -1,7 +1,7 @@
 font=Inter @appearance.size@
 background-color=@color.surface@
 text-color=@color.text@
-border-color=@color.accent@
+border-color=@color.focus@
 border-size=1
 default-timeout=@desktop.notification@000
 max-visible=@desktop.visible@

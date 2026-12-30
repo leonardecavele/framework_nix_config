@@ -64,19 +64,24 @@ def derive(accent, surface, text):
             "Text and Surface need 4.5:1 contrast, including over a dark background."
         )
 
-    def shade(start, ratio):
-        for i in range(11):
-            candidate = blend(start, text, i / 10)
-            if contrast(candidate, surface) >= ratio:
-                return candidate
-        return text
-
     ink = max(("#FFFFFF", "#000000"), key=lambda c: contrast(c, accent))
     selected = blend(surface, accent, 0.14)
     if contrast(selected, text) < 4.5:
         selected = surface
+    # Text can sit on the selection, on a sidebar or directly on GTK's
+    # translucent panel over a dark wallpaper. Keep the chosen fill intact.
+    backgrounds = (surface, selected, blend(surface, "#000000", 0.08))
+
+    def shade(start, ratio):
+        for i in range(11):
+            candidate = blend(start, text, i / 10)
+            if all(contrast(candidate, bg) >= ratio for bg in backgrounds):
+                return candidate
+        return text
+
     return {
         "accent": accent,
+        "accentText": shade(accent, 4.5),
         "surface": surface,
         "text": text,
         "field": blend(surface, "#FFFFFF", 0.69),
@@ -84,7 +89,7 @@ def derive(accent, surface, text):
         "surfaceAlt": blend(surface, text, 0.044),
         "selection": selected,
         "hover": selected,
-        "textMuted": shade(surface, 5),
+        "textMuted": shade(surface, 4.5),
         "disabled": shade(surface, 4.5),
         "line": blend(surface, text, 0.30),
         "onAccent": ink,
@@ -100,6 +105,7 @@ def colors(directory: Path, paper: str, prefs: Values | None = None) -> dict[str
         rgb(value)
     if paper in ("white", "latte"):
         roles["surface"] = roles[paper]
+    roles["accentText"] = roles["accent"]
     if paper not in LEGACY:
         base = (
             {key: (prefs or {})["appearance." + key].upper() for key in ROLES}
@@ -136,7 +142,9 @@ def tokens(palette: dict[str, str], prefs: Values) -> Values:
 
 def current() -> dict[str, str]:
     if PALETTE.exists():
-        return json.loads(PALETTE.read_text())
+        loaded = json.loads(PALETTE.read_text())
+        loaded.setdefault("accentText", loaded["accent"])
+        return loaded
     return colors(Path(__file__).resolve().parents[3] / "settings", "monochrome")
 
 

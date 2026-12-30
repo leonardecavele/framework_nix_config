@@ -24,7 +24,7 @@ exec mako
 exec soteria
 bindsym @keybindings.sway.terminal@ exec kitty
 client.focused_inactive @color.line@ @color.sidebar@ @color.text@ @color.line@ @color.line@
-client.urgent @color.clay@ @color.clay@ @color.onAccent@ @color.clay@ @color.clay@
+client.urgent @color.clay@ @color.clay@ @color.white@ @color.clay@ @color.clay@
 for_window [app_id="^framework-floating$"] floating enable, border pixel 2, resize set width @terminal.floatWidth@ ppt height @terminal.floatHeight@ ppt, move position center
 for_window [app_id="^framework-panel$"] floating enable, border none, move position center
 bindsym --no-repeat @keybindings.sway.quick@ exec framework-window quick
