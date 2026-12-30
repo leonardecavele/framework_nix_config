@@ -144,6 +144,10 @@ def check_mounts(esp_file: Path | None = None) -> Path:
         raise ValueError(
             "The EFI partition is not mounted at /boot or /boot/efi. Check the configured boot mount."
         )
+    if esp_file is not None and esp != ESP.read_text().strip():
+        raise ValueError(
+            "EFI mount changed. Check /etc/nixos/configuration.nix and the active /etc/framework/esp before deploying."
+        )
     # With a nested ESP, GRUB may live on the root filesystem or a separate /boot.
     if esp == "/boot/efi":
         for line in FSTAB.read_text().splitlines():

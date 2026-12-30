@@ -117,6 +117,7 @@ def lab(repo, tmp_path, monkeypatch):
     monkeypatch.setattr(operations, "PROFILE", profile)
     monkeypatch.setattr(operations, "ENTRY", tmp_path / "absent")
     monkeypatch.setattr(generations.os.path, "ismount", lambda path: path == "/boot")
+    monkeypatch.setattr(generations, "ESP", active / "etc/framework/esp")
     monkeypatch.setattr(updates, "INSTALLED_REPO", active / "etc/framework/repository")
     monkeypatch.setattr(ops, "command", simulate)
     monkeypatch.setattr(subprocess, "run", execute)
@@ -387,6 +388,21 @@ def test_missing_efi_mount_blocks_build(lab):
     (manager.s.active_path.parent / "esp").write_text(str(manager.s.repo))
     assert "not mounted" in manager.prepare().message
     assert [cmd[0] for cmd in calls] == ["curl"]
+
+
+def test_update_cannot_drop_nested_esp(lab, monkeypatch, tmp_path):
+    manager, calls, result = lab
+    generations.ESP.write_text("/boot/efi")
+    monkeypatch.setattr(generations, "FSTAB", tmp_path / "fstab")
+    generations.FSTAB.write_text("/dev/boot /boot ext4 defaults\n")
+    monkeypatch.setattr(
+        generations.os.path, "ismount", {"/boot", "/boot/efi"}.__contains__
+    )
+    assert (result / "etc/framework/esp").read_text() == "/boot"
+    status = manager.prepare()
+    assert status.state == "failed" and "EFI mount changed" in status.message
+    assert [cmd[0] for cmd in calls] == ["curl", "nix-build"]
+    assert manager.s.profile.resolve() == manager.s.running_target
 
 
 @pytest.mark.parametrize("stage", ["prepare", "password"])

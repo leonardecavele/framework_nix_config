@@ -175,7 +175,7 @@ Le rapport compare une sélection de composants, dont noyau, Firefox, Neovim et 
 
 ### En cas de problème
 
-Si Config signale une partition de démarrage absente, ne pas forcer le déploiement. Lire `cat /etc/framework/esp`, `findmnt --mountpoint /boot` et, pour une partition imbriquée, `findmnt --mountpoint /boot/efi`. Comparer avec `/etc/fstab` et `hardware-configuration.nix`. Un dossier `/boot` sur la racine est normal avec une ESP montée dans `/boot/efi` si aucun montage séparé de `/boot` n’est déclaré. Une construction seule reste possible.
+Config refuse aussi un changement du chemin EFI entre le système actif et la génération proposée, même si les deux partitions sont montées. Si le montage manque ou change, vérifier que l’import dans `/etc/nixos/configuration.nix` conserve les réglages locaux. Lire `cat /etc/framework/esp`, `findmnt --mountpoint /boot` et, pour une partition imbriquée, `findmnt --mountpoint /boot/efi`. Comparer avec `/etc/fstab` et `hardware-configuration.nix`. Un dossier `/boot` sur la racine est normal avec une ESP montée dans `/boot/efi` si aucun montage séparé de `/boot` n’est déclaré. Une construction seule reste possible.
 
 Même après un `git pull` propre, une modification d’un fichier déployé peut bloquer la préparation. Le message précise le fichier concerné. Examiner la nouvelle configuration et la déployer séparément avant de relancer la mise à jour. Le gestionnaire revérifie aussi le dernier déploiement, la durée de validité de sept jours et la présence du résultat après authentification. Si la préparation a expiré, relancer **Check & prepare**. Si un déploiement a été interrompu, commencer par **F3 → Previous operations** et vérifier la génération en attente.
 

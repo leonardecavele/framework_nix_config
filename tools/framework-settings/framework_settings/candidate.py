@@ -158,6 +158,7 @@ def build(ops: Operations, version: str, link: Path, cwd: Path) -> Path:
         raise ValueError(
             "Unexpected build target or release. Check the NixOS entry point."
         )
+    check_mounts(result / "etc/framework/esp")
     manifest = "etc/framework/update-inputs.json"
     active = ops.session.running_target
     if (
