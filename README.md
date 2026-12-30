@@ -122,6 +122,8 @@ Nix récupère le [photogramme de Mars Express publié par Polygon](https://www.
 
 ### Construire et programmer le prochain démarrage
 
+Les commandes avec `-I` supposent que le clone et son lien matériel contiennent tous les réglages nécessaires. **Si la machine a des options locales dans `/etc/nixos/configuration.nix`**, notamment une ESP sur `/boot/efi`, [conserver ce point d’entrée](#utiliser-ce-clone-pour-les-futures-reconstructions) et omettre `-I nixos-config=…` pour `build` et `boot`. Avant `boot`, vérifier que `cat result/etc/framework/esp` indique le montage EFI réel et que `cat result/etc/framework/repository` désigne le clone attendu.
+
 ```bash
 sudo nix-channel --add "$(cat nixpkgs-channel)" nixos
 sudo nix-channel --update nixos
@@ -143,7 +145,7 @@ sudo systemctl reboot
 
 ### Utiliser ce clone pour les futures reconstructions
 
-Les commandes explicites ci-dessus fonctionnent dès maintenant. Pour qu'un simple `sudo nixos-rebuild build` retrouve aussi le clone, lancer `realpath configuration.nix` dans le dépôt et `readlink -f /etc/nixos/configuration.nix`. S'ils désignent déjà le même fichier, la configuration par défaut est prête. Si le second est un lien vers un autre dépôt, garder le lien en place et utiliser `-I` jusqu'au choix délibéré d'un nouveau point d'entrée.
+Pour qu'un simple `sudo nixos-rebuild build` retrouve aussi le clone, lancer `realpath configuration.nix` dans le dépôt et `readlink -f /etc/nixos/configuration.nix`. S'ils désignent déjà le même fichier, la configuration par défaut est prête. Si le second est un lien vers un autre dépôt, garder le lien en place et utiliser `-I` jusqu'au choix délibéré d'un nouveau point d'entrée.
 
 Si `/etc/nixos/configuration.nix` est un fichier ordinaire, en faire une sauvegarde et l'ouvrir dans Neovim :
 

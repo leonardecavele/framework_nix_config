@@ -56,40 +56,67 @@ EFI, MSR et récupération Windows consomment aussi de la place. Si Windows est 
 
 Utiliser cette procédure uniquement depuis l’ISO, sur une cible neuve dont la racine et les partitions de démarrage ont déjà été vérifiées et montées sous `/mnt`. Pour une VM existante, suivre la [migration du README](../README.md#migrer-la-vm-virtualbox-existante). Le dépôt suppose un démarrage UEFI avec GRUB et une ESP montée par défaut sur `/boot`.
 
-Depuis la racine du clone validé, générer les fichiers de la machine puis extraire le commit courant dans un sous-dossier neuf de la cible. La commande `git archive` extrait uniquement les fichiers du commit, sans le dossier `.git` ni les changements locaux. Si Git manque sur l’ISO, `nix-shell -p git` le fournit pour la session d’installation.
+Depuis la racine du clone validé sur `main`, préparer une copie indépendante pour `leona`. Vérifier d’abord le commit et les modifications locales. Seuls les fichiers commités seront repris. Si Git manque sur l’ISO, `nix-shell -p git` le fournit pour la session. **S’arrêter à la première erreur**, notamment si le dossier de l’utilisateur existe déjà.
 
 ```bash
+git status --short --branch
+git log -1 --oneline
 sudo nixos-generate-config --root /mnt
-sudo mkdir /mnt/etc/nixos/framework
-git archive HEAD | sudo tar -x -C /mnt/etc/nixos/framework
-sudo ln -s ../hardware-configuration.nix /mnt/etc/nixos/framework/hardware-configuration.nix
+tmp=$(mktemp -d)
+repo="$tmp/framework_nix_config"
+git clone --no-local --single-branch --branch main "$PWD" "$repo"
+git -C "$repo" remote set-url origin https://github.com/leonardecavele/framework_nix_config.git
+ln -s ../../../etc/nixos/hardware-configuration.nix "$repo/hardware-configuration.nix"
+sudo mkdir -p /mnt/home
+sudo mkdir -m 0700 /mnt/home/leona && sudo cp -R "$repo" /mnt/home/leona/
 sudo cp -n /mnt/etc/nixos/configuration.nix /mnt/etc/nixos/configuration.generated.nix
 sudo nano /mnt/etc/nixos/configuration.nix
 ```
 
-Dans le fichier ouvert, garder les options matérielles nécessaires qui ne figurent pas dans `hardware-configuration.nix`. Le point d’entrée minimal ci-dessous importe déjà le matériel via le lien relatif. Vérifier la racine, les volumes chiffrés éventuels et le chargeur. Si l’ESP est montée sur `/boot/efi`, ajouter `boot.loader.efi.efiSysMountPoint = "/boot/efi";` dans le même bloc.
+Remplacer le contenu généré par ce point d’entrée en conservant les éventuelles options locales nécessaires. Le dépôt importe déjà le matériel via le lien relatif et active GRUB. Retirer le bloc `systemd-boot` de l’installateur. Si l’ESP est sur `/boot/efi`, ajouter `boot.loader.efi.efiSysMountPoint = "/boot/efi";` dans le même bloc. Vérifier la racine et les volumes chiffrés éventuels.
 
 ```nix
+{ lib, ... }:
+let
+  repo = ../../home/leona/framework_nix_config;
+in
 {
-  imports = [ ./framework/configuration.nix ];
+  imports = [ (repo + "/configuration.nix") ];
+  environment.etc."framework/repository".text = lib.mkForce (lib.removePrefix "/mnt" (toString repo));
 }
 ```
 
-Depuis le même clone, sélectionner la publication sur l’ISO **avant** l’installation. `nixos-install` copie le canal `nixos` de root dans la cible. Les shells de projet et nixd pourront donc résoudre `<nixpkgs>` dès le premier démarrage. Sur un système neuf, `modules/maintenance.nix` initialise l’abonnement de root avec cette même URL. Un abonnement existant se met à jour explicitement selon le README.
+Le chemin relatif fonctionne depuis l’ISO et après redémarrage. Seul le chemin enregistré pour Framework Config perd le préfixe temporaire `/mnt`. Un instantané sans `.git` empêcherait la préparation des mises à jour.
+
+Sélectionner la publication du clone sur l’ISO. Vérifier la cible du lien matériel, la valeur du dépôt (`"/home/leona/framework_nix_config"`) et le point de montage EFI attendu avant de lancer l’installation. `nixos-install` copie le canal de root dans la cible.
 
 ```bash
-sudo nix-channel --add "$(cat /mnt/etc/nixos/framework/nixpkgs-channel)" nixos
+sudo readlink -e /mnt/home/leona/framework_nix_config/hardware-configuration.nix
+sudo nix-channel --add "$(cat "$repo/nixpkgs-channel")" nixos
 sudo nix-channel --update nixos
-sudo nixos-install --root /mnt
+sudo nix-instantiate --eval --strict -I nixos-config=/mnt/etc/nixos/configuration.nix \
+  -E 'let etc = (import <nixpkgs/nixos> {}).config.environment.etc; in [ etc."framework/repository".text etc."framework/esp".text ]'
 ```
 
-Après réussite de l’installation, définir le mot de passe personnel avant de redémarrer. Le mot de passe root demandé par l’installateur est distinct de celui de `leona`.
+Une fois les valeurs contrôlées et le plan disque validé, installer, donner le clone au compte créé et définir son mot de passe avant de redémarrer. Le mot de passe root demandé par l’installateur est distinct de celui de `leona`. Le changement de propriétaire se limite au nouveau clone et ne suit pas le lien matériel.
 
 ```bash
-sudo nixos-enter --root /mnt --command '/nix/var/nix/profiles/system/sw/bin/passwd leona'
+sudo nixos-install --root /mnt &&
+  sudo nixos-enter --root /mnt --command '/nix/var/nix/profiles/system/sw/bin/chown -hR leona:users /home/leona/framework_nix_config' &&
+  sudo nixos-enter --root /mnt --command '/nix/var/nix/profiles/system/sw/bin/passwd leona'
 ```
 
-Au premier démarrage, se connecter sur TTY1. La commande `bash /etc/nixos/framework/tests/fresh-install.sh` permet de vérifier les outils sans modifier les exemples. Cette copie est un instantané. Pour les évolutions, utiliser le clone de travail et le lien matériel décrits dans le README.
+Au premier démarrage, se connecter sur TTY1. Vérifier le clone et les outils avec le compte `leona`.
+
+```bash
+cd ~/framework_nix_config &&
+  test "$(cat /etc/framework/repository)" = "$PWD" &&
+  test -w settings/preferences.json &&
+  git status --short --branch &&
+  bash tests/fresh-install.sh
+```
+
+Pour les reconstructions, utiliser `sudo nixos-rebuild build` avec le point d’entrée de la machine. Un `-I nixos-config="$PWD/configuration.nix"` direct contournerait les réglages EFI locaux. Comparer `cat result/etc/framework/esp` et `cat /etc/framework/esp` avant tout déploiement.
 
 ## GRUB, Windows et Minegrub
 
